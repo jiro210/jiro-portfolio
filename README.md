@@ -1,30 +1,28 @@
 # Jiro — 3D Artist Portfolio
 
-A bilingual English/Vietnamese Astro portfolio with a dark, silver-lilac cinematic art direction. Three.js supplies a lightweight celestial stage; a shared 2D / 3D character switch, pointer state and final turntable interaction prepare the character experience. Real artwork and the artist's approved Blender export are intentionally not replaced with sample media.
+A bilingual (English/Vietnamese) portfolio featuring a cinematic, dark-toned aesthetic accented with silver and lilac hues. Three.js is utilized to craft an ethereal, space-like environment. Key interactive features—including a 2D/3D toggle, dynamic cursor states, and a "turntable" model rotation—are designed to enhance the user's engagement with the characters. The current placeholder content will be replaced by the artist’s actual work and exported Blender files.
 
-## Current delivery
+## Completed Components
 
-The public frontend includes:
+The frontend includes:
 
-- Cinematic landing page, selected-work index, project detail route, services, quote policy, about, contact, PDF portfolio state and privacy pages.
-- Responsive navigation, language switch, page/section transitions, scroll reveals, reduced-motion handling and Three.js pointer/scroll atmosphere.
-- Synchronized 2D / 3D mode controls in the hero and final full-body section; the selected mode persists locally.
-- A final full-body interaction area with drag and arrow-key turntable input, an angle readout and character-state events for the future GLB adapter.
-- English pages and statically generated Vietnamese routes at /vi/... so the language switch works after deployment too.
-- Three service groups: 3D Modeling, 3D Animation and Cinematic / Commercial.
-- Category taxonomy and project filtering support. Until real projects are added, categories are presented as labels rather than dead filter controls.
-- A contact brief that validates its required fields and opens the visitor's email app with a prefilled message. The website does not save enquiries.
-- A state/event contract for the later Blender character: mouse look target, 10-second idle, scroll progress, active section and animation slot.
-- Existing Jiro email, Linktree, Messenger and social links.
+- A cinematic, interactive 3D homepage, along with sections for the portfolio, services and pricing, an "About" page, a contact page, and a privacy policy.
+- A responsive navigation system, language switching, smooth page/section transitions, scroll-triggered animations, a "reduced-motion" mode, and an interactive Three.js space controlled via cursor movement and scrolling.
+- A 2D/3D toggle synchronized across the hero section and the full-body character display; user preferences are saved locally.
+- A full-body interactive area that allows for model rotation via mouse drag or arrow keys, featuring view controls and character state events (prepared for future GLB file integration).
+- Bilingual support: English pages and Vietnamese-language paths (under `/vi/...`) are statically generated, ensuring a stable and reliable language-switching experience post-deployment. - Three core service categories: 3D Modeling, 3D Animation, and Film/Commercial Content Production (TVC).
+- Project categorization and filtering system: Currently, categories are displayed as labels rather than functional filters (as there are no actual projects yet).
+- Contact form with mandatory field validation; upon submission, it automatically opens the user’s email application with a pre-drafted message. The website does not store contact inquiries.
+- Character state/event configuration (from Blender): gaze tracking (following the mouse cursor), an "idle" state triggered after 10 seconds of inactivity, page-scroll progress, current content visibility, and designated animation slots.
+- Links to Jiro’s email, Linktree, Messenger, and social media profiles.
 
-## Intentional boundaries
+## Intended Limitations
 
-- Portfolio projects and image/video assets are empty until the artist supplies approved work.
-- Prices and turnaround times are not invented. Public wording says “Báo giá theo brief” / “Quote after brief.”
-- The 3D stage remains model-free until the artist supplies the real GLB. The 2D illustration slot expects `src/assets/jiro-character-2d.png`; until that image is available, the interface clearly labels the slot as pending instead of showing a fake character.
-- The contact form hands off through the visitor's mail app; it does not store data or send an inquiry in the background.
-- The PDF page remains a preparation state because no approved PDF was provided.
-- There is no admin dashboard, database connection or AI assistant in this frontend phase.
+- Portfolio projects, images, and videos are currently left blank, pending the artist’s provision of approved work.
+- Pricing and project timelines are not pre-defined; the site explicitly states: "Quote after brief."
+- The 3D space is currently empty, awaiting the artist’s official GLB file. The placeholder for the 2D illustration requires a file named `src/assets/jiro-character-2d.png`; until this file is provided, the interface will clearly indicate a "pending" status rather than displaying a placeholder character.
+- The contact form functions via the visitor’s own email application; the system does not store data or process contact requests in the background. - The PDF display page remains in a "preparing" state because no PDF files have yet been approved for availability.
+- During this frontend development phase, the system does not include an admin dashboard, database connectivity, or an AI assistant.
 
 ## Run locally
 
