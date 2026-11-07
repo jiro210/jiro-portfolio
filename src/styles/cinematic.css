@@ -229,7 +229,7 @@ html { scroll-padding-top: 0; }
 .display em, .hero h1 .fragment { font-style: italic; }
 .hero h1 { font-size: clamp(56px, 6.2vw, 96px); margin: 0 0 22px; color: #e9e5ee; }
 .hero h1 em { color: #e9e5ee; }
-.hero-copy { padding-block: 0; padding-left: clamp(0px, 9vw, 150px); }
+.hero-copy { padding-block: 0; }
 .hero { min-height: calc(100svh - 84px); }
 .hero-roles { margin: 0; color: #cbc5d0; font-size: clamp(14px, 1.3vw, 19px); letter-spacing: .02em; }
 .hero-intro { margin: 26px 0 0; max-width: 340px; color: #8f8996; font-size: 13px; font-style: italic; }
@@ -247,15 +247,17 @@ html { scroll-padding-top: 0; }
 .nav-social a:hover svg { stroke: #fff; transform: translateY(-2px); }
 
 /* Left rail: text menu, only on Home and About (as in the reference) */
-.scene-rail { left: clamp(20px, 2.4vw, 40px); align-items: flex-start; gap: 30px; opacity: 0; pointer-events: none; transition: opacity .6s ease; }
-html[data-scene="hero"] .scene-rail, html[data-scene="character"] .scene-rail { opacity: 1; pointer-events: auto; }
+.scene-rail { left: clamp(20px, 2.4vw, 40px); align-items: flex-start; gap: 30px; z-index: 20; }
+
 .scene-rail::before, .scene-rail__progress { left: -20px; transform: none; }
 .scene-rail a { display: block; width: auto; height: auto; color: #8f8996; font-size: 15px; letter-spacing: .01em; transition: color .3s, transform .3s; }
 .scene-rail a::before { display: none; }
 .scene-rail a:hover, .scene-rail a:focus-visible, .scene-rail a[aria-current=location] { color: #f3eff6; transform: none; }
 .scene-rail__mark { position: absolute; top: -86px; left: -4px; display: grid; width: 46px; height: 46px; place-items: center; border: 1px solid rgb(226 218 234 / 30%); border-radius: 50%; }
 .scene-rail__mark svg { width: 20px; fill: none; stroke: #e2dce8; stroke-width: 1.3; stroke-linejoin: round; }
-@media (max-width: 1100px) { .scene-rail { display: none; } .hero-copy { padding-left: 0; } }
+/* Keep every section clear of the fixed left menu so the layout stays consistent while scrolling */
+@media (min-width: 1101px) { main { padding-left: 150px; --frame: min(1360px, calc(100vw - 150px - 64px)); } }
+@media (max-width: 1100px) { .scene-rail { display: none; } }
 
 /* Rounded, soft controls instead of square boxes */
 .button { border-radius: 999px; font-size: 14px; font-weight: 400; letter-spacing: .01em; text-transform: none; padding: 0 24px; min-height: 48px; gap: 14px; border-color: rgb(226 218 234 / 30%); background: rgb(255 255 255 / 4%); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
@@ -332,7 +334,7 @@ html[data-scene="hero"] .scene-rail, html[data-scene="character"] .scene-rail { 
 
 /* ── About: copy left, full body right ── */
 .scene-chapter--character .full-body-section__heading, .full-body-section__index { display: none; }
-.scene-chapter--character .full-body-section__copy { right: auto; left: clamp(0px, 9vw, 140px); width: min(470px, 42%); }
+.scene-chapter--character .full-body-section__copy { right: auto; left: 0; width: min(470px, 42%); }
 .scene-chapter--character .full-body-section__copy h2 { font-size: clamp(60px, 7.4vw, 108px); }
 .scene-chapter--character .full-body-section__copy h2 em { color: #e9e5ee; }
 .scene-chapter--character .full-body-section__turntable { right: 0; left: auto; width: 58%; }
@@ -353,3 +355,9 @@ html[data-scene="hero"] .scene-rail, html[data-scene="character"] .scene-rail { 
 .hero h1 em { white-space: nowrap; }
 .scene-empty .empty-note__exhibit { margin-right: clamp(0px, 24vw, 420px); }
 @media (max-width: 900px) { .hero h1 em { white-space: normal; } }
+
+/* Contact: keep character and halo clear of the fixed left menu */
+@media (min-width: 1101px) {
+  .character-stage[data-character-section="contact"] .character-stage__halo { left: 13vw; width: min(40vw, 600px); }
+  .character-stage[data-character-section="contact"] .character-stage__portrait { left: 15%; width: min(36vw, 540px); }
+}

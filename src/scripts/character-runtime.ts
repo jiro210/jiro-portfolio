@@ -89,6 +89,16 @@ export function mountCharacterRuntime(stage: HTMLElement): () => void {
   const basePortrait = stage.dataset.characterBaseSrc ?? '';
   const idlePortrait = stage.dataset.characterIdleSrc ?? '';
   const turnFrames = (stage.dataset.characterTurnFrames ?? '').split('|').filter(Boolean);
+  let sectionImages: Record<string, string> = {};
+  try {
+    sectionImages = JSON.parse(stage.dataset.sectionImages ?? '{}');
+  } catch {
+    sectionImages = {};
+  }
+  for (const url of Object.values(sectionImages)) {
+    const img = new Image();
+    img.src = url;
+  }
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const finePointer = window.matchMedia('(pointer: fine)').matches;
 
@@ -102,11 +112,14 @@ export function mountCharacterRuntime(stage: HTMLElement): () => void {
       const normalizedYaw = (clamp(turntableYaw, -limit, limit) + limit) / (limit * 2);
       const turntableIndex = Math.round(normalizedYaw * Math.max(0, turnFrames.length - 1));
       const useTurntable = section === 'character' || section === 'contact';
-      const followCursor = gazeActive && !useTurntable && turnFrames.length > 0 && gazeIndex >= 0;
+      const custom = sectionImages[section === 'character' ? 'about' : section];
+      const followCursor = !custom && gazeActive && !useTurntable && turnFrames.length > 0 && gazeIndex >= 0;
       const frameIndex = followCursor ? gazeIndex : turntableIndex;
       const nextPortrait = idle && idlePortrait
         ? idlePortrait
-        : useTurntable && turnFrames.length
+        : custom
+          ? custom
+          : useTurntable && turnFrames.length
           ? turnFrames[turntableIndex]
           : followCursor
             ? turnFrames[gazeIndex]
