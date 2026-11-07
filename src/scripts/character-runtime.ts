@@ -71,7 +71,7 @@ export function mountCharacterRuntime(stage: HTMLElement): () => void {
       const limit = 1.25;
       const normalizedYaw = (clamp(turntableYaw, -limit, limit) + limit) / (limit * 2);
       const frameIndex = Math.round(normalizedYaw * Math.max(0, turnFrames.length - 1));
-      const nextPortrait = idle && idlePortrait ? idlePortrait : section === 'character' && turnFrames.length ? turnFrames[frameIndex] : basePortrait;
+      const nextPortrait = idle && idlePortrait ? idlePortrait : (section === 'character' || section === 'contact') && turnFrames.length ? turnFrames[frameIndex] : basePortrait;
       if (nextPortrait && !portrait.src.endsWith(nextPortrait.replace(/^.*\//, ''))) portrait.src = nextPortrait;
       portrait.dataset.pose = idle ? 'idle-cross-arms' : section === 'character' ? `turn-${String(frameIndex + 1).padStart(2, '0')}` : 'profile';
     }
@@ -219,7 +219,7 @@ export function mountCharacterRuntime(stage: HTMLElement): () => void {
         const rect = element.getBoundingClientRect();
         return rect.top <= window.innerHeight * 0.62 && rect.bottom >= window.innerHeight * 0.38;
       });
-    section = current?.dataset.motionSection ?? 'hero';
+    section = current?.dataset.motionSection ?? (scrollProgress > 0.9 ? 'contact' : 'hero');
     stage.style.setProperty('--scroll-progress', String(scrollProgress));
     refreshUI();
     if (frame) return;

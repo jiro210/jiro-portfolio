@@ -1,0 +1,195 @@
+/* Cinematic layer — loaded after global.css. Aligns the site with the reference
+   video: soft-edged character, halo ring, glass butterflies, glass pricing
+   panels, custom cursor. Everything here is additive and easy to remove. */
+
+:root {
+  --smoke: #927c9f;
+  --deep-violet: #43354f;
+  --champagne: #b69a82;
+}
+
+/* ───── Character: remove the hard rectangle edge, add rim light ───── */
+.character-stage__portrait {
+  -webkit-mask-image: radial-gradient(ellipse 54% 56% at 50% 44%, #000 52%, rgb(0 0 0 / 55%) 72%, transparent 100%);
+  mask-image: radial-gradient(ellipse 54% 56% at 50% 44%, #000 52%, rgb(0 0 0 / 55%) 72%, transparent 100%);
+  filter: drop-shadow(0 0 38px rgb(146 124 159 / 22%)) drop-shadow(10px 0 26px rgb(182 154 130 / 14%)) saturate(.92) contrast(1.05);
+}
+.character-stage[data-character-section="character"] .character-stage__portrait,
+.character-stage[data-character-section="contact"] .character-stage__portrait {
+  -webkit-mask-image: radial-gradient(ellipse 52% 55% at 50% 46%, #000 54%, rgb(0 0 0 / 60%) 74%, transparent 100%);
+  mask-image: radial-gradient(ellipse 52% 55% at 50% 46%, #000 54%, rgb(0 0 0 / 60%) 74%, transparent 100%);
+}
+
+/* ───── Halo ring (visible in About + Contact, as in the final video shots) ───── */
+.character-stage__halo {
+  position: absolute;
+  top: 52%;
+  left: 3vw;
+  z-index: 0;
+  width: min(46vw, 640px);
+  aspect-ratio: 1;
+  border: 1.5px solid rgb(240 232 246 / 78%);
+  border-radius: 50%;
+  box-shadow: 0 0 22px rgb(214 196 230 / 45%), 0 0 90px rgb(146 124 159 / 28%), inset 0 0 50px rgb(146 124 159 / 16%);
+  opacity: 0;
+  transform: translateY(-50%) scale(.94);
+  transition: opacity 1s ease, transform 1.2s cubic-bezier(.2, .7, .2, 1);
+}
+.character-stage[data-character-section="contact"] .character-stage__halo {
+  opacity: .9;
+  transform: translateY(-50%) scale(1);
+}
+.character-stage[data-character-section="character"] .character-stage__halo {
+  top: 50%;
+  left: auto;
+  right: 6vw;
+  width: min(40vw, 580px);
+  opacity: .42;
+  transform: translateY(-50%) scale(1);
+}
+
+/* ───── Glass butterflies ───── */
+.character-stage__butterfly { display: none; }
+.fly {
+  position: absolute;
+  z-index: 2;
+  width: 44px;
+  fill: rgb(235 226 242 / 12%);
+  stroke: rgb(236 228 244 / 72%);
+  stroke-width: .8;
+  filter: drop-shadow(0 0 6px rgb(209 188 220 / 45%));
+  animation: fly-drift 11s ease-in-out infinite;
+}
+.fly__wings { transform-origin: 20px 16px; animation: fly-flap 2.6s ease-in-out infinite; }
+.fly__body { fill: none; stroke-linecap: round; }
+.fly--1 { top: 22%; left: 48%; animation-delay: -2s; }
+.fly--2 { top: 62%; left: 38%; width: 30px; animation-delay: -6s; opacity: .8; }
+.fly--3 { top: 30%; right: 5%; width: 36px; animation-delay: -4s; }
+.fly--4 { bottom: 14%; right: 12%; width: 52px; animation-delay: -8s; }
+.fly--5 { top: 12%; left: 30%; width: 24px; animation-delay: -1s; opacity: .65; }
+@keyframes fly-drift {
+  0%, 100% { translate: 0 0; rotate: -8deg; }
+  50% { translate: 18px -26px; rotate: 10deg; }
+}
+@keyframes fly-flap {
+  0%, 100% { transform: scaleX(1); }
+  50% { transform: scaleX(.62); }
+}
+.character-stage__star {
+  position: absolute;
+  right: 4vw;
+  bottom: 9%;
+  z-index: 2;
+  width: 28px;
+  fill: rgb(226 218 234 / 55%);
+  filter: drop-shadow(0 0 10px rgb(209 188 220 / 55%));
+}
+
+/* ───── Hero: match video composition ───── */
+.hero-character-controls { top: auto; bottom: 7%; right: 0; opacity: .88; }
+.hero-caption { display: none; }
+.scroll-cue { right: auto; left: 0; bottom: 42px; }
+.hero-index { left: auto; right: 0; bottom: 14px; display: none; }
+.hero h1 { text-shadow: 0 0 40px rgb(0 0 0 / 70%); }
+
+/* ───── Pricing: glass panels at staggered depth ───── */
+.scene-pricing-grid { perspective: 1100px; align-items: start; }
+.pricing-card {
+  min-height: 300px;
+  align-items: center;
+  text-align: center;
+  border-color: rgb(226 218 234 / 22%);
+  border-radius: 8px;
+  background: linear-gradient(160deg, rgb(70 60 84 / 34%), rgb(14 12 19 / 62%));
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  box-shadow: 0 24px 70px rgb(0 0 0 / 38%), inset 0 1px 0 rgb(255 255 255 / 9%);
+  transition: transform .5s cubic-bezier(.2, .7, .2, 1), border-color .4s, background .4s, box-shadow .4s;
+}
+.pricing-card:nth-child(1) { transform: rotateY(9deg) translateZ(-30px); }
+.pricing-card:nth-child(2) { transform: translateY(-18px); }
+.pricing-card:nth-child(3) { transform: rotateY(-9deg) translateZ(-30px); }
+.pricing-card:hover,
+.pricing-card:focus-visible {
+  transform: translateY(-26px) rotateY(0) translateZ(20px);
+  border-color: rgb(196 182 236 / 70%);
+  background: linear-gradient(160deg, rgb(112 98 170 / 50%), rgb(28 22 44 / 70%));
+  box-shadow: 0 30px 80px rgb(0 0 0 / 45%), 0 0 60px rgb(146 124 159 / 28%), inset 0 1px 0 rgb(255 255 255 / 16%);
+}
+.pricing-card::after { display: none; }
+.service-icon {
+  width: 52px;
+  height: 52px;
+  margin: 14px 0 6px;
+  fill: none;
+  stroke: rgb(226 218 234 / 82%);
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.pricing-card h3 { margin: 18px 0 9px; font-family: var(--serif); font-size: clamp(22px, 2.4vw, 30px); font-weight: 400; }
+.pricing-card p { max-width: 24ch; }
+.pricing-card strong { margin-top: auto; }
+
+/* ───── Works: deeper floating panels ───── */
+.empty-note__exhibit { perspective: 1200px; }
+.exhibit-panel {
+  border-radius: 6px;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 30px 70px rgb(0 0 0 / 45%), 0 0 40px rgb(146 124 159 / 10%);
+}
+
+/* ───── Custom cursor ───── */
+.cursor { display: none; }
+@media (pointer: fine) {
+  html.has-cursor, html.has-cursor a, html.has-cursor button { cursor: none; }
+  .cursor {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 100;
+    display: block;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity .25s;
+  }
+  .cursor.is-on { opacity: 1; }
+  .cursor svg {
+    display: block;
+    margin: -2px 0 0 -3px;
+    fill: rgb(236 233 229 / 88%);
+    stroke: rgb(8 9 13 / 60%);
+    stroke-width: 1;
+    filter: drop-shadow(0 0 6px rgb(214 196 230 / 40%));
+    transition: transform .25s cubic-bezier(.2, .7, .2, 1), fill .25s;
+  }
+  .cursor.is-hover svg { transform: scale(1.35) rotate(-8deg); fill: #d4c9dc; }
+  .cursor.is-down svg { transform: scale(.86); }
+}
+
+/* ───── Narrow screens: fewer layers ───── */
+@media (max-width: 760px) {
+  .fly--2, .fly--3, .fly--5, .character-stage__star { display: none; }
+  .character-stage[data-character-section="contact"] .character-stage__halo { left: -6vw; width: 78vw; }
+  .character-stage[data-character-section="character"] .character-stage__halo { right: -8vw; width: 76vw; }
+  .scene-pricing-grid { perspective: none; }
+  .pricing-card:nth-child(n) { transform: none; }
+  .pricing-card:hover { transform: translateY(-4px); }
+  .hero-character-controls { bottom: 3%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fly, .fly__wings { animation: none; }
+  .pricing-card:nth-child(n), .pricing-card:hover { transform: none; }
+}
+
+/* ───── Contact: let the fixed character stage show through ───── */
+.contact-ending {
+  background: radial-gradient(ellipse at 88% 17%, rgb(80 65 96 / 14%), transparent 32%);
+}
+.contact-ending::before {
+  background: linear-gradient(90deg, transparent 0%, rgb(8 8 11 / 8%) 40%, rgb(8 8 11 / 55%) 68%, rgb(8 8 11 / 88%) 100%);
+  opacity: 1;
+}
+.site-footer { background: linear-gradient(180deg, transparent, rgb(8 8 11 / 94%) 34%); }
