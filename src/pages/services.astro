@@ -1,0 +1,43 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { localizedPath } from '../lib/localized-path';
+import { services } from '../data/catalog';
+const locale = Astro.url.pathname === '/vi' || Astro.url.pathname.startsWith('/vi/') || Astro.url.searchParams.get('lang') === 'vi' ? 'vi' : 'en';
+const href = (path: string) => localizedPath(path, locale);
+const scopes: Record<string, { en: string[]; vi: string[] }> = {
+  '3d-modeling': {
+    en: ['Character and creature modeling', 'Props, hard-surface and product forms', 'Level of detail and final presentation agreed in the brief'],
+    vi: ['Dựng hình nhân vật và sinh vật', 'Đạo cụ, hard surface và hình khối sản phẩm', 'Thống nhất độ chi tiết và cách trình bày trong brief'],
+  },
+  '3d-animation': {
+    en: ['Character motion and animated poses', 'Turntable and short-form sequences', 'Format, duration and motion style agreed per project'],
+    vi: ['Chuyển động và tạo dáng nhân vật', 'Turntable và phân đoạn animation ngắn', 'Thống nhất định dạng, thời lượng và phong cách theo dự án'],
+  },
+  'cinematic-commercial': {
+    en: ['Cinematic stills and visual sequences', 'Product or campaign presentation', 'Shot list, usage and delivery format scoped together'],
+    vi: ['Khung hình cinematic và chuỗi hình ảnh', 'Trình bày sản phẩm hoặc nội dung chiến dịch', 'Cùng thống nhất shot list, mục đích sử dụng và định dạng bàn giao'],
+  },
+};
+---
+<BaseLayout title="3D Services — @jiro" description="3D modeling, 3D animation and cinematic visual services by @jiro." currentPath="/services">
+  <section class="page-intro frame" data-motion-section="services" data-reveal><span class="eyebrow">{locale === 'vi' ? 'Ba hướng cộng tác' : 'Three ways to collaborate'}</span><h1 class="display">{locale === 'vi' ? <span class="fragment">Dành cho<br /><em style="color:var(--accent);font-weight:400">thế giới của bạn.</em></span> : <span class="fragment">Made for<br /><em style="color:var(--accent);font-weight:400">your world.</em></span>}</h1><p>{locale === 'vi' ? 'Mỗi dự án được xác định theo mục đích, mức độ hoàn thiện và sản phẩm bàn giao. Báo giá được đưa ra sau khi xem brief.' : 'Each project is scoped around its purpose, level of finish and deliverables. A quote follows a review of the brief.'}</p></section>
+  <section class="section frame" style="padding-top:0" aria-label={locale === 'vi' ? 'Dịch vụ' : 'Services'}>
+    <div class="service-list">
+      {services.map((service, index) => <article class="service-detail service-row" id={service.slug} data-reveal>
+        <span class="service-number">0{index + 1}</span>
+        <div class="service-detail__heading"><h2>{locale === 'vi' ? service.nameVi : service.name}</h2><p>{locale === 'vi' ? service.summaryVi : service.summary}</p></div>
+        <ul>{(scopes[service.slug]?.[locale] ?? []).map((item) => <li>{item}</li>)}</ul>
+        <a class="service-price" href={href(`/contact?service=${service.slug}`)}>{locale === 'vi' ? 'Báo giá theo brief' : 'Quote after brief'} <span class="arrow" aria-hidden="true">↗</span></a>
+      </article>)}
+    </div>
+  </section>
+  <section class="section frame" data-motion-section="pricing">
+    <div class="section-heading" data-reveal><div><span class="eyebrow">{locale === 'vi' ? 'Báo giá được xác nhận sau khi trao đổi' : 'Every estimate follows a conversation'}</span><h2 class="display">{locale === 'vi' ? <span class="fragment">Từ brief<br />đến báo giá.</span> : <span class="fragment">From brief<br />to quote.</span>}</h2></div><p>{locale === 'vi' ? 'Chưa có mức giá cố định được công bố. @jiro sẽ xác nhận phạm vi và báo giá cuối sau khi xem yêu cầu.' : 'No fixed rates are published. @jiro confirms the scope and final quote after reviewing each request.'}</p></div>
+    <div class="service-list quote-factors">
+      <div class="service-row"><span class="service-number">01</span><h3>{locale === 'vi' ? 'Phạm vi & bàn giao' : 'Scope & deliverables'}</h3><p>{locale === 'vi' ? 'Loại công việc, số lượng tài sản, hình ảnh hoặc chuyển động cần tạo.' : 'Type of work, asset count, images or motion required.'}</p></div>
+      <div class="service-row"><span class="service-number">02</span><h3>{locale === 'vi' ? 'Mức độ hoàn thiện' : 'Level of finish'}</h3><p>{locale === 'vi' ? 'Độ chi tiết, bề mặt, ánh sáng và phần trình bày cuối.' : 'Detail, surfaces, lighting and final presentation.'}</p></div>
+      <div class="service-row"><span class="service-number">03</span><h3>{locale === 'vi' ? 'Thời gian & tham khảo' : 'Timing & references'}</h3><p>{locale === 'vi' ? 'Thời điểm mong muốn và hình ảnh định hướng.' : 'Target date and the visual direction you have in mind.'}</p></div>
+    </div>
+    <div style="display:flex;justify-content:flex-end;margin-top:28px"><a class="button button--bright" href={href('/contact')}>{locale === 'vi' ? 'Gửi yêu cầu báo giá' : 'Request a quote'} <span class="arrow" aria-hidden="true">↗</span></a></div>
+  </section>
+</BaseLayout>

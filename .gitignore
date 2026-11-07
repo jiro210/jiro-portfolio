@@ -1,0 +1,17 @@
+node_modules/
+.pnpm-store/
+dist/
+.astro/
+.cache/
+.vercel/
+.wrangler/
+.env
+.env.*
+!.env.example
+# ChatGPT-synced reference files and attachments are read-only and stay out of Git.
+/sources/
+# Local Codex project instructions are not part of the website source.
+/AGENTS.md
+.DS_Store
+npm-debug.log*
+*.log

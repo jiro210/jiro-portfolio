@@ -1,0 +1,25 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { localizedPath } from '../lib/localized-path';
+import { services } from '../data/catalog';
+const locale = Astro.url.pathname === '/vi' || Astro.url.pathname.startsWith('/vi/') || Astro.url.searchParams.get('lang') === 'vi' ? 'vi' : 'en';
+const href = (path: string) => localizedPath(path, locale);
+---
+<BaseLayout title="Pricing — @jiro" description="The custom quote process for 3D art requests by @jiro." currentPath="/pricing">
+  <section class="page-intro frame" data-motion-section="pricing" data-reveal><span class="eyebrow">{locale === 'vi' ? 'Ước tính phù hợp cho dự án của bạn' : 'An estimate shaped around your project'}</span><h1 class="display">{locale === 'vi' ? <span class="fragment">Báo giá<br /><em style="color:var(--accent);font-weight:400">theo brief.</em></span> : <span class="fragment">Pricing<br /><em style="color:var(--accent);font-weight:400">by brief.</em></span>}</h1><p>{locale === 'vi' ? 'Mỗi brief có phạm vi riêng. @jiro hiện không công bố giá cố định; báo giá sẽ được xác nhận sau khi xem yêu cầu.' : '@jiro does not publish fixed rates yet. Each estimate is confirmed after reviewing the project brief.'}</p></section>
+  <section class="section frame" style="padding-top:0" aria-label={locale === 'vi' ? 'Dịch vụ và cách yêu cầu báo giá' : 'Services and quote process'}>
+    <div class="pricing-grid">
+      {services.map((service, index) => <article class="pricing-card" data-reveal="scale" data-reveal-delay={String(index + 1)}><span class="pricing-card__index">0{index + 1} / {locale === 'vi' ? 'PHẠM VI' : 'SCOPE'}</span><h2>{locale === 'vi' ? service.nameVi : service.name}</h2><p>{locale === 'vi' ? service.summaryVi : service.summary}</p><strong>{locale === 'vi' ? 'Báo giá theo brief' : 'Quote after brief'}</strong></article>)}
+    </div>
+  </section>
+  <section class="section frame" data-motion-section="details">
+    <div class="section-heading" data-reveal><div><span class="eyebrow">{locale === 'vi' ? 'Những yếu tố tạo nên báo giá' : 'What shapes an estimate'}</span><h2 class="display">{locale === 'vi' ? <span class="fragment">Những chi tiết<br />quan trọng.</span> : <span class="fragment">The details<br />that matter.</span>}</h2></div><p>{locale === 'vi' ? 'Hãy chia sẻ những gì bạn biết. Các phần chưa rõ có thể được làm sáng tỏ cùng nhau.' : 'Share what you know so far. We can clarify the parts that are still undecided.'}</p></div>
+    <div class="service-list">
+      <div class="service-row"><span class="service-number">01</span><h3>{locale === 'vi' ? 'Phạm vi & số lượng' : 'Scope & quantity'}</h3><p>{locale === 'vi' ? 'Loại mô hình, số lượng, cảnh, khung hình hoặc chuyển động.' : 'Asset types and counts, scenes, shots or motion.'}</p></div>
+      <div class="service-row"><span class="service-number">02</span><h3>{locale === 'vi' ? 'Độ chi tiết & hoàn thiện' : 'Detail & finish'}</h3><p>{locale === 'vi' ? 'Bề mặt, texture, ánh sáng, topology và trình bày cần thiết.' : 'Surfaces, textures, lighting, topology and presentation needs.'}</p></div>
+      <div class="service-row"><span class="service-number">03</span><h3>{locale === 'vi' ? 'Thời gian & mục đích' : 'Timing & intended use'}</h3><p>{locale === 'vi' ? 'Hạn mong muốn, các mốc duyệt và nơi tác phẩm sẽ xuất hiện.' : 'Target date, review milestones and where the work will appear.'}</p></div>
+    </div>
+    <p class="muted" style="max-width:680px;margin-top:24px;font-size:12px">{locale === 'vi' ? 'Chưa có giá cố định hoặc thời gian hoàn thành được công bố. @jiro sẽ xác nhận báo giá và lịch trình cuối trước khi bắt đầu.' : 'No fixed rates or turnaround times are published. @jiro will confirm the final quote and schedule before work begins.'}</p>
+    <a class="button button--bright" style="margin-top:25px" href={href('/contact')}>{locale === 'vi' ? 'Gửi brief để nhận báo giá' : 'Send a brief for a quote'} <span class="arrow" aria-hidden="true">↗</span></a>
+  </section>
+</BaseLayout>

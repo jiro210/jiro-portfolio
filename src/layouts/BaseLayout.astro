@@ -1,0 +1,82 @@
+---
+import '../styles/global.css';
+import { localizedPath } from '../lib/localized-path';
+const {
+  title = '@jiro — 3D Artist',
+  description = 'He hears colors. Independent 3D artist accepting commissions and project requests.',
+  currentPath = Astro.url.pathname,
+  ogImage = '/social-card.svg',
+} = Astro.props;
+const locale = Astro.url.pathname === '/vi' || Astro.url.pathname.startsWith('/vi/') || Astro.url.searchParams.get('lang') === 'vi' ? 'vi' : 'en';
+const siteUrl = Astro.site?.toString();
+const pagePath = Astro.url.pathname === '/vi' || Astro.url.pathname.startsWith('/vi/') ? Astro.url.pathname : currentPath;
+const canonical = siteUrl ? new URL(pagePath, siteUrl).toString() : undefined;
+const localizedHref = (href: string) => localizedPath(href, locale);
+const localeHref = localizedPath(pagePath, locale === 'vi' ? 'en' : 'vi');
+const navItems = [
+  { label: locale === 'vi' ? 'Tác phẩm' : 'Selected work', href: '/work', className: '' },
+  { label: locale === 'vi' ? 'Dịch vụ' : 'Services', href: '/services', className: '' },
+  { label: locale === 'vi' ? 'Báo giá' : 'Pricing', href: '/pricing', className: 'hide-mobile' },
+  { label: locale === 'vi' ? 'Giới thiệu' : 'About', href: '/about', className: 'hide-mobile' },
+  { label: 'Portfolio PDF', href: '/portfolio', className: 'hide-mobile' },
+];
+---
+<!doctype html>
+<html lang={locale}>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#08080b" />
+    <meta name="description" content={description} />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:image" content={siteUrl ? new URL(ogImage, siteUrl).toString() : ogImage} />
+    {canonical && <meta property="og:url" content={canonical} />}
+    <meta name="twitter:card" content="summary_large_image" />
+    {canonical && <link rel="canonical" href={canonical} />}
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>{title}</title>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="site-header frame">
+      <nav class="nav" aria-label={locale === 'vi' ? 'Điều hướng chính' : 'Main navigation'}>
+        <a class="brand" href={localizedHref('/')} aria-label="@jiro portfolio home">
+          <span class="brand-mark" aria-hidden="true">J</span><span>@JIRO</span>
+        </a>
+        <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="primary-navigation"><span>{locale === 'vi' ? 'Điều hướng' : 'Menu'}</span><span aria-hidden="true">+</span></button>
+        <div class="nav-links" id="primary-navigation">
+          {navItems.map((item) => <a class={item.className} href={localizedHref(item.href)} aria-current={currentPath === item.href ? 'page' : undefined}>{item.label}</a>)}
+          <a class="locale-switch" href={localeHref} aria-label={locale === 'vi' ? 'Switch to English' : 'Chuyển sang tiếng Việt'}>{locale === 'vi' ? 'VI / EN' : 'EN / VI'}</a>
+          <a class="button nav-cta" href={localizedHref('/contact')}>{locale === 'vi' ? 'Gửi yêu cầu' : 'Start a project'} <span class="arrow" aria-hidden="true">↗</span></a>
+        </div>
+      </nav>
+    </header>
+    <main id="main"><slot /></main>
+    <footer class="site-footer frame">
+      <div class="footer-top">
+        <div>
+          <a class="brand" href={localizedHref('/')} aria-label="@jiro portfolio home"><span class="brand-mark" aria-hidden="true">J</span><span>@JIRO</span></a>
+          <p class="footer-statement">{locale === 'vi' ? <span class="fragment">Tạo nên thứ<br />đáng để ngắm nhìn.</span> : <span class="fragment">Make something<br />worth looking at.</span>}</p>
+        </div>
+        <div class="footer-links" aria-label={locale === 'vi' ? 'Liên kết cuối trang' : 'Footer links'}>
+          <a href={localizedHref('/work')}>{locale === 'vi' ? 'Tác phẩm' : 'Work'}</a><a href={localizedHref('/services')}>{locale === 'vi' ? 'Dịch vụ' : 'Services'}</a><a href={localizedHref('/contact')}>{locale === 'vi' ? 'Liên hệ' : 'Contact'}</a><a href={localizedHref('/privacy')}>{locale === 'vi' ? 'Quyền riêng tư' : 'Privacy'}</a>
+          <a href="https://patreon.com/c/jiro04" target="_blank" rel="noreferrer">Patreon ↗</a>
+          <a href="https://linktr.ee/jiro210" target="_blank" rel="noreferrer">Linktree ↗</a>
+          <a href="https://m.me/0jiro" target="_blank" rel="noreferrer">Messenger ↗</a>
+          <a href="https://facebook.com/0jiro" target="_blank" rel="noreferrer">Facebook ↗</a>
+          <a href="https://youtube.com/@Jiro04?sub_confirmation=1" target="_blank" rel="noreferrer">YouTube ↗</a>
+          <a href="https://instagram.com/_jiro.miro/" target="_blank" rel="noreferrer">Instagram ↗</a>
+          <a href="https://space.bilibili.com/598663551" target="_blank" rel="noreferrer">Bilibili ↗</a>
+          <a href="https://www.linkedin.com/in/nguy%E1%BB%85n-c%E1%BA%A3nh-qu%E1%BA%BF-33aa103a3" target="_blank" rel="noreferrer">LinkedIn ↗</a>
+        </div>
+      </div>
+      <div class="footer-bottom"><span>{locale === 'vi' ? 'Nghệ sĩ 3D độc lập · Nhận yêu cầu liên quan đến 3D' : 'Independent 3D artist · Accepting 3D-related requests'}</span><span>© {new Date().getFullYear()} @jiro · <a href="mailto:akatsukijiro04@gmail.com">akatsukijiro04@gmail.com</a></span></div>
+    </footer>
+    <slot name="scripts" />
+    <script>
+      import '../scripts/site-motion.ts';
+    </script>
+  </body>
+</html>

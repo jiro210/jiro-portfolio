@@ -1,0 +1,55 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { localizedPath } from '../../lib/localized-path';
+import { categories, getPublishedProjects } from '../../data/catalog';
+const locale = Astro.url.pathname === '/vi' || Astro.url.pathname.startsWith('/vi/') || Astro.url.searchParams.get('lang') === 'vi' ? 'vi' : 'en';
+const href = (path: string) => localizedPath(path, locale);
+const categoryVi: Record<string, string> = {
+  'Realistic Character': 'Nhân vật hiện thực',
+  'Anime Character': 'Nhân vật Anime',
+  'Creature Design': 'Thiết kế sinh vật',
+  'Props & Hard Surface': 'Đạo cụ & Hard Surface',
+  'Cyborg / Mecha': 'Cyborg / Mecha',
+  'Dark Fantasy': 'Dark Fantasy',
+  'Environment / Architecture': 'Môi trường / Kiến trúc',
+  '3D Product Visualization': 'Diễn họa sản phẩm 3D',
+  'Animation & Video Showcase': 'Animation & Video',
+  'Digital Art / Artistic Renders': 'Digital Art / Render nghệ thuật',
+};
+const projects = await getPublishedProjects();
+---
+<BaseLayout title="Selected Work — @jiro" description="Explore @jiro’s selected 3D character, creature, hard-surface and visual world projects." currentPath="/work">
+  <section class="page-intro frame" data-motion-section="works" data-reveal>
+    <span class="eyebrow">{locale === 'vi' ? 'Bộ sưu tập đang được tuyển chọn' : 'A collection in the making'}</span>
+    <h1 class="display">{locale === 'vi' ? <span class="fragment">Tác phẩm<br /><em style="color:var(--accent);font-weight:400">tiêu biểu.</em></span> : <span class="fragment">Selected<br /><em style="color:var(--accent);font-weight:400">work.</em></span>}</h1>
+    <p>{locale === 'vi' ? 'Nhân vật, vật thể và những thế giới tưởng tượng. Các dự án sẽ có hình ảnh và nội dung do @jiro chọn lọc.' : 'Characters, objects and imagined worlds. Project images and stories will be added as @jiro curates the collection.'}</p>
+  </section>
+  <section class="frame" aria-label={locale === 'vi' ? 'Tác phẩm portfolio' : 'Portfolio projects'}>
+    {projects.length > 0 && <div class="filter-bar" role="group" aria-label={locale === 'vi' ? 'Lọc theo lĩnh vực' : 'Filter projects by category'}>
+      <button class="filter-button" type="button" data-filter="all" aria-pressed="true">{locale === 'vi' ? 'Tất cả' : 'All work'}</button>
+      {categories.map((category) => <button class="filter-button" type="button" data-filter={category} aria-pressed="false">{locale === 'vi' ? categoryVi[category] : category}</button>)}
+    </div>}
+    {projects.length === 0 && <ul class="category-list" aria-label={locale === 'vi' ? 'Các lĩnh vực sẽ được phân loại' : 'Portfolio categories'}>{categories.map((category) => <li>{locale === 'vi' ? categoryVi[category] : category}</li>)}</ul>}
+    <div class="work-grid" id="project-grid" aria-live="polite">
+      {projects.length ? projects.map((project) => <a class="project-card" href={href(`/work/${project.slug}`)} data-category={project.category} data-reveal="scale">
+        <div class="project-image"><img src={project.coverUrl} alt={project.coverAlt} loading="lazy" /></div>
+        <div class="project-meta"><div><h2>{project.title}</h2><p>{locale === 'vi' ? categoryVi[project.category] ?? project.category : project.category}{project.year ? ` · ${project.year}` : ''}</p></div><span class="project-arrow" aria-hidden="true">↗</span></div>
+      </a>) : <div class="empty-note" data-reveal="scale"><span class="eyebrow">{locale === 'vi' ? 'Tác phẩm đang được chuẩn bị' : 'Preparing the collection'}</span><h2>{locale === 'vi' ? 'Tác phẩm chỉn chu cần thời gian.' : 'Good work takes time to share.'}</h2><p>{locale === 'vi' ? 'Gallery sẽ chỉ hiển thị dự án thật sau khi hình ảnh và nội dung sẵn sàng. Bạn có thể xem gallery hiện có trên Linktree hoặc trao đổi một dự án mới.' : 'The gallery will show finished projects once their imagery and stories are ready. Explore the existing Linktree gallery or discuss a new project.'}</p><div class="empty-actions"><a class="button" href="https://linktr.ee/jiro210" target="_blank" rel="noreferrer">{locale === 'vi' ? 'Mở Linktree' : 'Open Linktree'} <span class="arrow" aria-hidden="true">↗</span></a><a class="button button--bright" href={href('/contact')}>{locale === 'vi' ? 'Liên hệ @jiro' : 'Contact @jiro'} <span class="arrow" aria-hidden="true">↗</span></a></div></div>}
+    </div>
+  </section>
+  <section class="section frame" style="padding-top:100px" data-motion-section="contact"><div class="cta-panel" data-reveal="scale"><div><span class="eyebrow">{locale === 'vi' ? 'Đang tìm phong cách cụ thể?' : 'Looking for a specific kind of work?'}</span><h2 class="display">{locale === 'vi' ? <span class="fragment">Kể tôi nghe<br />bạn đang làm gì.</span> : <span class="fragment">Tell me what<br />you’re making.</span>}</h2></div><a class="button button--bright" href={href('/contact')}>{locale === 'vi' ? 'Trao đổi dự án' : 'Discuss a project'} <span class="arrow" aria-hidden="true">↗</span></a></div></section>
+  {projects.length > 0 && <script>
+    const filters = [...document.querySelectorAll<HTMLButtonElement>('[data-filter]')];
+    const cards = [...document.querySelectorAll<HTMLElement>('.project-card[data-category]')];
+    for (const button of filters) button.addEventListener('click', () => {
+      const value = button.dataset.filter ?? 'all';
+      for (const item of filters) item.setAttribute('aria-pressed', String(item === button));
+      for (const card of cards) card.hidden = value !== 'all' && card.dataset.category !== value;
+      const url = new URL(window.location.href);
+      if (value === 'all') url.searchParams.delete('category'); else url.searchParams.set('category', value);
+      history.replaceState({}, '', url);
+    });
+    const initial = new URLSearchParams(location.search).get('category');
+    filters.find((button) => button.dataset.filter === initial)?.click();
+  </script>}
+</BaseLayout>

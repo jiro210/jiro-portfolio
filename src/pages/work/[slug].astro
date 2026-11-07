@@ -1,0 +1,17 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { localizedPath } from '../../lib/localized-path';
+import { getPublishedProjects } from '../../data/catalog';
+const locale = Astro.url.pathname.startsWith('/vi/') || Astro.url.searchParams.get('lang') === 'vi' ? 'vi' : 'en';
+const href = (path: string) => localizedPath(path, locale);
+export async function getStaticPaths() {
+  const items = await getPublishedProjects();
+  return items.map((project) => ({ params: { slug: project.slug }, props: { project } }));
+}
+const { project } = Astro.props;
+---
+<BaseLayout title={`${project.title} — @jiro`} description={project.summary} currentPath={`/work/${project.slug}`} ogImage={project.coverUrl}>
+  <section class="page-intro frame"><a href={href('/work')} class="eyebrow">← {locale === 'vi' ? 'Quay lại tác phẩm' : 'Back to selected work'}</a><h1 class="display">{project.title}</h1><p>{project.summary}</p></section>
+  <section class="frame"><figure class="project-image" style="aspect-ratio:1.8"><img src={project.coverUrl} alt={project.coverAlt} /></figure></section>
+  <section class="section frame"><div class="section-heading"><div><span class="eyebrow">{locale === 'vi' ? 'Ghi chú dự án' : 'Project notes'}</span><h2 class="display">{locale === 'vi' ? 'Khám phá chi tiết' : 'A closer look'}</h2></div><p>{project.category}{project.year ? ` · ${project.year}` : ''}</p></div><div class="empty-note"><h2 class="display" style="font-size:clamp(28px,5vw,50px)">{locale === 'vi' ? 'Câu chuyện sẽ sớm được bổ sung.' : 'More of this story is on its way.'}</h2><p>{locale === 'vi' ? 'Hình ảnh quy trình, thông tin dự án và phần breakdown sẽ được bổ sung.' : 'Process images, project details and available breakdowns will be added.'}</p></div></section>
+</BaseLayout>

@@ -1,0 +1,26 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { services } from '../data/catalog';
+const selectedService = Astro.url.searchParams.get('service') ?? '';
+const locale = Astro.url.pathname === '/vi' || Astro.url.pathname.startsWith('/vi/') || Astro.url.searchParams.get('lang') === 'vi' ? 'vi' : 'en';
+---
+<BaseLayout title="Contact @jiro — 3D Project Requests" description="Contact @jiro about a 3D project request." currentPath="/contact">
+  <section class="section frame contact-layout" data-motion-section="contact">
+    <div class="contact-copy" data-reveal><span class="eyebrow">{locale === 'vi' ? 'Bắt đầu từ một ý tưởng' : 'The beginning of something'}</span><h1 class="display">{locale === 'vi' ? <span class="fragment">Kể tôi nghe<br />điều bạn<br /><em style="color:var(--accent);font-weight:400">tưởng tượng.</em></span> : <span class="fragment">Tell me<br />what you<br /><em style="color:var(--accent);font-weight:400">imagine.</em></span>}</h1><p>{locale === 'vi' ? 'Chia sẻ ý tưởng, mục đích sử dụng và những gì bạn đã biết về phạm vi hoặc thời gian. @jiro sẽ xem brief rồi phản hồi báo giá phù hợp.' : 'Share the idea, intended use and anything you know about scope or timing. @jiro will review the brief and follow up with a tailored quote.'}</p><p><a href="mailto:akatsukijiro04@gmail.com">akatsukijiro04@gmail.com ↗</a></p><p class="muted">{locale === 'vi' ? 'Hoặc nhắn tin qua' : 'Or send a message through'} <a href="https://m.me/0jiro" target="_blank" rel="noreferrer">Messenger ↗</a></p></div>
+    <form class="contact-form" id="contact-form" action="mailto:akatsukijiro04@gmail.com" method="post" enctype="text/plain" data-locale={locale} data-reveal="scale">
+      <div class="field"><label for="name">{locale === 'vi' ? 'Tên của bạn *' : 'Your name *'}</label><input id="name" name="name" autocomplete="name" required /></div>
+      <div class="field"><label for="email">Email *</label><input id="email" name="email" type="email" autocomplete="email" required /></div>
+      <div class="field field--full"><label for="service">{locale === 'vi' ? 'Bạn cần dịch vụ gì?' : 'What are you looking for?'}</label><select id="service" name="service"><option value="">{locale === 'vi' ? 'Chọn dịch vụ (không bắt buộc)' : 'Choose a service (optional)'}</option>{services.map((service) => <option value={service.slug} selected={selectedService === service.slug}>{locale === 'vi' ? service.nameVi : service.name}</option>)}</select></div>
+      <div class="field"><label for="budget">{locale === 'vi' ? 'Ngân sách dự kiến' : 'Budget range'}</label><input id="budget" name="budget" placeholder={locale === 'vi' ? 'Không bắt buộc' : 'Optional'} /></div>
+      <div class="field"><label for="deadline">{locale === 'vi' ? 'Thời gian mong muốn' : 'Target date'}</label><input id="deadline" name="deadline" type="date" /></div>
+      <div class="field field--full"><label for="brief">{locale === 'vi' ? 'Mô tả dự án *' : 'Tell me about the project *'}</label><textarea id="brief" name="brief" required placeholder={locale === 'vi' ? 'Mục đích, phạm vi, sản phẩm bàn giao — hãy chia sẻ những gì bạn đã biết.' : 'Purpose, scope, deliverables — share whatever you know so far.'}></textarea></div>
+      <div class="field field--full"><label for="references">{locale === 'vi' ? 'Liên kết tham khảo' : 'Reference links'}</label><input id="references" name="references" type="url" placeholder={locale === 'vi' ? 'Không bắt buộc · moodboard, folder hoặc hình tham khảo' : 'Optional link to a folder, moodboard or reference'} /></div>
+      <p class="form-note"><strong>{locale === 'vi' ? 'Cách gửi:' : 'How it works:'}</strong> {locale === 'vi' ? 'Nút bên dưới sẽ mở ứng dụng email với brief đã điền sẵn. Website hiện chưa lưu hoặc gửi thông tin lên máy chủ.' : 'The button opens your email app with this brief filled in. The website does not store or send your details to a server.'}</p>
+      <button class="button button--bright form-submit" type="submit">{locale === 'vi' ? 'Tạo email yêu cầu báo giá' : 'Prepare quote request'} <span class="arrow" aria-hidden="true">↗</span></button>
+      <p class="form-status" id="form-status" aria-live="polite"></p>
+    </form>
+  </section>
+  <script>
+    import '../scripts/contact-form.ts';
+  </script>
+</BaseLayout>

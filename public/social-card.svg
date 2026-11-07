@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <defs><radialGradient id="glow"><stop stop-color="#c8ff54" stop-opacity=".2"/><stop offset="1" stop-color="#090a0c" stop-opacity="0"/></radialGradient></defs>
+  <rect width="1200" height="630" fill="#090a0c"/>
+  <ellipse cx="850" cy="300" rx="430" ry="320" fill="url(#glow)"/>
+  <g fill="none" stroke="#c8ff54" stroke-opacity=".65"><ellipse cx="846" cy="314" rx="132" ry="221" transform="rotate(31 846 314)"/><ellipse cx="846" cy="314" rx="173" ry="252" transform="rotate(-39 846 314)"/><ellipse cx="846" cy="314" rx="94" ry="256" transform="rotate(76 846 314)"/></g>
+  <text x="90" y="242" fill="#f2f2ef" font-family="Georgia,serif" font-size="104" letter-spacing="-5">Worlds in</text>
+  <text x="90" y="352" fill="#c8ff54" font-family="Georgia,serif" font-size="112" font-style="italic" letter-spacing="-5">form.</text>
+  <text x="96" y="430" fill="#9a9ea5" font-family="Arial,sans-serif" font-size="18" letter-spacing="5">3D ARTIST · PORTFOLIO</text>
+  <text x="96" y="558" fill="#9a9ea5" font-family="Arial,sans-serif" font-size="14" letter-spacing="4">@JIRO · HE HEARS COLORS</text>
+</svg>

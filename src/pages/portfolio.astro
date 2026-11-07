@@ -1,0 +1,8 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+const locale = Astro.url.pathname === '/vi' || Astro.url.pathname.startsWith('/vi/') || Astro.url.searchParams.get('lang') === 'vi' ? 'vi' : 'en';
+---
+<BaseLayout title="Portfolio PDF — @jiro" description="View or download @jiro's selected work portfolio." currentPath="/portfolio">
+  <section class="page-intro frame"><span class="eyebrow">{locale === 'vi' ? 'Mang tác phẩm theo bạn' : 'Take the work with you'}</span><h1 class="display">Portfolio<br /><em style="color:var(--accent);font-weight:400">in print.</em></h1><p>{locale === 'vi' ? 'Tuyển tập dự án được chuẩn bị để xem hoặc chia sẻ dưới dạng PDF.' : 'A focused selection of projects, ready to view or share as a PDF.'}</p></section>
+  <section class="section frame" style="padding-top:0"><div class="empty-note"><span class="eyebrow">{locale === 'vi' ? 'PDF portfolio đang được chuẩn bị' : 'PDF portfolio in preparation'}</span><h2 class="display" style="font-size:clamp(32px,5vw,58px);margin:18px 0 8px">{locale === 'vi' ? 'Bản tuyển tập sẽ sớm có mặt.' : 'A collected edition is coming.'}</h2><p>{locale === 'vi' ? 'Portfolio PDF sẽ được bổ sung sau khi các dự án được chọn lọc.' : 'The downloadable portfolio will be added after the project selection is ready.'}</p></div></section>
+</BaseLayout>

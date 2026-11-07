@@ -1,0 +1,192 @@
+import { mountCharacterRuntime } from './character-runtime';
+
+type ThreeModule = typeof import('three');
+
+/** A restrained procedural atmosphere. It intentionally contains no model. */
+export async function mountAmbientScene(root: HTMLElement): Promise<() => void> {
+  const canvas = root.querySelector<HTMLCanvasElement>('[data-ambient-canvas]');
+  const disposeRuntime = mountCharacterRuntime(root);
+  if (!canvas || !('WebGLRenderingContext' in window)) return disposeRuntime;
+  let renderer: import('three').WebGLRenderer | undefined;
+  let raf = 0;
+  let disposed = false;
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const lowPower = window.matchMedia('(max-width: 720px)').matches || /Android|iPhone|iPad/i.test(navigator.userAgent);
+
+  try {
+    const THREE: ThreeModule = await import('three');
+    if (disposed || !canvas.isConnected) {
+      disposeRuntime();
+      return () => {};
+    }
+
+    renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: !lowPower, powerPreference: 'low-power' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, lowPower ? 1 : 1.35));
+    const initialBounds = root.getBoundingClientRect();
+    const initialWidth = Math.max(1, initialBounds.width);
+    const initialHeight = Math.max(1, initialBounds.height);
+    renderer.setSize(initialWidth, initialHeight, false);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(34, initialWidth / initialHeight, 0.1, 60);
+    camera.name = 'characterCamera';
+    camera.position.set(0, 0, 8);
+    scene.add(new THREE.HemisphereLight('#e2d2e5', '#17121b', 1.25));
+    const keyLight = new THREE.DirectionalLight('#eadfea', 2.3);
+    keyLight.position.set(1.5, 3, 4);
+    scene.add(keyLight);
+    const rimLight = new THREE.PointLight('#b895c5', 18, 16);
+    rimLight.position.set(-2.6, 1.4, -1.8);
+    scene.add(rimLight);
+
+    const characterScene = new THREE.Group();
+    characterScene.name = 'characterScene';
+    scene.add(characterScene);
+
+    const anchorData = root.querySelector<HTMLElement>('[data-character-anchor]')?.dataset;
+    const anchorX = Number(anchorData?.anchorX ?? 0.72);
+    const anchorY = Number(anchorData?.anchorY ?? 0.5);
+    const characterAnchor = new THREE.Group();
+    characterAnchor.name = 'characterAnchor';
+    characterAnchor.position.set((anchorX - 0.5) * 3.5, (0.5 - anchorY) * 1.25, 0);
+    characterScene.add(characterAnchor);
+
+    const pearlMaterial = new THREE.LineBasicMaterial({ color: '#d9cfdf', transparent: true, opacity: 0.17 });
+    const violetMaterial = new THREE.LineBasicMaterial({ color: '#bd9bc4', transparent: true, opacity: 0.29 });
+    const orbits: import('three').Line[] = [];
+    for (let index = 0; index < (lowPower ? 2 : 3); index += 1) {
+      const points: import('three').Vector3[] = [];
+      for (let step = 0; step <= 180; step += 1) {
+        const angle = (step / 180) * Math.PI * 2;
+        const radius = 1.55 + index * 0.35;
+        points.push(new THREE.Vector3(Math.cos(angle) * radius, Math.sin(angle) * radius * 0.38, Math.sin(angle) * radius * 0.18));
+      }
+      const geometry = new THREE.BufferGeometry().setFromPoints(points);
+      const line = new THREE.Line(geometry, index === 1 ? violetMaterial : pearlMaterial);
+      line.name = `characterOrbit${index + 1}`;
+      line.rotation.set(0.2 + index * 0.27, 0.1, index * 0.34);
+      characterAnchor.add(line);
+      orbits.push(line);
+    }
+
+    const particleCount = lowPower ? 52 : 126;
+    const positions = new Float32Array(particleCount * 3);
+    const seeds: Array<{ angle: number; radius: number; height: number; speed: number }> = [];
+    for (let index = 0; index < particleCount; index += 1) {
+      const angle = (index / particleCount) * Math.PI * 2;
+      const radius = 2.05 + ((index * 23) % 31) / 31 * 2.6;
+      const height = Math.sin(index * 12.89) * 1.9;
+      seeds.push({ angle, radius, height, speed: 0.12 + (index % 7) * 0.015 });
+      positions[index * 3] = Math.cos(angle) * radius;
+      positions[index * 3 + 1] = height;
+      positions[index * 3 + 2] = Math.sin(angle) * radius * 0.34;
+    }
+    const particleGeometry = new THREE.BufferGeometry();
+    particleGeometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    const particles = new THREE.Points(particleGeometry, new THREE.PointsMaterial({
+      color: '#d9d3dc', size: lowPower ? 0.021 : 0.025, transparent: true, opacity: 0.57, sizeAttenuation: true,
+    }));
+    scene.add(particles);
+
+    let targetX = 0;
+    let targetY = 0;
+    let targetScroll = 0;
+    const onPointer = (event: PointerEvent) => {
+      targetX = THREE.MathUtils.clamp((event.clientX / window.innerWidth - 0.5) * 2, -1, 1);
+      targetY = THREE.MathUtils.clamp((event.clientY / window.innerHeight - 0.5) * 2, -1, 1);
+    };
+    const onScroll = () => {
+      const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+      targetScroll = THREE.MathUtils.clamp(window.scrollY / maxScroll, 0, 1);
+    };
+    const resize = () => {
+      if (!renderer) return;
+      const bounds = root.getBoundingClientRect();
+      const width = Math.max(1, bounds.width);
+      const height = Math.max(1, bounds.height);
+      renderer.setSize(width, height, false);
+      camera.aspect = width / height;
+      camera.updateProjectionMatrix();
+      if (reducedMotion) renderer.render(scene, camera);
+    };
+    const stageResizeObserver = new ResizeObserver(resize);
+    stageResizeObserver.observe(root);
+    let render = (_now: number) => {};
+    const onVisibility = () => {
+      if (document.hidden) window.cancelAnimationFrame(raf);
+      else if (!reducedMotion) raf = window.requestAnimationFrame(render);
+    };
+
+    let smoothX = 0;
+    let smoothY = 0;
+    let smoothScroll = 0;
+    let previousTime = 0;
+    render = (now: number) => {
+      if (!renderer || document.hidden) return;
+      if (lowPower && now - previousTime < 33) {
+        raf = window.requestAnimationFrame(render);
+        return;
+      }
+      previousTime = now;
+      smoothX += (targetX - smoothX) * 0.035;
+      smoothY += (targetY - smoothY) * 0.035;
+      smoothScroll += (targetScroll - smoothScroll) * 0.04;
+      const wave = smoothScroll * Math.PI * 2.35;
+      characterScene.position.x = smoothX * 0.16 + Math.sin(wave) * 0.2;
+      characterScene.position.y = -smoothY * 0.1 + Math.sin(wave * 0.8) * 0.14;
+      characterScene.rotation.y = smoothX * 0.045 + Math.sin(wave) * 0.07;
+      characterScene.rotation.x = smoothY * 0.032 + Math.cos(wave * 0.7) * 0.032;
+      orbits.forEach((orbit, index) => {
+        orbit.rotation.z += (index === 1 ? -1 : 1) * 0.00038;
+        orbit.rotation.x = 0.2 + index * 0.27 + smoothY * 0.035 + Math.sin(wave + index) * 0.035;
+      });
+      const positionAttribute = particleGeometry.getAttribute('position') as import('three').BufferAttribute;
+      for (let index = 0; index < particleCount; index += 1) {
+        const seed = seeds[index];
+        const angle = seed.angle + now * 0.000025 * seed.speed + wave * 0.04;
+        positionAttribute.setXYZ(
+          index,
+          Math.cos(angle) * seed.radius,
+          seed.height + Math.sin(now * 0.00045 + seed.angle * 2 + wave) * 0.08,
+          Math.sin(angle) * seed.radius * 0.34,
+        );
+      }
+      positionAttribute.needsUpdate = true;
+      particles.rotation.y = -smoothX * 0.025;
+      renderer.render(scene, camera);
+      if (!reducedMotion) raf = window.requestAnimationFrame(render);
+    };
+
+    window.addEventListener('pointermove', onPointer, { passive: true });
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', resize, { passive: true });
+    document.addEventListener('visibilitychange', onVisibility);
+    onScroll();
+    render(performance.now());
+
+    return () => {
+      disposed = true;
+      window.cancelAnimationFrame(raf);
+      window.removeEventListener('pointermove', onPointer);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', resize);
+      document.removeEventListener('visibilitychange', onVisibility);
+      stageResizeObserver.disconnect();
+      disposeRuntime();
+      particleGeometry.dispose();
+      particles.material.dispose();
+      orbits.forEach((orbit) => {
+        orbit.geometry.dispose();
+        (Array.isArray(orbit.material) ? orbit.material : [orbit.material]).forEach((material) => material.dispose());
+      });
+      pearlMaterial.dispose();
+      violetMaterial.dispose();
+      renderer?.dispose();
+    };
+  } catch {
+    root.classList.add('character-stage--fallback');
+    return disposeRuntime;
+  }
+}

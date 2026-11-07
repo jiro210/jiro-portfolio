@@ -1,0 +1,36 @@
+---
+import AboutPage from '../about.astro';
+import ContactPage from '../contact.astro';
+import HomePage from '../index.astro';
+import PortfolioPage from '../portfolio.astro';
+import PricingPage from '../pricing.astro';
+import PrivacyPage from '../privacy.astro';
+import ServicesPage from '../services.astro';
+import WorkPage from '../work/index.astro';
+
+const pageByKey = {
+  home: HomePage,
+  work: WorkPage,
+  contact: ContactPage,
+  services: ServicesPage,
+  pricing: PricingPage,
+  about: AboutPage,
+  portfolio: PortfolioPage,
+  privacy: PrivacyPage,
+};
+const Page = pageByKey[Astro.props.page as keyof typeof pageByKey];
+
+export function getStaticPaths() {
+  return [
+    { params: { slug: undefined }, props: { page: 'home' } },
+    { params: { slug: 'work' }, props: { page: 'work' } },
+    { params: { slug: 'contact' }, props: { page: 'contact' } },
+    { params: { slug: 'services' }, props: { page: 'services' } },
+    { params: { slug: 'pricing' }, props: { page: 'pricing' } },
+    { params: { slug: 'about' }, props: { page: 'about' } },
+    { params: { slug: 'portfolio' }, props: { page: 'portfolio' } },
+    { params: { slug: 'privacy' }, props: { page: 'privacy' } },
+  ];
+}
+---
+<Page />
