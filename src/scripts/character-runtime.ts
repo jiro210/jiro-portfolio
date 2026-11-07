@@ -55,7 +55,37 @@ export function mountCharacterRuntime(stage: HTMLElement): () => void {
   let dragStartYaw = 0;
   let frame = 0;
   const turntable = document.querySelector<HTMLElement>('[data-character-turntable]');
-  const portrait = stage.querySelector<HTMLImageElement>('[data-character-portrait]');
+  const portraits = [...stage.querySelectorAll<HTMLImageElement>('[data-character-portrait]')];
+  const portrait = portraits[0];
+  let activePortrait = 0;
+  let gazeIndex = -1;
+  let gazeAt = 0;
+  let gazeActive = false;
+  const fileName = (url: string) => url.replace(/^.*\//, '');
+  const showFrame = (url: string) => {
+    if (!url || portraits.length < 2) {
+      if (portrait && url && !portrait.src.endsWith(fileName(url))) portrait.src = url;
+      return;
+    }
+    const current = portraits[activePortrait];
+    if (current.src.endsWith(fileName(url))) return;
+    const next = portraits[1 - activePortrait];
+    next.src = url;
+    const reveal = () => {
+      next.classList.remove('is-hidden');
+      current.classList.add('is-hidden');
+      activePortrait = 1 - activePortrait;
+    };
+    if (next.decode) next.decode().then(reveal, reveal);
+    else reveal();
+  };
+  turnFramesPreload();
+  function turnFramesPreload() {
+    for (const url of (stage.dataset.characterTurnFrames ?? '').split('|').filter(Boolean)) {
+      const img = new Image();
+      img.src = url;
+    }
+  }
   const basePortrait = stage.dataset.characterBaseSrc ?? '';
   const idlePortrait = stage.dataset.characterIdleSrc ?? '';
   const turnFrames = (stage.dataset.characterTurnFrames ?? '').split('|').filter(Boolean);
@@ -70,10 +100,19 @@ export function mountCharacterRuntime(stage: HTMLElement): () => void {
     if (portrait && mode === '2d') {
       const limit = 1.25;
       const normalizedYaw = (clamp(turntableYaw, -limit, limit) + limit) / (limit * 2);
-      const frameIndex = Math.round(normalizedYaw * Math.max(0, turnFrames.length - 1));
-      const nextPortrait = idle && idlePortrait ? idlePortrait : (section === 'character' || section === 'contact') && turnFrames.length ? turnFrames[frameIndex] : basePortrait;
-      if (nextPortrait && !portrait.src.endsWith(nextPortrait.replace(/^.*\//, ''))) portrait.src = nextPortrait;
-      portrait.dataset.pose = idle ? 'idle-cross-arms' : section === 'character' ? `turn-${String(frameIndex + 1).padStart(2, '0')}` : 'profile';
+      const turntableIndex = Math.round(normalizedYaw * Math.max(0, turnFrames.length - 1));
+      const useTurntable = section === 'character' || section === 'contact';
+      const followCursor = gazeActive && !useTurntable && turnFrames.length > 0 && gazeIndex >= 0;
+      const frameIndex = followCursor ? gazeIndex : turntableIndex;
+      const nextPortrait = idle && idlePortrait
+        ? idlePortrait
+        : useTurntable && turnFrames.length
+          ? turnFrames[turntableIndex]
+          : followCursor
+            ? turnFrames[gazeIndex]
+            : basePortrait;
+      showFrame(nextPortrait);
+      stage.dataset.characterPose = idle ? 'idle-cross-arms' : followCursor || useTurntable ? `turn-${String(frameIndex + 1).padStart(2, '0')}` : 'profile';
     }
     document.querySelectorAll<HTMLButtonElement>('[data-character-mode-option]').forEach((button) => {
       button.setAttribute('aria-pressed', String(button.dataset.characterModeOption === mode));
@@ -163,11 +202,25 @@ export function mountCharacterRuntime(stage: HTMLElement): () => void {
     if (!finePointer || reducedMotion) return;
     lookX = clamp((event.clientX / Math.max(1, window.innerWidth) - 0.5) * 2, -1, 1);
     lookY = clamp((event.clientY / Math.max(1, window.innerHeight) - 0.5) * 2, -1, 1);
+    if (portrait && mode === '2d' && turnFrames.length) {
+      // Look toward the cursor, measured from the character, not the screen centre.
+      const box = portrait.getBoundingClientRect();
+      const centerX = box.left + box.width / 2;
+      const gx = clamp((event.clientX - centerX) / (window.innerWidth * 0.45), -1, 1);
+      const index = Math.round(((gx + 1) / 2) * (turnFrames.length - 1));
+      const now = performance.now();
+      if (index !== gazeIndex && now - gazeAt > 320) {
+        gazeIndex = index;
+        gazeAt = now;
+        gazeActive = true;
+        refreshUI();
+      }
+    }
     stage.style.setProperty('--look-x', String(lookX));
     stage.style.setProperty('--look-y', String(lookY));
-    stage.style.setProperty('--look-shift-x', `${lookX * 11}px`);
-    stage.style.setProperty('--look-shift-y', `${lookY * 7}px`);
-    stage.style.setProperty('--look-roll', `${lookX * 1.15}deg`);
+    stage.style.setProperty('--look-shift-x', `${lookX * 22}px`);
+    stage.style.setProperty('--look-shift-y', `${lookY * 14}px`);
+    stage.style.setProperty('--look-roll', `${lookX * 1.8}deg`);
     if (frame) return;
     frame = window.requestAnimationFrame(() => {
       frame = 0;

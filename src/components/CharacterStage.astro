@@ -23,6 +23,7 @@ const turnFrameUrls = sortedTurnFrameUrls.length === 5
   <canvas class="character-stage__canvas" data-ambient-canvas aria-hidden="true"></canvas>
   <div class="character-stage__atmosphere" aria-hidden="true"></div>
   <img class="character-stage__portrait" data-character-portrait src={portraitUrl} alt="" fetchpriority="high" decoding="async" />
+  <img class="character-stage__portrait is-hidden" data-character-portrait src={portraitUrl} alt="" decoding="async" />
   <div class="character-stage__model-pending" aria-hidden="true">
     <span>{locale === 'vi' ? 'KHE NHÂN VẬT 3D' : '3D CHARACTER SLOT'}</span>
     <small>{locale === 'vi' ? 'SẴN SÀNG NHẬN GLB / GLTF' : 'READY FOR GLB / GLTF'}</small>

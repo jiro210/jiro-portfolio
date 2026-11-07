@@ -21,25 +21,21 @@ const characterStatus = locale === 'vi'
 <BaseLayout title="@jiro — 3D Artist" description="He hears colors. Independent 3D artist accepting all 3D-related requests." currentPath="/">
   <CharacterStage locale={locale} />
 
-  <nav class="scene-rail" aria-label={locale === 'vi' ? 'Điều hướng các cảnh' : 'Scene navigation'}>
+  <nav class="scene-rail" aria-label={locale === 'vi' ? 'Điều hướng các phần' : 'Section navigation'}>
+    <span class="scene-rail__mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3 20 7.500v9L12 21l-8-4.500v-9Z"/><path d="m4 7.500 8 4.500 8-4.500M12 12v9"/></svg></span>
     <span class="scene-rail__progress" aria-hidden="true"></span>
-    <a href="#hero" data-scene-link="hero" aria-label={locale === 'vi' ? '01 Trang đầu' : '01 Home'} aria-current="location"><span>01</span></a>
-    <a href="#selected-work" data-scene-link="works" aria-label={locale === 'vi' ? '04 Tác phẩm' : '04 Works'}><span>04</span></a>
-    <a href="#services" data-scene-link="services" aria-label={locale === 'vi' ? '05 Dịch vụ' : '05 Services'}><span>05</span></a>
-    <a href="#character" data-scene-link="character" aria-label={locale === 'vi' ? '06 Giới thiệu' : '06 About'}><span>06</span></a>
-    <a href="#contact" data-scene-link="contact" aria-label={locale === 'vi' ? '07 Liên hệ' : '07 Contact'}><span>07</span></a>
+    <a href="#hero" data-scene-link="hero" aria-current="location">{locale === 'vi' ? 'Trang chủ' : 'Home'}</a>
+    <a href="#selected-work" data-scene-link="works">{locale === 'vi' ? 'Tác phẩm' : 'Works'}</a>
+    <a href="#services" data-scene-link="services">{locale === 'vi' ? 'Báo giá' : 'Pricing'}</a>
+    <a href="#character" data-scene-link="character">{locale === 'vi' ? 'Giới thiệu' : 'About'}</a>
+    <a href="#contact" data-scene-link="contact">{locale === 'vi' ? 'Liên hệ' : 'Contact'}</a>
   </nav>
 
   <section class="hero frame scene-hero" id="hero" aria-labelledby="hero-title" data-motion-section="hero">
     <div class="hero-copy">
-      <p class="hero-kicker" data-reveal="fade"><span aria-hidden="true"></span>{locale === 'vi' ? 'Nghệ sĩ 3D độc lập · Nhận yêu cầu dự án' : 'Independent 3D artist · Open for project requests'}</p>
       <h1 id="hero-title" class="display" data-reveal><span class="fragment">Visual<br /><em>Beyond Reality</em></span></h1>
-      <p class="hero-intro" data-reveal data-reveal-delay="1">{locale === 'vi' ? <span class="fragment">“He hears colors.” Một thực hành 3D cá nhân về hình khối, ánh sáng và những thế giới giàu cảm xúc. <strong>@jiro</strong> hiện nhận yêu cầu liên quan đến 3D.</span> : <span class="fragment">“He hears colors.” A personal 3D practice shaped by form, light and imagined worlds. <strong>@jiro</strong> is open to 3D-related requests.</span>}</p>
-      <div class="hero-actions" data-reveal data-reveal-delay="2">
-        <a class="button button--bright" href={href('/work')}>{locale === 'vi' ? 'Khám phá tác phẩm' : 'Explore the work'} <span class="arrow" aria-hidden="true">↗</span></a>
-        <a class="button" href={href('/contact')}>{locale === 'vi' ? 'Trao đổi dự án' : 'Discuss a project'} <span class="arrow" aria-hidden="true">↗</span></a>
-      </div>
-      <span class="hero-index">01 — {locale === 'vi' ? 'Tạo hình 3D · Animation · Cinematic' : '3D form · Animation · Cinematic'}</span>
+      <p class="hero-roles" data-reveal data-reveal-delay="1">{locale === 'vi' ? 'Nghệ sĩ 3D • Animation • Cinematic' : '3D Artist • Animation • Cinematic'}</p>
+      <p class="hero-intro" data-reveal data-reveal-delay="2">{locale === 'vi' ? <span class="fragment">“He hears colors.” <strong>@jiro</strong> hiện nhận các yêu cầu liên quan đến 3D.</span> : <span class="fragment">“He hears colors.” <strong>@jiro</strong> is open to 3D-related requests.</span>}</p>
     </div>
 
     <div class="hero-character-controls" data-reveal="fade">
@@ -52,37 +48,37 @@ const characterStatus = locale === 'vi'
 
   <section class="section frame scene-chapter scene-chapter--works" id="selected-work" aria-labelledby="work-heading" data-motion-section="works">
     <div class="section-heading scene-heading" data-reveal>
-      <div><span class="eyebrow">04 / {locale === 'vi' ? 'TRIỂN LÃM TÁC PHẨM' : 'PROJECT SHOWCASE'}</span><h2 id="work-heading" class="display">{locale === 'vi' ? 'Tác phẩm' : 'My Works'}</h2></div>
-      <p>{locale === 'vi' ? 'Nhân vật, vật thể và những không gian tưởng tượng — mỗi dự án sẽ được giới thiệu cùng câu chuyện và quá trình thực hiện.' : 'Characters, objects and imagined spaces, shown with the story and process behind each finished project.'}</p>
-    </div>
+      <div><h2 id="work-heading" class="display">{locale === 'vi' ? 'Tác phẩm' : 'My Works'}</h2></div>
+      </div>
     <div class="work-grid scene-work-grid">
       {featured.length ? featured.map((project) => <a class="project-card" href={href(`/work/${project.slug}`)} data-reveal="scale"><div class="project-image"><img src={project.coverUrl} alt={project.coverAlt} loading="lazy" /></div><div class="project-meta"><div><h3>{project.title}</h3><p>{project.category}{project.year ? ` · ${project.year}` : ''}</p></div><span class="project-arrow" aria-hidden="true">↗</span></div></a>) : <div class="empty-note scene-empty" data-reveal="scale">
         <div class="empty-note__copy">
-          <span class="eyebrow">{locale === 'vi' ? 'BỘ SƯU TẬP ĐANG ĐƯỢC CHUẨN BỊ' : 'COLLECTION IN PROGRESS'}</span>
-          <h3>{locale === 'vi' ? 'Tác phẩm của bạn sẽ là điểm nhấn.' : 'Your finished work belongs here.'}</h3>
-          <p>{locale === 'vi' ? 'Gallery chỉ hiển thị dự án thật do bạn chọn. Trong lúc chuẩn bị, có thể xem các tác phẩm đã đăng trên Linktree.' : 'Only artist-approved projects will appear in this gallery. Explore your existing work on Linktree while you curate the collection.'}</p>
-          <div class="empty-actions"><a class="button button--bright" href="https://linktr.ee/jiro210" target="_blank" rel="noreferrer">{locale === 'vi' ? 'Mở Linktree' : 'Open Linktree'} <span class="arrow" aria-hidden="true">↗</span></a><a class="button" href={href('/work')}>{locale === 'vi' ? 'Danh mục tác phẩm' : 'Browse categories'} <span class="arrow" aria-hidden="true">↗</span></a></div>
+          
+          <h3>{locale === 'vi' ? 'Khám phá các dự án mới nhất.' : 'Explore my latest projects.'}</h3>
+          <p>{locale === 'vi' ? 'Các khung bên cạnh là ảnh minh họa. Tác phẩm thật sẽ xuất hiện khi được duyệt; trong lúc chờ, xem trên Linktree.' : 'The frames beside this text are placeholders. Approved artwork will replace them; meanwhile, see Linktree.'}</p>
+          <div class="empty-actions"><a class="button button--bright" href="https://linktr.ee/jiro210" target="_blank" rel="noreferrer">{locale === 'vi' ? 'Mở Linktree' : 'Open Linktree'} <span class="arrow" aria-hidden="true">↗</span></a></div>
         </div>
         <div class="empty-note__exhibit" data-exhibit-motion aria-hidden="true">
-          <div class="exhibit-panel exhibit-panel--back"><i></i><span>01</span></div>
-          <div class="exhibit-panel exhibit-panel--middle"><i></i><span>02</span></div>
-          <div class="exhibit-panel exhibit-panel--front"><i></i><span>03</span></div>
-          <span class="exhibit-orbit exhibit-orbit--one"></span><span class="exhibit-orbit exhibit-orbit--two"></span>
+          <div class="exhibit-panel exhibit-panel--one"><i></i><span>{locale === 'vi' ? 'Ảnh minh họa' : 'Sample slot'}</span></div>
+          <div class="exhibit-panel exhibit-panel--two"><i></i><span>{locale === 'vi' ? 'Ảnh minh họa' : 'Sample slot'}</span></div>
+          <div class="exhibit-panel exhibit-panel--three"><i></i><span>{locale === 'vi' ? 'Ảnh minh họa' : 'Sample slot'}</span></div>
+          <div class="exhibit-panel exhibit-panel--four"><i></i><span>{locale === 'vi' ? 'Ảnh minh họa' : 'Sample slot'}</span></div>
+          <span class="exhibit-floor"></span>
         </div>
       </div>}
     </div>
-    <div class="section-action"><a class="button" href={href('/work')}>{locale === 'vi' ? 'Xem trang tác phẩm' : 'View the portfolio'} <span class="arrow" aria-hidden="true">↗</span></a></div>
   </section>
 
   <section class="section frame scene-chapter scene-chapter--services" id="services" aria-labelledby="services-heading" data-motion-section="services">
     <div class="section-heading scene-heading" data-reveal>
-      <div><span class="eyebrow">05 / {locale === 'vi' ? 'DỊCH VỤ & CỘNG TÁC' : 'COMMISSION & PRICING'}</span><h2 id="services-heading" class="display">{locale === 'vi' ? 'Cùng tạo nên.' : 'Let’s create.'}</h2></div>
-      <p>{locale === 'vi' ? 'Phạm vi và báo giá được xác định theo brief, mức độ hoàn thiện và sản phẩm bàn giao.' : 'Scope and pricing are shaped by your brief, the level of finish and final deliverables.'}</p>
+      <div><h2 id="services-heading" class="display">{locale === 'vi' ? <span class="fragment">Dịch vụ<br /><em>&amp; Báo giá</em></span> : <span class="fragment">Commission<br /><em>&amp; Pricing</em></span>}</h2>
+        <p>{locale === 'vi' ? 'Báo giá theo brief, mức độ hoàn thiện và sản phẩm bàn giao.' : 'Pricing is shaped by your brief, level of finish and deliverables.'}</p>
+        <a class="button button--bright" href={href('/contact')}>{locale === 'vi' ? 'Nhận báo giá' : 'Get a Quote'} <span class="arrow" aria-hidden="true">→</span></a>
+      </div>
     </div>
     <div class="pricing-grid scene-pricing-grid">
-      {services.map((service, index) => <a class="pricing-card" href={href(`/services#${service.slug}`)} data-reveal="scale" data-reveal-delay={String(index + 1)}><span class="pricing-card__index">0{index + 1} / {locale === 'vi' ? 'DỊCH VỤ' : 'SERVICE'}</span><svg class="service-icon" viewBox="0 0 48 48" aria-hidden="true">{index === 0 ? <g><path d="M24 5 41 14.500v19L24 43 7 33.500v-19Z"/><path d="M7 14.500 24 24l17-9.500M24 24v19"/></g> : index === 1 ? <g><circle cx="24" cy="24" r="17"/><path d="M19 15.500v17l14-8.500Z"/></g> : <g><rect x="6" y="11" width="36" height="26" rx="2"/><path d="M6 17h36M14 11v6M24 11v6M34 11v6"/><path d="M20 24.500v8l7-4Z"/></g>}</svg><h3>{locale === 'vi' ? service.nameVi : service.name}</h3><p>{serviceCopy[service.slug]?.[locale] ?? (locale === 'vi' ? service.summaryVi : service.summary)}</p><strong>{locale === 'vi' ? 'Báo giá theo brief' : 'Quote after brief'} <span class="arrow" aria-hidden="true">↗</span></strong></a>)}
+      {services.map((service, index) => <a class="pricing-card" href={href('/contact')} data-reveal="scale" data-reveal-delay={String(index + 1)}><span class="pricing-card__index">0{index + 1} / {locale === 'vi' ? 'DỊCH VỤ' : 'SERVICE'}</span><svg class="service-icon" viewBox="0 0 48 48" aria-hidden="true">{index === 0 ? <g><path d="M24 5 41 14.500v19L24 43 7 33.500v-19Z"/><path d="M7 14.500 24 24l17-9.500M24 24v19"/></g> : index === 1 ? <g><circle cx="24" cy="24" r="17"/><path d="M19 15.500v17l14-8.500Z"/></g> : <g><rect x="6" y="11" width="36" height="26" rx="2"/><path d="M6 17h36M14 11v6M24 11v6M34 11v6"/><path d="M20 24.500v8l7-4Z"/></g>}</svg><h3>{locale === 'vi' ? service.nameVi : service.name}</h3><p>{serviceCopy[service.slug]?.[locale] ?? (locale === 'vi' ? service.summaryVi : service.summary)}</p><strong>{locale === 'vi' ? 'Báo giá theo brief' : 'Quote after brief'} <span class="arrow" aria-hidden="true">↗</span></strong></a>)}
     </div>
-    <div class="section-action"><a class="button button--bright" href={href('/pricing')}>{locale === 'vi' ? 'Quy trình báo giá' : 'How quotes work'} <span class="arrow" aria-hidden="true">↗</span></a></div>
   </section>
 
   <section class="full-body-section scene-chapter--character" id="character" aria-labelledby="full-body-title" data-motion-section="character">
@@ -97,7 +93,7 @@ const characterStatus = locale === 'vi'
         <p>{locale === 'vi' ? 'Nghệ sĩ 3D độc lập tại Việt Nam, tập trung vào tạo hình nhân vật, animation và trải nghiệm hình ảnh giàu cảm xúc.' : 'An independent 3D artist based in Vietnam, creating character work, animation and immersive visual experiences.'}</p>
         <CharacterModeSwitch locale={locale} compact />
         <p class="character-state-note" data-character-status data-status-3d={characterStatus.threeD} data-status-2d-ready={characterStatus.twoD} aria-live="polite">{characterStatus.twoD}</p>
-        <a class="button scene-about-link" href={href('/about')}>{locale === 'vi' ? 'Tìm hiểu thêm' : 'More about Jiro'} <span class="arrow" aria-hidden="true">↗</span></a>
+        
       </div>
       <div class="full-body-section__turntable" data-character-turntable role="group" tabindex="0" aria-label={locale === 'vi' ? 'Vùng tương tác xoay nhân vật' : 'Character turntable interaction area'}>
         <span class="turntable-ring turntable-ring--outer" aria-hidden="true"></span><span class="turntable-ring turntable-ring--inner" aria-hidden="true"></span><span class="turntable-axis" aria-hidden="true"></span>

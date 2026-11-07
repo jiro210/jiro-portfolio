@@ -25,6 +25,7 @@ const sceneSections = sceneLinks
   .map((link) => ({ link, section: document.getElementById(link.hash.slice(1)) }))
   .filter((entry): entry is { link: HTMLAnchorElement; section: HTMLElement } => Boolean(entry.section));
 const setActiveScene = (sectionId: string) => {
+  document.documentElement.dataset.scene = sectionId;
   for (const { link } of sceneSections) {
     if (link.dataset.sceneLink === sectionId) link.setAttribute('aria-current', 'location');
     else link.removeAttribute('aria-current');
