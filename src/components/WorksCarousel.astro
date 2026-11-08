@@ -1,0 +1,38 @@
+---
+export interface WorkItem { title: string; category?: string; image?: string; description?: string; sample?: boolean }
+interface Props { items: WorkItem[]; locale: 'en' | 'vi' }
+const { items, locale } = Astro.props;
+const label = (key: 'prev' | 'next' | 'close' | 'drag' | 'sample') => ({
+  prev: locale === 'vi' ? 'Tác phẩm trước' : 'Previous work',
+  next: locale === 'vi' ? 'Tác phẩm sau' : 'Next work',
+  close: locale === 'vi' ? 'Đóng' : 'Close',
+  drag: locale === 'vi' ? 'Kéo để xem thêm' : 'Drag to browse',
+  sample: locale === 'vi' ? 'Ảnh minh họa' : 'Sample slot',
+})[key];
+---
+<div class="wc" data-works-carousel>
+  <div class="wc__stage" data-wc-stage tabindex="0" aria-roledescription="carousel" aria-label={locale === 'vi' ? 'Tác phẩm nổi bật' : 'Selected works'}>
+    {items.map((item, index) => (
+      <button type="button" class="wc__card" data-wc-card data-index={index} data-title={item.title} data-category={item.category ?? ''} data-description={item.description ?? ''} data-image={item.image ?? ''}>
+        <span class="wc__media">{item.image ? <img src={item.image} alt={item.title} draggable="false" loading="lazy" /> : <i aria-hidden="true"></i>}</span>
+        <span class="wc__caption"><b>{item.title}</b><small>{item.sample ? label('sample') : item.category}</small></span>
+      </button>
+    ))}
+  </div>
+  <div class="wc__controls">
+    <button type="button" class="wc__arrow" data-wc-prev aria-label={label('prev')}><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+    <span class="wc__hint">{label('drag')}</span>
+    <button type="button" class="wc__arrow" data-wc-next aria-label={label('next')}><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+  </div>
+  <div class="wc-lightbox" data-wc-lightbox hidden role="dialog" aria-modal="true" aria-label={locale === 'vi' ? 'Chi tiết tác phẩm' : 'Work detail'}>
+    <div class="wc-lightbox__backdrop" data-wc-close></div>
+    <figure class="wc-lightbox__figure" data-wc-figure>
+      <div class="wc-lightbox__media" data-wc-lightbox-media></div>
+      <figcaption><b data-wc-lightbox-title></b><small data-wc-lightbox-category></small><p data-wc-lightbox-description></p></figcaption>
+    </figure>
+    <button type="button" class="wc-lightbox__close" data-wc-close aria-label={label('close')}><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+  </div>
+</div>
+<script>
+  import '../scripts/works-carousel.ts';
+</script>

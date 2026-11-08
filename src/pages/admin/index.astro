@@ -1,0 +1,99 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { services } from '../../data/catalog';
+const sections = [
+  { key: 'hero', label: 'Home' },
+  { key: 'works', label: 'Works' },
+  { key: 'services', label: 'Commission & Pricing' },
+  { key: 'about', label: 'About' },
+  { key: 'contact', label: 'Contact' },
+];
+---
+<AdminLayout title="Admin">
+  <main class="admin" data-admin>
+    <!-- Sign in -->
+    <section class="admin-card admin-login" data-admin-login>
+      <h1 class="display">Jiro<i>.</i> <em>Admin</em></h1>
+      <p>Sign in to edit your site. Only the owner account can change content.</p>
+      <form data-login-form>
+        <label>Email<input type="email" name="email" required autocomplete="username" /></label>
+        <label>Password<input type="password" name="password" required autocomplete="current-password" /></label>
+        <p class="admin-error" data-login-error role="alert" hidden></p>
+        <button class="button button--bright" type="submit">Sign in</button>
+      </form>
+      <a class="admin-back" href="/">← Back to site</a>
+    </section>
+
+    <!-- Dashboard -->
+    <section class="admin-app" data-admin-app hidden>
+      <header class="admin-top">
+        <h1 class="display">Jiro<i>.</i> <em>Admin</em></h1>
+        <div class="admin-top__right">
+          <span data-admin-email></span>
+          <a class="button" href="/" target="_blank" rel="noreferrer">View site</a>
+          <button class="button" type="button" data-logout>Sign out</button>
+        </div>
+      </header>
+      <nav class="admin-tabs" role="tablist">
+        <button role="tab" data-tab="pricing" aria-selected="true">Pricing</button>
+        <button role="tab" data-tab="works" aria-selected="false">Works</button>
+        <button role="tab" data-tab="character" aria-selected="false">Character</button>
+        <button role="tab" data-tab="messages" aria-selected="false">Messages</button>
+      </nav>
+
+      <section class="admin-card" data-panel="pricing">
+        <h2>Service prices</h2>
+        <p class="admin-help">Type a price such as <code>From $300</code>. Leave empty to show “Quote after brief”.</p>
+        <div class="admin-rows">
+          {services.map((service) => (
+            <label class="admin-row" data-service-row={service.slug}>
+              <span>{service.name}</span>
+              <input type="text" maxlength="40" placeholder="Quote after brief" data-price-input={service.slug} />
+            </label>
+          ))}
+        </div>
+        <div class="admin-actions"><button class="button button--bright" type="button" data-save="pricing">Save prices</button><span class="admin-status" data-status="pricing" role="status"></span></div>
+      </section>
+
+      <section class="admin-card" data-panel="works" hidden>
+        <h2>Works</h2>
+        <p class="admin-help">Each work appears as a card in the Works carousel. Use the first card as your best piece. Paste a link to the image (upload to R2 comes with the next step).</p>
+        <div class="admin-works" data-works-list></div>
+        <div class="admin-actions">
+          <button class="button" type="button" data-add-work>Add a work</button>
+          <button class="button button--bright" type="button" data-save="works">Save works</button>
+          <span class="admin-status" data-status="works" role="status"></span>
+        </div>
+      </section>
+
+      <section class="admin-card" data-panel="character" hidden>
+        <h2>Character</h2>
+        <p class="admin-help">Image links for the 2D character in each part of the page. Leave a field empty to use the default pose that follows the cursor.</p>
+        <div class="admin-rows">
+          {sections.map((section) => (
+            <label class="admin-row"><span>{section.label}</span><input type="url" placeholder="https://…" data-section-image={section.key} /></label>
+          ))}
+        </div>
+        <h3>3D model (coming)</h3>
+        <p class="admin-help">Save the link to your GLB file now; the 3D viewer will use it when the model is integrated. Animation names must match the clips inside the GLB.</p>
+        <div class="admin-rows">
+          <label class="admin-row"><span>Model (GLB)</span><input type="url" placeholder="https://…/jiro.glb" data-model-url /></label>
+          <label class="admin-row"><span>Idle animation</span><input type="text" placeholder="ANIM_01_COSMIC_IDLE_TO_NOTICE_VIEWER" data-anim="idle" /></label>
+          <label class="admin-row"><span>Follow cursor</span><input type="text" placeholder="ANIM_02_CURSOR_GAZE_TRACING" data-anim="gaze" /></label>
+          <label class="admin-row"><span>Cross arms (after 10s)</span><input type="text" placeholder="ANIM_03_IDLE_AFTER_10S_CROSS_ARMS" data-anim="crossArms" /></label>
+        </div>
+        <div class="admin-actions"><button class="button button--bright" type="button" data-save="character">Save character</button><span class="admin-status" data-status="character" role="status"></span></div>
+      </section>
+
+      <section class="admin-card" data-panel="messages" hidden>
+        <h2>Messages</h2>
+        <p class="admin-help">Messages sent from the chat bubbles on your site.</p>
+        <div class="admin-messages" data-messages></div>
+        <div class="admin-actions"><button class="button" type="button" data-refresh-messages>Refresh</button><span class="admin-status" data-status="messages" role="status"></span></div>
+      </section>
+    </section>
+  </main>
+  <script>
+    import '../../scripts/admin.ts';
+  </script>
+</AdminLayout>

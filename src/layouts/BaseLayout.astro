@@ -1,4 +1,5 @@
 ---
+import ChatBubbles from '../components/ChatBubbles.astro';
 import '../styles/global.css';
 import '../styles/cinematic.css';
 import { localizedPath } from '../lib/localized-path';
@@ -82,6 +83,7 @@ const navItems = [
       </div>
       <div class="footer-bottom"><span>{locale === 'vi' ? 'Nghệ sĩ 3D độc lập · Nhận yêu cầu liên quan đến 3D' : 'Independent 3D artist · Accepting 3D-related requests'}</span><span>© {new Date().getFullYear()} @jiro · <a href="mailto:akatsukijiro04@gmail.com">akatsukijiro04@gmail.com</a></span></div>
     </footer>
+    <ChatBubbles locale={locale} />
     <div class="cursor" data-cursor aria-hidden="true">
       <svg viewBox="0 0 24 24" width="22" height="22"><path d="M3 2.5 21 10.2l-7.6 2.4L10.8 21z" /></svg>
     </div>

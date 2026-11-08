@@ -1,0 +1,40 @@
+.admin-body { margin: 0; min-height: 100svh; background: #08090d; color: #ece9e5; font-family: var(--body); }
+.admin { position: relative; z-index: 1; width: min(920px, calc(100vw - 32px)); margin: 0 auto; padding: 40px 0 80px; }
+.admin [hidden] { display: none !important; }
+.admin h1 { margin: 0; font-size: clamp(36px, 5vw, 54px); }
+.admin h1 i { font-style: normal; }
+.admin h1 em { color: #cbbfd6; }
+.admin-card { margin-top: 22px; padding: clamp(20px, 3vw, 32px); border: 1px solid rgb(226 218 234 / 18%); border-radius: 22px; background: linear-gradient(160deg, rgb(52 42 68 / 52%), rgb(12 10 18 / 78%)); box-shadow: 0 30px 80px rgb(0 0 0 / 45%); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }
+.admin-card h2 { margin: 0 0 6px; font-family: var(--display); font-size: 30px; font-weight: 400; }
+.admin-card h3 { margin: 28px 0 6px; font-family: var(--display); font-size: 22px; font-weight: 400; }
+.admin-help { margin: 0 0 18px; color: #a29ca9; font-size: 14px; max-width: 62ch; }
+.admin-help code { padding: 1px 6px; border-radius: 6px; background: rgb(255 255 255 / 8%); }
+.admin-login { max-width: 440px; margin: 12vh auto 0; }
+.admin-login p { color: #a29ca9; font-size: 14px; }
+.admin-login form, .admin-works { display: grid; gap: 14px; }
+.admin label { display: grid; gap: 6px; color: #cbc5d0; font-size: 13px; }
+.admin input, .admin textarea { width: 100%; padding: 11px 14px; border: 1px solid rgb(226 218 234 / 20%); border-radius: 14px; background: rgb(0 0 0 / 30%); color: #ece8f0; font: inherit; font-size: 14px; }
+.admin input:focus, .admin textarea:focus { outline: 0; border-color: rgb(190 168 224 / 75%); }
+.admin-error { margin: 0; padding: 10px 14px; border-radius: 12px; background: rgb(150 40 60 / 25%); color: #f3c2cb !important; }
+.admin-back { display: inline-block; margin-top: 18px; color: #a29ca9; font-size: 13px; }
+.admin-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.admin-top__right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; color: #a29ca9; font-size: 13px; }
+.admin-tabs { display: flex; gap: 8px; margin-top: 22px; flex-wrap: wrap; }
+.admin-tabs button { padding: 9px 18px; border: 1px solid rgb(226 218 234 / 22%); border-radius: 999px; background: rgb(255 255 255 / 4%); color: #cbc5d0; font: inherit; font-size: 14px; cursor: pointer; }
+.admin-tabs button[aria-selected="true"] { border-color: transparent; background: #e6dfec; color: #14111a; }
+.admin-rows { display: grid; gap: 12px; }
+.admin-row { grid-template-columns: minmax(120px, 190px) 1fr; align-items: center; gap: 14px !important; }
+.admin-actions { display: flex; align-items: center; gap: 12px; margin-top: 22px; flex-wrap: wrap; }
+.admin-status { color: #b8e0c8; font-size: 13px; }
+.admin-status.is-error { color: #f3c2cb; }
+.admin-work { display: grid; gap: 10px; padding: 16px; border: 1px solid rgb(226 218 234 / 14%); border-radius: 16px; background: rgb(0 0 0 / 20%); }
+.admin-work__bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: #a29ca9; font-size: 13px; }
+.admin-work__bar button { padding: 5px 12px; border: 1px solid rgb(226 218 234 / 20%); border-radius: 999px; background: none; color: #cbc5d0; font: inherit; font-size: 12px; cursor: pointer; }
+.admin-work__grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.admin-messages { display: grid; gap: 12px; }
+.admin-message { padding: 14px 16px; border: 1px solid rgb(226 218 234 / 14%); border-radius: 16px; background: rgb(0 0 0 / 22%); }
+.admin-message b { font-weight: 500; }
+.admin-message small { display: block; margin: 2px 0 8px; color: #a29ca9; }
+.admin-message p { margin: 0 0 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.admin-message button { padding: 5px 12px; border: 1px solid rgb(226 218 234 / 20%); border-radius: 999px; background: none; color: #cbc5d0; font: inherit; font-size: 12px; cursor: pointer; }
+@media (max-width: 640px) { .admin-row { grid-template-columns: 1fr; } .admin-work__grid { grid-template-columns: 1fr; } }

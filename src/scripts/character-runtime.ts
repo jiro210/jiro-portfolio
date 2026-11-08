@@ -95,10 +95,20 @@ export function mountCharacterRuntime(stage: HTMLElement): () => void {
   } catch {
     sectionImages = {};
   }
-  for (const url of Object.values(sectionImages)) {
-    const img = new Image();
-    img.src = url;
-  }
+  const preloadSectionImages = () => {
+    for (const url of Object.values(sectionImages)) {
+      const img = new Image();
+      img.src = url;
+    }
+  };
+  preloadSectionImages();
+  // Admin-saved images (loaded after page start) override the built-in ones.
+  window.addEventListener('portfolio:section-images', (event) => {
+    const extra = (event as CustomEvent<Record<string, string>>).detail ?? {};
+    sectionImages = { ...sectionImages, ...Object.fromEntries(Object.entries(extra).filter(([, v]) => typeof v === 'string' && v)) };
+    preloadSectionImages();
+    refreshUI();
+  });
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const finePointer = window.matchMedia('(pointer: fine)').matches;
 

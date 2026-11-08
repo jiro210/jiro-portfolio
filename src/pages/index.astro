@@ -2,13 +2,20 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import CharacterStage from '../components/CharacterStage.astro';
 import CharacterModeSwitch from '../components/CharacterModeSwitch.astro';
+import WorksCarousel from '../components/WorksCarousel.astro';
 import { localizedPath } from '../lib/localized-path';
 import { getPublishedProjects, services } from '../data/catalog';
 
 const locale = Astro.url.pathname === '/vi' || Astro.url.pathname.startsWith('/vi/') || Astro.url.searchParams.get('lang') === 'vi' ? 'vi' : 'en';
 const href = (path: string) => localizedPath(path, locale);
 const projects = await getPublishedProjects();
-const featured = projects.filter((project) => project.featured).slice(0, 2);
+const published = projects.slice(0, 8);
+const sampleTitles = locale === 'vi'
+  ? ['Nhân vật', 'Vật thể', 'Môi trường', 'Chuyển động', 'Điện ảnh']
+  : ['Character', 'Props', 'Environment', 'Motion', 'Cinematic'];
+const worksItems = published.length
+  ? published.map((project) => ({ title: project.title, category: project.category, image: project.coverUrl, description: project.summary ?? '' }))
+  : sampleTitles.map((title) => ({ title, sample: true, description: locale === 'vi' ? 'Khung này sẽ hiển thị tác phẩm thật sau khi bạn đăng ảnh.' : 'This frame will show a finished work once artwork is added.' }));
 const serviceCopy: Record<string, { en: string; vi: string }> = {
   '3d-modeling': { en: 'Characters, creatures, props and product forms.', vi: 'Nhân vật, sinh vật, đạo cụ và hình khối sản phẩm.' },
   '3d-animation': { en: 'Motion, turntables and short sequences.', vi: 'Chuyển động, turntable và phân đoạn ngắn.' },
@@ -48,25 +55,11 @@ const characterStatus = locale === 'vi'
 
   <section class="section frame scene-chapter scene-chapter--works" id="selected-work" aria-labelledby="work-heading" data-motion-section="works">
     <div class="section-heading scene-heading" data-reveal>
-      <div><h2 id="work-heading" class="display">{locale === 'vi' ? 'Tác phẩm' : 'My Works'}</h2></div>
+      <div><h2 id="work-heading" class="display">{locale === 'vi' ? 'Tác phẩm' : 'My Works'}</h2>
+        <p>{locale === 'vi' ? 'Các khung đang là ảnh minh họa; tác phẩm thật sẽ xuất hiện khi được duyệt.' : 'These frames are placeholders; approved artwork will replace them.'}</p></div>
+        <a class="button" href="https://linktr.ee/jiro210" target="_blank" rel="noreferrer">{locale === 'vi' ? 'Xem thêm trên Linktree' : 'More on Linktree'} <span class="arrow" aria-hidden="true">↗</span></a>
       </div>
-    <div class="work-grid scene-work-grid">
-      {featured.length ? featured.map((project) => <a class="project-card" href={href(`/work/${project.slug}`)} data-reveal="scale"><div class="project-image"><img src={project.coverUrl} alt={project.coverAlt} loading="lazy" /></div><div class="project-meta"><div><h3>{project.title}</h3><p>{project.category}{project.year ? ` · ${project.year}` : ''}</p></div><span class="project-arrow" aria-hidden="true">↗</span></div></a>) : <div class="empty-note scene-empty" data-reveal="scale">
-        <div class="empty-note__copy">
-          
-          <h3>{locale === 'vi' ? 'Khám phá các dự án mới nhất.' : 'Explore my latest projects.'}</h3>
-          <p>{locale === 'vi' ? 'Các khung bên cạnh là ảnh minh họa. Tác phẩm thật sẽ xuất hiện khi được duyệt; trong lúc chờ, xem trên Linktree.' : 'The frames beside this text are placeholders. Approved artwork will replace them; meanwhile, see Linktree.'}</p>
-          <div class="empty-actions"><a class="button button--bright" href="https://linktr.ee/jiro210" target="_blank" rel="noreferrer">{locale === 'vi' ? 'Mở Linktree' : 'Open Linktree'} <span class="arrow" aria-hidden="true">↗</span></a></div>
-        </div>
-        <div class="empty-note__exhibit" data-exhibit-motion aria-hidden="true">
-          <div class="exhibit-panel exhibit-panel--one"><i></i><span>{locale === 'vi' ? 'Ảnh minh họa' : 'Sample slot'}</span></div>
-          <div class="exhibit-panel exhibit-panel--two"><i></i><span>{locale === 'vi' ? 'Ảnh minh họa' : 'Sample slot'}</span></div>
-          <div class="exhibit-panel exhibit-panel--three"><i></i><span>{locale === 'vi' ? 'Ảnh minh họa' : 'Sample slot'}</span></div>
-          <div class="exhibit-panel exhibit-panel--four"><i></i><span>{locale === 'vi' ? 'Ảnh minh họa' : 'Sample slot'}</span></div>
-          <span class="exhibit-floor"></span>
-        </div>
-      </div>}
-    </div>
+    <WorksCarousel locale={locale} items={worksItems} />
   </section>
 
   <section class="section frame scene-chapter scene-chapter--services" id="services" aria-labelledby="services-heading" data-motion-section="services">
@@ -77,7 +70,7 @@ const characterStatus = locale === 'vi'
       </div>
     </div>
     <div class="pricing-grid scene-pricing-grid">
-      {services.map((service, index) => <a class="pricing-card" href={href('/contact')} data-reveal="scale" data-reveal-delay={String(index + 1)}><span class="pricing-card__index">0{index + 1} / {locale === 'vi' ? 'DỊCH VỤ' : 'SERVICE'}</span><svg class="service-icon" viewBox="0 0 48 48" aria-hidden="true">{index === 0 ? <g><path d="M24 5 41 14.500v19L24 43 7 33.500v-19Z"/><path d="M7 14.500 24 24l17-9.500M24 24v19"/></g> : index === 1 ? <g><circle cx="24" cy="24" r="17"/><path d="M19 15.500v17l14-8.500Z"/></g> : <g><rect x="6" y="11" width="36" height="26" rx="2"/><path d="M6 17h36M14 11v6M24 11v6M34 11v6"/><path d="M20 24.500v8l7-4Z"/></g>}</svg><h3>{locale === 'vi' ? service.nameVi : service.name}</h3><p>{serviceCopy[service.slug]?.[locale] ?? (locale === 'vi' ? service.summaryVi : service.summary)}</p><strong>{locale === 'vi' ? 'Báo giá theo brief' : 'Quote after brief'} <span class="arrow" aria-hidden="true">↗</span></strong></a>)}
+      {services.map((service, index) => <a class="pricing-card" data-service={service.slug} href={href('/contact')} data-reveal="scale" data-reveal-delay={String(index + 1)}><span class="pricing-card__index">0{index + 1} / {locale === 'vi' ? 'DỊCH VỤ' : 'SERVICE'}</span><svg class="service-icon" viewBox="0 0 48 48" aria-hidden="true">{index === 0 ? <g><path d="M24 5 41 14.500v19L24 43 7 33.500v-19Z"/><path d="M7 14.500 24 24l17-9.500M24 24v19"/></g> : index === 1 ? <g><circle cx="24" cy="24" r="17"/><path d="M19 15.500v17l14-8.500Z"/></g> : <g><rect x="6" y="11" width="36" height="26" rx="2"/><path d="M6 17h36M14 11v6M24 11v6M34 11v6"/><path d="M20 24.500v8l7-4Z"/></g>}</svg><h3>{locale === 'vi' ? service.nameVi : service.name}</h3><p>{serviceCopy[service.slug]?.[locale] ?? (locale === 'vi' ? service.summaryVi : service.summary)}</p><strong data-price-label>{locale === 'vi' ? 'Báo giá theo brief' : 'Quote after brief'} <span class="arrow" aria-hidden="true">↗</span></strong></a>)}
     </div>
   </section>
 
@@ -122,4 +115,7 @@ const characterStatus = locale === 'vi'
     const stage = document.querySelector<HTMLElement>('[data-character-stage]');
     if (stage) void mountAmbientScene(stage);
   </script></Fragment>
+  <script>
+    import '../scripts/site-settings.ts';
+  </script>
 </BaseLayout>
