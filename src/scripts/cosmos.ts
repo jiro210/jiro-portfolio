@@ -281,41 +281,86 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
   milkyWay.rotation.z = 0.42;
   milkyWay.renderOrder = -2;
   scene.add(milkyWay);
+  // a second, slightly larger band drifting the other way gives the Milky Way a slow, living shimmer
+  const mwMat2 = mwMat.clone();
+  mwMat2.uniforms = { uMap: { value: mwTexture }, uOpacity: { value: 0.32 }, uRes: mwMat.uniforms.uRes };
+  const milkyWay2 = new THREE.Mesh(new THREE.PlaneGeometry(520, 130), mwMat2);
+  milkyWay2.position.set(0, 2, -176);
+  milkyWay2.rotation.z = 0.5;
+  milkyWay2.renderOrder = -3;
+  scene.add(milkyWay2);
 
   /* ── 4. Far-away planets around the edges (never behind the character's centre) ── */
   type Planet = { holder: import('three').Group; mesh: import('three').Mesh; ndc: [number, number]; z: number; par: number; spin: number };
   const planets: Planet[] = [];
-  const planetMat = (base: string, rim: string, light: [number, number, number], bands: number, seed: number) =>
+  // Procedural, textured planets: noise-based surface, day/night terminator and a thin atmosphere.
+  const NOISE = `
+    float h31(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+    float n3(vec3 x){ vec3 i = floor(x); vec3 f = fract(x); f = f*f*(3.0-2.0*f);
+      return mix(mix(mix(h31(i+vec3(0,0,0)),h31(i+vec3(1,0,0)),f.x), mix(h31(i+vec3(0,1,0)),h31(i+vec3(1,1,0)),f.x),f.y),
+                 mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x), mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x),f.y),f.z); }
+    float fbm(vec3 p){ float a = 0.5, v = 0.0; for (int i = 0; i < 5; i++) { v += a * n3(p); p *= 2.03; a *= 0.5; } return v; }`;
+  const planetMat = (kind: 0 | 1, c1: string, c2: string, c3: string, rim: string, light: [number, number, number], seed: number) =>
     new THREE.ShaderMaterial({
       transparent: true,
       uniforms: {
-        uBase: { value: new THREE.Color(base) },
+        uKind: { value: kind },
+        uC1: { value: new THREE.Color(c1) },
+        uC2: { value: new THREE.Color(c2) },
+        uC3: { value: new THREE.Color(c3) },
         uRim: { value: new THREE.Color(rim) },
         uLight: { value: new THREE.Vector3(...light).normalize() },
-        uBands: { value: bands },
         uSeed: { value: seed },
-        uOpacity: { value: 0.92 },
+        uTime: { value: 0 },
       },
-      vertexShader: `varying vec3 vN; varying vec3 vV; varying vec2 vUv;
-        void main(){ vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position, 1.0); vV = normalize(-mv.xyz); vUv = uv; gl_Position = projectionMatrix * mv; }`,
-      fragmentShader: `uniform vec3 uBase; uniform vec3 uRim; uniform vec3 uLight; uniform float uBands; uniform float uSeed; uniform float uOpacity;
-        varying vec3 vN; varying vec3 vV; varying vec2 vUv;
+      vertexShader: `varying vec3 vN; varying vec3 vV; varying vec3 vP;
+        void main(){ vP = normalize(position); vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position, 1.0); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
+      fragmentShader: `uniform float uKind; uniform vec3 uC1; uniform vec3 uC2; uniform vec3 uC3; uniform vec3 uRim; uniform vec3 uLight; uniform float uSeed; uniform float uTime;
+        varying vec3 vN; varying vec3 vV; varying vec3 vP;
+        ${NOISE}
         void main(){
-          float b = 0.5 + 0.5 * sin(vUv.y * uBands + sin(vUv.x * 18.85 + uSeed) * 0.7 + sin(vUv.y * uBands * 2.3 + uSeed * 2.0) * 0.35);
-          vec3 col = mix(uBase * 0.55, uBase * 1.2, b);
-          float diff = smoothstep(-0.2, 0.85, dot(vN, uLight));
-          float rim = pow(1.0 - max(dot(vN, vV), 0.0), 3.0);
-          col = col * (0.035 + diff * 0.95) + uRim * rim * (0.18 + 0.8 * diff);
-          gl_FragColor = vec4(col, uOpacity);
+          vec3 p = vP + uSeed;
+          vec3 col;
+          if (uKind < 0.5) { // gas giant: turbulent latitude bands + storms
+            float warp = fbm(vec3(p.x * 2.0 + uTime * 0.004, p.y * 6.0, p.z * 2.0)) * 1.4;
+            float b = 0.5 + 0.5 * sin(vP.y * 15.0 + warp * 5.0);
+            float fine = fbm(vec3(p.x * 9.0, p.y * 38.0, p.z * 9.0));
+            col = mix(uC1, uC2, b);
+            col = mix(col, uC3, smoothstep(0.55, 0.85, fine) * 0.55);
+            col *= 0.82 + 0.3 * fine;
+          } else { // rocky: continents/craters from layered noise
+            float h = fbm(p * 3.2);
+            float ridge = abs(fbm(p * 9.0) - 0.5) * 2.0;
+            col = mix(uC1, uC2, smoothstep(0.35, 0.65, h));
+            col = mix(col, uC3, smoothstep(0.6, 0.9, ridge) * 0.5);
+            col *= 0.75 + 0.5 * fbm(p * 22.0);
+          }
+          float ndl = dot(vN, uLight);
+          float diff = smoothstep(-0.08, 0.7, ndl);
+          float rim = pow(1.0 - max(dot(vN, vV), 0.0), 2.6);
+          col = col * (0.025 + diff * 1.0) + uRim * rim * (0.12 + 0.9 * smoothstep(-0.3, 0.6, ndl));
+          gl_FragColor = vec4(col, 0.97);
         }`,
     });
-  const addPlanet = (ndc: [number, number], z: number, frac: number, mat: import('three').Material, par: number, ring = false) => {
+  const atmosphereMat = (color: string, light: [number, number, number]) =>
+    new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      side: THREE.BackSide,
+      blending: THREE.AdditiveBlending,
+      uniforms: { uColor: { value: new THREE.Color(color) }, uLight: { value: new THREE.Vector3(...light).normalize() } },
+      vertexShader: 'varying vec3 vN; varying vec3 vV; void main(){ vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position, 1.0); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
+      fragmentShader: 'uniform vec3 uColor; uniform vec3 uLight; varying vec3 vN; varying vec3 vV; void main(){ float f = pow(clamp(0.72 + dot(-vN, vV) * 0.9, 0.0, 1.0), 3.2); float lit = 0.35 + 0.65 * smoothstep(-0.4, 0.7, dot(-vN, uLight)); gl_FragColor = vec4(uColor, f * 0.55 * lit); }',
+    });
+  const addPlanet = (ndc: [number, number], z: number, frac: number, mat: import('three').Material, par: number, ring = false, atmo = '#8f7bd0', light: [number, number, number] = [0.9, 0.3, 0.5]) => {
     const d = 10 - z;
     const halfH = Math.tan((55 / 2) * (Math.PI / 180)) * d;
     const r = frac * halfH;
     const holder = new THREE.Group(); // the holder is squashed to cancel wide-angle stretching at the screen edge
     const mesh = new THREE.Mesh(new THREE.SphereGeometry(r, weak ? 32 : 56, weak ? 20 : 36), mat);
     holder.add(mesh);
+    const halo = new THREE.Mesh(new THREE.SphereGeometry(r * 1.07, weak ? 24 : 40, weak ? 16 : 28), atmosphereMat(atmo, light));
+    holder.add(halo);
     if (ring) {
       const ringMat = new THREE.ShaderMaterial({
         transparent: true,
@@ -340,12 +385,91 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
     planets.push({ holder, mesh, ndc, z, par, spin: rnd(0.02, 0.05) });
   };
   // [screen x, y in -1..1], depth, size as a fraction of the half-screen height
-  addPlanet([-0.95, 0.74], -140, 0.19, planetMat('#7d6a95', '#cdb8f0', [0.9, 0.3, 0.5], 22, 1.2), 0.5);
-  addPlanet([-0.6, -0.82], -110, 0.075, planetMat('#667a9c', '#a9c3ff', [0.8, 0.6, 0.5], 14, 3.1), 1.1);
+  addPlanet([-0.95, 0.74], -140, 0.19, planetMat(0, '#8a74a8', '#4d3d6b', '#c7b6dc', '#cdb8f0', [0.9, 0.3, 0.5], 1.2), 0.5, false, '#9a86e0', [0.9, 0.3, 0.5]);
+  addPlanet([-0.6, -0.82], -110, 0.08, planetMat(1, '#2d3b5c', '#6b86b8', '#9bb3dd', '#a9c3ff', [0.8, 0.6, 0.5], 3.1), 1.1, false, '#6f9aff', [0.8, 0.6, 0.5]);
   if (!weak) {
-    addPlanet([0.93, 0.7], -175, 0.1, planetMat('#a89ab8', '#efe3ff', [-0.8, 0.3, 0.5], 18, 5.4), 0.3, true);
-    addPlanet([0.97, -0.8], -125, 0.05, planetMat('#8a5f78', '#f0b3d0', [-0.7, 0.5, 0.5], 12, 8.7), 0.7);
+    addPlanet([0.93, 0.7], -175, 0.1, planetMat(0, '#cbb89a', '#8d7a68', '#e8dcc6', '#efe3ff', [-0.8, 0.3, 0.5], 5.4), 0.3, true, '#e6d2ff', [-0.8, 0.3, 0.5]);
+    addPlanet([0.97, -0.8], -125, 0.055, planetMat(1, '#6b3a34', '#b0654f', '#d99a7c', '#f0b3d0', [-0.7, 0.5, 0.5], 8.7), 0.7, false, '#ff9a7a', [-0.7, 0.5, 0.5]);
   }
+  /* ── 5. A bright "realistic" star streaks in from outside the frame every 4–5 s, trailing particles ── */
+  const TRAIL = 56;
+  const sp2 = new Float32Array((TRAIL + 2) * 3);
+  const sa = new Float32Array(TRAIL + 2);
+  const ssz = new Float32Array(TRAIL + 2);
+  const shootGeo = new THREE.BufferGeometry();
+  shootGeo.setAttribute('position', new THREE.BufferAttribute(sp2, 3));
+  shootGeo.setAttribute('aAlpha', new THREE.BufferAttribute(sa, 1));
+  shootGeo.setAttribute('aSize', new THREE.BufferAttribute(ssz, 1));
+  const shootMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    uniforms: { uScale: { value: 1 } },
+    vertexShader: `attribute float aAlpha; attribute float aSize; uniform float uScale; varying float vA; varying float vH;
+      void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); vA = aAlpha; vH = aSize > 20.0 ? 1.0 : 0.0; gl_PointSize = aSize * uScale * (24.0 / max(0.5, -mv.z)); gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `varying float vA; varying float vH;
+      void main(){ float d = length(gl_PointCoord - 0.5) * 2.0; float core = pow(smoothstep(1.0, 0.0, d), 2.2);
+        vec3 col = mix(vec3(0.78, 0.82, 1.0), vec3(1.0, 0.97, 0.92), pow(core, 2.0));
+        gl_FragColor = vec4(col, core * vA); }`,
+  });
+  const shootPts = new THREE.Points(shootGeo, shootMat);
+  shootPts.frustumCulled = false;
+  shootPts.visible = false;
+  scene.add(shootPts);
+  const seeds = Array.from({ length: TRAIL }, () => [rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)]);
+  const shoot = { on: false, t: 0, dur: 2.4, from: [0, 0, 0], to: [0, 0, 0] };
+  let nextShoot = 2.5;
+  const spawnShoot = () => {
+    const a = rnd(0, Math.PI * 2);
+    shoot.on = true;
+    shoot.t = 0;
+    shoot.dur = rnd(2.0, 2.8);
+    shoot.from = [Math.cos(a) * 30, Math.sin(a) * 19, rnd(-14, -4)];   // outside the frame, close to the viewer
+    shoot.to = [rnd(-5, 5), rnd(-3, 3), rnd(-95, -70)];                  // melts into the middle, far away
+    shootPts.visible = true;
+  };
+  const stepShoot = (dt: number, time: number) => {
+    if (reduced) return;
+    if (!shoot.on) {
+      if (time > nextShoot) spawnShoot();
+      return;
+    }
+    shoot.t += dt / shoot.dur;
+    const at = (u: number) => {
+      const e = 1 - Math.pow(1 - Math.min(1, Math.max(0, u)), 2.2);
+      return [shoot.from[0] + (shoot.to[0] - shoot.from[0]) * e, shoot.from[1] + (shoot.to[1] - shoot.from[1]) * e, shoot.from[2] + (shoot.to[2] - shoot.from[2]) * e];
+    };
+    const life = Math.min(1, shoot.t);
+    const fadeIn = Math.min(1, life * 6);
+    const fadeOut = 1 - Math.pow(Math.max(0, (life - 0.7) / 0.3), 1.5);
+    const vis = fadeIn * fadeOut;
+    for (let i = 0; i < TRAIL; i += 1) {
+      const u = shoot.t - (i + 1) * 0.011;
+      const q = at(u);
+      const spread = (i / TRAIL) * 0.55;
+      sp2[(i + 2) * 3] = q[0] + seeds[i][0] * spread;
+      sp2[(i + 2) * 3 + 1] = q[1] + seeds[i][1] * spread;
+      sp2[(i + 2) * 3 + 2] = q[2] + seeds[i][2] * spread;
+      const k = 1 - i / TRAIL;
+      sa[i + 2] = u < 0 ? 0 : k * k * 0.85 * vis;
+      ssz[i + 2] = 3 + k * 6;
+    }
+    const h = at(shoot.t);
+    for (let j = 0; j < 2; j += 1) {            // 0 = soft halo, 1 = hard core
+      sp2[j * 3] = h[0]; sp2[j * 3 + 1] = h[1]; sp2[j * 3 + 2] = h[2];
+      sa[j] = (j === 0 ? 0.35 : 1) * vis;
+      ssz[j] = j === 0 ? 42 : 12;               // sizes above 20 are the halo
+    }
+    (shootGeo.attributes.position as import('three').BufferAttribute).needsUpdate = true;
+    (shootGeo.attributes.aAlpha as import('three').BufferAttribute).needsUpdate = true;
+    (shootGeo.attributes.aSize as import('three').BufferAttribute).needsUpdate = true;
+    if (shoot.t >= 1.05) {
+      shoot.on = false;
+      shootPts.visible = false;
+      nextShoot = time + rnd(4, 5);
+    }
+  };
+
   function placePlanets() {
     for (const p of planets) {
       const d = 10 - p.z;
@@ -368,6 +492,7 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
       m.uniforms.uScale.value = scale;
       m.uniforms.uRes.value.set(w * renderer.getPixelRatio(), h * renderer.getPixelRatio());
     }
+    shootMat.uniforms.uScale.value = scale;
     mwMat.uniforms.uRes.value.set(w * renderer.getPixelRatio(), h * renderer.getPixelRatio());
     placePlanets();
   };
@@ -434,15 +559,24 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
     }
     for (const item of turning) item.obj.rotation.z += dt * item.speed * speed * (reduced ? 0 : 1);
 
+    stepShoot(dt, t);
+
     // depth parallax for the Milky Way and the planets
     milkyWay.position.x = -pos.x * 2.2;
     milkyWay.position.y = 6 + scrollP * 14 - pos.y * 1.2;
-    milkyWay.rotation.z = 0.42 + Math.sin(t * 0.03) * 0.02 + scrollP * 0.12;
+    milkyWay.rotation.z = 0.42 + Math.sin(t * 0.07) * 0.03 + scrollP * 0.12;
+    milkyWay.position.x += Math.sin(t * 0.09) * 5;
+    mwMat.uniforms.uOpacity.value = 0.5 + Math.sin(t * 0.35) * 0.1;
+    milkyWay2.position.x = pos.x * 1.6 + Math.cos(t * 0.06) * 9;
+    milkyWay2.position.y = 2 + scrollP * 9 + Math.sin(t * 0.08) * 3;
+    milkyWay2.rotation.z = 0.5 - Math.sin(t * 0.05) * 0.035;
+    mwMat2.uniforms.uOpacity.value = 0.3 + Math.sin(t * 0.27 + 1.7) * 0.1;
     for (const p of planets) {
       const base = p.holder.userData.base as [number, number] | undefined;
       if (!base) continue;
       p.holder.position.set(base[0] - pos.x * p.par * 1.6, base[1] + scrollP * p.par * 18 - pos.y * p.par * 0.8, p.z - pull * 7);
       p.mesh.rotation.y += reduced ? 0 : dt * p.spin * (1 + mag * 4);
+      (p.mesh.material as import('three').ShaderMaterial).uniforms.uTime.value = t;
     }
 
     const k2 = 38;
