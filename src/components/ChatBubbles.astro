@@ -2,10 +2,10 @@
 interface Props { locale: 'en' | 'vi' }
 const { locale } = Astro.props;
 const t = locale === 'vi'
-  ? { title: 'Nhắn cho Jiro', hello: 'Chào bạn! Để lại tin nhắn, mình sẽ phản hồi sớm nhất có thể.', name: 'Tên của bạn', gmail: 'Email của bạn', messenger: 'Tên Messenger / link Facebook', message: 'Viết tin nhắn…', send: 'Gửi', sent: 'Đã gửi! Mình sẽ phản hồi qua', fail: 'Chưa gửi được. Bạn thử lại hoặc nhắn trực tiếp qua:', open: 'Mở chat', close: 'Đóng' }
-  : { title: 'Message Jiro', hello: 'Hi! Leave a message and I will reply as soon as I can.', name: 'Your name', gmail: 'Your email', messenger: 'Messenger name / Facebook link', message: 'Write a message…', send: 'Send', sent: 'Sent! I will reply via', fail: 'Could not send. Try again or message directly:', open: 'Open chat', close: 'Close' };
+  ? { title: 'Nhắn cho Jiro', hello: 'Chào bạn! Để lại tin nhắn, mình sẽ phản hồi sớm nhất có thể.', name: 'Tên của bạn', gmail: 'Email của bạn', messenger: 'Tên Messenger / link Facebook', message: 'Viết tin nhắn…', send: 'Mở Gmail để gửi', sendMessenger: 'Mở Messenger để gửi', subject: 'Tin nhắn từ website', gmailOpened: 'Đã mở Gmail với nội dung bạn vừa nhập. Chỉ cần bấm Gửi trong cửa sổ đó nhé ✓', messengerOpened: 'Đã mở Messenger và sao chép tin nhắn của bạn. Dán (Ctrl/⌘+V) vào khung chat rồi bấm Gửi ✓', blocked: 'Trình duyệt chặn cửa sổ mới. Bấm vào đây để mở:', open: 'Mở chat', close: 'Đóng' }
+  : { title: 'Message Jiro', hello: 'Hi! Leave a message and I will reply as soon as I can.', name: 'Your name', gmail: 'Your email', messenger: 'Messenger name / Facebook link', message: 'Write a message…', send: 'Open Gmail to send', sendMessenger: 'Open Messenger to send', subject: 'Message from website', gmailOpened: 'Gmail opened with everything you typed. Just press Send there ✓', messengerOpened: 'Messenger opened and your message is copied. Paste it (Ctrl/⌘+V) into the chat and press Send ✓', blocked: 'Your browser blocked the new window. Tap here to open:', open: 'Open chat', close: 'Close' };
 ---
-<div class="chat" data-chat data-sent={t.sent} data-fail={t.fail}>
+<div class="chat" data-chat data-subject={t.subject} data-gmail-opened={t.gmailOpened} data-messenger-opened={t.messengerOpened} data-blocked={t.blocked}>
   <section class="chat__panel" data-chat-panel hidden aria-label={t.title}>
     <header class="chat__head">
       <span class="chat__avatar" aria-hidden="true">J</span>
@@ -15,7 +15,7 @@ const t = locale === 'vi'
     <div class="chat__log" data-chat-log aria-live="polite">
       <p class="chat__bubble chat__bubble--them">{t.hello}</p>
     </div>
-    <form class="chat__form" data-chat-form data-gmail-label={t.gmail} data-messenger-label={t.messenger}>
+    <form class="chat__form" data-chat-form data-gmail-label={t.gmail} data-messenger-label={t.messenger} data-send-gmail={t.send} data-send-messenger={t.sendMessenger}>
       <input name="name" required maxlength="80" placeholder={t.name} autocomplete="name" />
       <input name="contact" maxlength="120" placeholder={t.gmail} data-chat-contact autocomplete="email" />
       <textarea name="message" required maxlength="2000" rows="3" placeholder={t.message}></textarea>

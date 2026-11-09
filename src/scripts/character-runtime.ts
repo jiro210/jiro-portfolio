@@ -58,6 +58,8 @@ export function mountCharacterRuntime(stage: HTMLElement): () => void {
   const portraits = [...stage.querySelectorAll<HTMLImageElement>('[data-character-portrait]')];
   const portrait = portraits[0];
   let activePortrait = 0;
+  let pendingDir = 0;
+  const sectionOrder = ['hero', 'works', 'services', 'about', 'character', 'contact'];
   let gazeIndex = -1;
   let gazeAt = 0;
   let gazeActive = false;
@@ -68,16 +70,57 @@ export function mountCharacterRuntime(stage: HTMLElement): () => void {
       return;
     }
     const current = portraits[activePortrait];
-    if (current.src.endsWith(fileName(url))) return;
+    if (current.src.endsWith(fileName(url))) {
+      // Same pose across sections: still give the change a soft "breath" so the page feels alive.
+      if (pendingDir !== 0 && !reducedMotion) {
+        const d = pendingDir * 46;
+        current.animate([
+          { opacity: 0.35, translate: `${d}px 8px`, filter: 'blur(8px) saturate(.75)' },
+          { opacity: 1, translate: '0px 0px', filter: 'blur(0px) saturate(.9)' },
+        ], { duration: 900, easing: 'cubic-bezier(.22,.8,.2,1)' });
+      }
+      pendingDir = 0;
+      return;
+    }
     const next = portraits[1 - activePortrait];
     next.src = url;
-    const reveal = () => {
+    // Section change → the old pose glides away sideways while softening, the new one drifts in.
+    // Gaze/turntable swaps (dir 0) stay a quick, quiet cross-fade.
+    const dir = pendingDir;
+    pendingDir = 0;
+    const swap = () => {
+      // A quick second change must never leave a stale animation that hides the visible pose.
+      for (const el of [next, current]) {
+        for (const a of el.getAnimations()) { a.onfinish = null; a.oncancel = null; a.cancel(); }
+      }
       next.classList.remove('is-hidden');
       current.classList.add('is-hidden');
       activePortrait = 1 - activePortrait;
+      if (reducedMotion) return;
+      const ease = 'cubic-bezier(.22,.8,.2,1)';
+      const dist = dir === 0 ? 0 : 72 * dir;
+      const inKeys: Keyframe[] = [
+        { opacity: 0, translate: `${dist}px ${dir === 0 ? 0 : 10}px`, filter: dir === 0 ? 'none' : 'blur(10px) saturate(.7)' },
+        { opacity: 1, translate: '0px 0px', filter: 'blur(0px) saturate(.9)' },
+      ];
+      const outKeys: Keyframe[] = [
+        { opacity: 1, translate: '0px 0px', filter: 'blur(0px) saturate(.9)' },
+        { opacity: 0, translate: `${-dist * 0.8}px ${dir === 0 ? 0 : -8}px`, filter: dir === 0 ? 'none' : 'blur(8px) saturate(.7)' },
+      ];
+      const duration = dir === 0 ? 320 : 820;
+      next.animate(inKeys, { duration, easing: ease, delay: dir === 0 ? 0 : 140, fill: 'backwards' });
+      // Keep the old image visible (is-hidden is !important) until its exit animation ends.
+      current.classList.remove('is-hidden');
+      const out = current.animate(outKeys, { duration: duration * 0.8, easing: ease, fill: 'forwards' });
+      out.onfinish = () => {
+        out.onfinish = null;
+        out.oncancel = null;
+        if (portraits[activePortrait] !== current) current.classList.add('is-hidden');
+        out.cancel();
+      };
     };
-    if (next.decode) next.decode().then(reveal, reveal);
-    else reveal();
+    if (next.decode) next.decode().then(swap, swap);
+    else swap();
   };
   turnFramesPreload();
   function turnFramesPreload() {
@@ -295,7 +338,11 @@ export function mountCharacterRuntime(stage: HTMLElement): () => void {
         const rect = element.getBoundingClientRect();
         return rect.top <= window.innerHeight * 0.62 && rect.bottom >= window.innerHeight * 0.38;
       });
-    section = current?.dataset.motionSection ?? (scrollProgress > 0.9 ? 'contact' : 'hero');
+    const nextSection = current?.dataset.motionSection ?? (scrollProgress > 0.9 ? 'contact' : 'hero');
+    if (nextSection !== section) {
+      pendingDir = sectionOrder.indexOf(nextSection) >= sectionOrder.indexOf(section) ? 1 : -1;
+      section = nextSection;
+    }
     stage.style.setProperty('--scroll-progress', String(scrollProgress));
     refreshUI();
     if (frame) return;

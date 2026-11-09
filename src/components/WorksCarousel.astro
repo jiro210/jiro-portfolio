@@ -1,5 +1,5 @@
 ---
-export interface WorkItem { title: string; category?: string; image?: string; description?: string; sample?: boolean }
+export interface WorkItem { title: string; category?: string; image?: string; video?: string; description?: string; links?: { label: string; url: string }[]; sample?: boolean }
 interface Props { items: WorkItem[]; locale: 'en' | 'vi' }
 const { items, locale } = Astro.props;
 const label = (key: 'prev' | 'next' | 'close' | 'drag' | 'sample') => ({
@@ -10,10 +10,10 @@ const label = (key: 'prev' | 'next' | 'close' | 'drag' | 'sample') => ({
   sample: locale === 'vi' ? 'Ảnh minh họa' : 'Sample slot',
 })[key];
 ---
-<div class="wc" data-works-carousel>
+<div class="wc" data-works-carousel data-sample-label={label('sample')}>
   <div class="wc__stage" data-wc-stage tabindex="0" aria-roledescription="carousel" aria-label={locale === 'vi' ? 'Tác phẩm nổi bật' : 'Selected works'}>
     {items.map((item, index) => (
-      <button type="button" class="wc__card" data-wc-card data-index={index} data-title={item.title} data-category={item.category ?? ''} data-description={item.description ?? ''} data-image={item.image ?? ''}>
+      <button type="button" class="wc__card" data-wc-card data-index={index} data-title={item.title} data-category={item.category ?? ''} data-description={item.description ?? ''} data-image={item.image ?? ''} data-video={item.video ?? ''} data-links={JSON.stringify(item.links ?? [])} data-sample={item.sample ? 'true' : 'false'}>
         <span class="wc__media">{item.image ? <img src={item.image} alt={item.title} draggable="false" loading="lazy" /> : <i aria-hidden="true"></i>}</span>
         <span class="wc__caption"><b>{item.title}</b><small>{item.sample ? label('sample') : item.category}</small></span>
       </button>
@@ -26,10 +26,17 @@ const label = (key: 'prev' | 'next' | 'close' | 'drag' | 'sample') => ({
   </div>
   <div class="wc-lightbox" data-wc-lightbox hidden role="dialog" aria-modal="true" aria-label={locale === 'vi' ? 'Chi tiết tác phẩm' : 'Work detail'}>
     <div class="wc-lightbox__backdrop" data-wc-close></div>
-    <figure class="wc-lightbox__figure" data-wc-figure>
-      <div class="wc-lightbox__media" data-wc-lightbox-media></div>
-      <figcaption><b data-wc-lightbox-title></b><small data-wc-lightbox-category></small><p data-wc-lightbox-description></p></figcaption>
-    </figure>
+    <div class="wc-lightbox__scroll" data-wc-scroll>
+      <article class="wc-lightbox__sheet" data-wc-sheet>
+        <div class="wc-lightbox__media" data-wc-lightbox-media></div>
+        <div class="wc-lightbox__info">
+          <small data-wc-lightbox-category></small>
+          <h2 data-wc-lightbox-title></h2>
+          <p data-wc-lightbox-description></p>
+          <ul class="wc-lightbox__links" data-wc-lightbox-links></ul>
+        </div>
+      </article>
+    </div>
     <button type="button" class="wc-lightbox__close" data-wc-close aria-label={label('close')}><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
   </div>
 </div>

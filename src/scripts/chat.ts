@@ -40,6 +40,8 @@ if (root) {
     contact.type = next === 'gmail' ? 'email' : 'text';
     contact.autocomplete = next === 'gmail' ? 'email' : 'off';
     root.dataset.channel = next;
+    const sendBtn = form.querySelector<HTMLElement>('[data-chat-send]');
+    if (sendBtn) sendBtn.textContent = next === 'gmail' ? form.dataset.sendGmail! : form.dataset.sendMessenger!;
   };
   const open = (next: 'gmail' | 'messenger', fab: HTMLElement) => {
     setChannel(next);
@@ -63,7 +65,9 @@ if (root) {
   root.querySelector('[data-chat-close]')?.addEventListener('click', close);
   window.addEventListener('keydown', (event) => { if (event.key === 'Escape' && !panel.hidden) close(); });
 
-  form.addEventListener('submit', async (event) => {
+  /* Send = open the real app with everything pre-filled, so the visitor only presses Send there.
+     window.open must run synchronously inside the click, otherwise pop-up blockers stop it. */
+  form.addEventListener('submit', (event) => {
     event.preventDefault();
     const data = new FormData(form);
     const name = String(data.get('name') ?? '').trim();
@@ -71,19 +75,26 @@ if (root) {
     const via = String(data.get('contact') ?? '').trim();
     if (!name || !message) return;
     bubble(message, true);
-    const button = form.querySelector<HTMLButtonElement>('[data-chat-send]')!;
-    button.disabled = true;
-    try {
-      await rest('inquiries', { method: 'POST', body: { name, contact: via ? `${channel}: ${via}` : channel, message }, prefer: 'return=minimal' });
-      bubble(`${root.dataset.sent} ${channel === 'gmail' ? 'Gmail' : 'Messenger'} ✓`);
-      form.reset();
-    } catch {
-      bubble(root.dataset.fail ?? '', false, [
-        { label: 'Gmail', href: `https://mail.google.com/mail/?view=cm&to=${EMAIL}&su=${encodeURIComponent('Message from ' + name)}&body=${encodeURIComponent(message)}` },
-        { label: 'Messenger', href: MESSENGER },
+
+    const signature = [`— ${name}`, via ? `(${channel === 'gmail' ? 'Email' : 'Messenger'}: ${via})` : ''].filter(Boolean).join(' ');
+    const fullText = `${message}\n\n${signature}`;
+
+    if (channel === 'gmail') {
+      const url = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(EMAIL)}&su=${encodeURIComponent(`${root.dataset.subject ?? 'Message'} — ${name}`)}&body=${encodeURIComponent(fullText)}`;
+      const win = window.open(url, '_blank', 'noopener');
+      bubble(win ? (root.dataset.gmailOpened ?? '') : (root.dataset.blocked ?? ''), false, win ? undefined : [
+        { label: 'Gmail', href: url },
+        { label: 'mailto', href: `mailto:${EMAIL}?subject=${encodeURIComponent(`${root.dataset.subject ?? 'Message'} — ${name}`)}&body=${encodeURIComponent(fullText)}` },
       ]);
-    } finally {
-      button.disabled = false;
+    } else {
+      // m.me links cannot carry text for a personal profile, so the text is copied for a one-tap paste.
+      void navigator.clipboard?.writeText(fullText).catch(() => {});
+      const win = window.open(MESSENGER, '_blank', 'noopener');
+      bubble(win ? (root.dataset.messengerOpened ?? '') : (root.dataset.blocked ?? ''), false, win ? undefined : [{ label: 'Messenger', href: MESSENGER }]);
     }
+
+    // Quiet backup copy in the owner's admin inbox. Never blocks or shows an error to the visitor.
+    void rest('inquiries', { method: 'POST', body: { name, contact: via ? `${channel}: ${via}` : channel, message }, prefer: 'return=minimal' }).catch(() => {});
+    form.reset();
   });
 }

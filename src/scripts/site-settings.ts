@@ -30,7 +30,7 @@ async function apply() {
   const stage = root?.querySelector<HTMLElement>('[data-wc-stage]');
   if (root && stage && items.length) {
     stage.replaceChildren(
-      ...items.slice(0, 12).map((item: any, index: number) => {
+      ...items.slice(0, 24).map((item: any, index: number) => {
         const card = document.createElement('button');
         card.type = 'button';
         card.className = 'wc__card';
@@ -40,6 +40,9 @@ async function apply() {
         card.dataset.category = String(item.category ?? '');
         card.dataset.description = String(item.description ?? '');
         card.dataset.image = String(item.image ?? '');
+        card.dataset.video = String(item.video ?? '');
+        card.dataset.links = JSON.stringify(Array.isArray(item.links) ? item.links.filter((l: any) => l?.url).slice(0, 8) : []);
+        card.dataset.sample = 'false';
         const media = document.createElement('span');
         media.className = 'wc__media';
         if (item.image) {

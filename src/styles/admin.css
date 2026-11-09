@@ -38,3 +38,6 @@
 .admin-message p { margin: 0 0 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .admin-message button { padding: 5px 12px; border: 1px solid rgb(226 218 234 / 20%); border-radius: 999px; background: none; color: #cbc5d0; font: inherit; font-size: 12px; cursor: pointer; }
 @media (max-width: 640px) { .admin-row { grid-template-columns: 1fr; } .admin-work__grid { grid-template-columns: 1fr; } }
+
+.admin-work__grid .is-wide { grid-column: 1 / -1; }
+.admin-work__grid textarea { width: 100%; resize: vertical; font: inherit; }

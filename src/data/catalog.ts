@@ -39,6 +39,7 @@ export const services: Service[] = [
   { slug: '3d-modeling', name: '3D Modeling', nameVi: 'Dựng hình 3D', summary: 'Characters, creatures, props and product forms shaped around the brief.', summaryVi: 'Tạo hình nhân vật, sinh vật, đạo cụ và sản phẩm theo brief.' },
   { slug: '3d-animation', name: '3D Animation', nameVi: 'Animation 3D', summary: 'Character motion, turntables and short sequences, scoped to the project.', summaryVi: 'Chuyển động nhân vật, turntable và phân đoạn ngắn theo phạm vi dự án.' },
   { slug: 'cinematic-commercial', name: 'Cinematic / Commercial', nameVi: 'Cinematic / Quảng cáo', summary: 'A visual sequence or product presentation with a cinematic finish.', summaryVi: 'Chuỗi hình ảnh hoặc phần trình bày sản phẩm với hoàn thiện điện ảnh.' },
+  { slug: 'mmd-video', name: 'MMD Video', nameVi: 'Video MMD', summary: 'MikuMikuDance-style dance and motion videos with stage, camera and lighting, scoped to the brief.', summaryVi: 'Video MMD (MikuMikuDance) với vũ đạo, sân khấu, camera và ánh sáng, thực hiện theo brief.' },
 ];
 
 export async function getPublishedProjects(): Promise<Project[]> {

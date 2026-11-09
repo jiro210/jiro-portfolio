@@ -62,7 +62,14 @@ $('[data-save="pricing"]').addEventListener('click', () => {
 });
 
 /* ── Works ── */
-type Work = { title: string; category: string; image: string; description: string };
+type Work = { title: string; category: string; image: string; video: string; description: string; links: string };
+/** Links are typed one per line as "Label | https://…" and stored as a list. */
+const linksToText = (links: any) => (Array.isArray(links) ? links.map((l: any) => `${l.label ?? ''} | ${l.url ?? ''}`).join('\n') : '');
+const textToLinks = (text: string) => text.split('\n').map((line) => line.trim()).filter(Boolean).map((line) => {
+  const [a, ...rest] = line.split('|');
+  const url = (rest.length ? rest.join('|') : a).trim();
+  return { label: rest.length ? a.trim() : '', url };
+}).filter((l) => /^(https?:\/\/|mailto:)/i.test(l.url));
 let works: Work[] = [];
 function renderWorks() {
   const list = $('[data-works-list]');
@@ -83,22 +90,34 @@ function renderWorks() {
     bar.append(label, buttons);
     const grid = document.createElement('div');
     grid.className = 'admin-work__grid';
-    const field = (name: keyof Work, text: string, type = 'text') => {
+    const field = (name: keyof Work, text: string, opts: { type?: string; area?: boolean; hint?: string; max?: number } = {}) => {
       const l = document.createElement('label');
       l.textContent = text;
-      const i = document.createElement('input');
-      i.type = type; i.value = work[name]; i.maxLength = name === 'description' ? 400 : 200;
+      if (opts.area) l.classList.add('is-wide');
+      const i = opts.area ? document.createElement('textarea') : document.createElement('input');
+      if (!opts.area) (i as HTMLInputElement).type = opts.type ?? 'text';
+      else (i as HTMLTextAreaElement).rows = name === 'links' ? 3 : 4;
+      i.value = work[name];
+      i.maxLength = opts.max ?? 200;
+      if (opts.hint) i.placeholder = opts.hint;
       i.addEventListener('input', () => { work[name] = i.value; });
       l.append(i);
       return l;
     };
-    grid.append(field('title', 'Title'), field('category', 'Category'), field('image', 'Image link', 'url'), field('description', 'Short description'));
+    grid.append(
+      field('title', 'Title (shown on the card)'),
+      field('category', 'Category'),
+      field('image', 'Image link (cover, also used as the video poster)', { type: 'url' }),
+      field('video', 'Video link (optional: YouTube, Vimeo or .mp4)', { type: 'url' }),
+      field('description', 'Description (shown when the work is opened — you can write several lines)', { area: true, max: 2000 }),
+      field('links', 'Links — one per line, like:  Behance | https://behance.net/…', { area: true, max: 1500, hint: 'Label | https://…' }),
+    );
     box.append(bar, grid);
     return box;
   }));
 }
-$('[data-add-work]').addEventListener('click', () => { if (works.length < 12) { works.push({ title: '', category: '', image: '', description: '' }); renderWorks(); } });
-$('[data-save="works"]').addEventListener('click', () => void saveSetting('works', { items: works.filter((w) => w.title.trim()) }, 'works'));
+$('[data-add-work]').addEventListener('click', () => { if (works.length < 24) { works.push({ title: '', category: '', image: '', video: '', description: '', links: '' }); renderWorks(); } });
+$('[data-save="works"]').addEventListener('click', () => void saveSetting('works', { items: works.filter((w) => w.title.trim()).map((w) => ({ title: w.title.trim(), category: w.category.trim(), image: w.image.trim(), video: w.video.trim(), description: w.description.trim(), links: textToLinks(w.links) })) }, 'works'));
 
 /* ── Character ── */
 function fillCharacter(value: any) {
@@ -152,7 +171,7 @@ async function enter() {
   const rows = await db<{ key: string; value: any }[]>('site_settings?select=key,value');
   const settings = Object.fromEntries(rows.map((r) => [r.key, r.value]));
   fillPricing(settings.pricing);
-  works = Array.isArray(settings.works?.items) ? settings.works.items.map((w: any) => ({ title: w.title ?? '', category: w.category ?? '', image: w.image ?? '', description: w.description ?? '' })) : [];
+  works = Array.isArray(settings.works?.items) ? settings.works.items.map((w: any) => ({ title: w.title ?? '', category: w.category ?? '', image: w.image ?? '', video: w.video ?? '', description: w.description ?? '', links: linksToText(w.links) })) : [];
   renderWorks();
   fillCharacter(settings.character);
   show(true);

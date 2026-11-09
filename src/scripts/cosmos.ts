@@ -1,7 +1,9 @@
 /**
  * Full-page deep-space background (Three.js).
- * - Star layers at different depths that drift slowly AWAY from the viewer; scrolling
- *   makes the flow and all rotation faster, then it relaxes back to slow.
+ * - Star layers at different depths. At rest every particle wanders slowly and randomly;
+ *   scrolling pulls them away from the viewer (into the distance), then they settle again.
+ * - A faint Milky Way band and a few far-away planets sit around the edges with depth parallax.
+ * - The centre of the screen is kept darker so the space feels deep.
  * - A symmetric "kaleidoscope" galaxy: 6-arm spiral + counter-rotating 12-fold ring of
  *   dots + thin orbit rings, all turning at different speeds for a layered, complex feel.
  * - A damped spring on the camera gives a soft sway toward the pointer.
@@ -37,26 +39,42 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
   const vertex = /* glsl */ `
     attribute float aSize; attribute float aPhase;
     uniform float uTime; uniform float uScale; uniform float uTwinkle;
-    uniform float uFlow; uniform vec2 uRange;
+    uniform float uFlow; uniform float uFlowOn; uniform vec2 uRange; uniform float uDrift;
     varying float vTw;
     void main() {
-      float span = uRange.y - uRange.x;
-      float z = mod(position.z - uFlow - uRange.x, span) + uRange.x;
-      float edge = smoothstep(0.0, 0.12, (z - uRange.x) / span) * smoothstep(1.0, 0.82, (z - uRange.x) / span);
-      vec4 mv = modelViewMatrix * vec4(position.xy, z, 1.0);
+      vec3 p = position;
+      float edge = 1.0;
+      if (uFlowOn > 0.5) {
+        float span = uRange.y - uRange.x;
+        p.z = mod(position.z - uFlow - uRange.x, span) + uRange.x;
+        float u = (p.z - uRange.x) / span;
+        edge = smoothstep(0.0, 0.12, u) * smoothstep(1.0, 0.82, u);
+      }
+      // slow random wandering, different for every particle (bigger swing for the far ones)
+      float k = 0.35 + aPhase * 0.9;
+      vec2 wander = vec2(
+        sin(uTime * 0.11 * k + aPhase * 91.0) + 0.5 * sin(uTime * 0.23 * k + aPhase * 17.0),
+        cos(uTime * 0.09 * k + aPhase * 53.0) + 0.5 * cos(uTime * 0.19 * k + aPhase * 29.0)
+      );
+      p.xy += wander * uDrift * (0.6 + aPhase * 0.8) * (1.0 + (-p.z) * 0.012);
+      vec4 mv = modelViewMatrix * vec4(p, 1.0);
       float tw = 0.65 + 0.35 * sin(uTime * (0.6 + aPhase * 1.4) + aPhase * 40.0);
       vTw = mix(0.85, tw, uTwinkle) * edge;
       gl_PointSize = aSize * uScale * (24.0 / max(0.5, -mv.z));
       gl_Position = projectionMatrix * mv;
     }`;
   const fragment = /* glsl */ `
-    uniform vec3 uColor; uniform float uOpacity; varying float vTw;
+    uniform vec3 uColor; uniform float uOpacity; uniform vec2 uRes; varying float vTw;
     void main() {
       float d = length(gl_PointCoord - 0.5) * 2.0;
       float a = pow(smoothstep(1.0, 0.0, d), 1.6);
-      gl_FragColor = vec4(uColor, a * uOpacity * vTw);
+      // darker heart of the screen: light is thinner in the middle, richer toward the rim
+      vec2 q = (gl_FragCoord.xy / uRes - 0.5) * vec2(uRes.x / uRes.y, 1.0);
+      float centre = smoothstep(0.0, 0.62, length(q * vec2(0.8, 1.0)));
+      float vignette = mix(0.28, 1.0, centre);
+      gl_FragColor = vec4(uColor, a * uOpacity * vTw * vignette);
     }`;
-  const makeMat = (color: string, opacity: number, twinkle: number, range: [number, number]) =>
+  const makeMat = (color: string, opacity: number, twinkle: number, range: [number, number], flowOn = true, drift = reduced ? 0 : 1.4) =>
     new THREE.ShaderMaterial({
       vertexShader: vertex,
       fragmentShader: fragment,
@@ -68,6 +86,9 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
         uScale: { value: 1 },
         uTwinkle: { value: twinkle },
         uFlow: { value: 0 },
+        uFlowOn: { value: flowOn ? 1 : 0 },
+        uDrift: { value: drift },
+        uRes: { value: new THREE.Vector2(1, 1) },
         uRange: { value: new THREE.Vector2(range[0], range[1]) },
         uColor: { value: new THREE.Color(color) },
         uOpacity: { value: opacity },
@@ -134,7 +155,7 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
   spiralGeo.setAttribute('position', new THREE.BufferAttribute(sp, 3));
   spiralGeo.setAttribute('aSize', new THREE.BufferAttribute(ss, 1));
   spiralGeo.setAttribute('aPhase', new THREE.BufferAttribute(sph, 1));
-  const spiralMat = makeMat('#b7a3c8', 0.55, 1, staticRange);
+  const spiralMat = makeMat('#b7a3c8', 0.55, 1, staticRange, false, 0);
   mats.push(spiralMat);
   spiralGroup.add(new THREE.Points(spiralGeo, spiralMat));
   scene.add(spiralGroup);
@@ -163,7 +184,7 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
   ringGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(rp), 3));
   ringGeo.setAttribute('aSize', new THREE.BufferAttribute(new Float32Array(rs), 1));
   ringGeo.setAttribute('aPhase', new THREE.BufferAttribute(new Float32Array(rph), 1));
-  const ringMat = makeMat('#e6d9ee', 0.5, 1, staticRange);
+  const ringMat = makeMat('#e6d9ee', 0.5, 1, staticRange, false, 0);
   mats.push(ringMat);
   ringGroup.add(new THREE.Points(ringGeo, ringMat));
   // thin orbit lines at several radii and tilts
@@ -186,6 +207,156 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
   scene.add(ringGroup);
   turning.push({ obj: ringGroup, speed: -0.03 });
 
+
+  /* ── 3. Faint Milky Way band (painted once to a texture) ── */
+  const gauss = () => (Math.random() + Math.random() + Math.random() + Math.random() - 2) / 2;
+  const mwCanvas = document.createElement('canvas');
+  mwCanvas.width = weak ? 768 : 1536;
+  mwCanvas.height = weak ? 192 : 384;
+  {
+    const c = mwCanvas.getContext('2d')!;
+    const W = mwCanvas.width;
+    const H = mwCanvas.height;
+    const mid = H / 2;
+    const tints = ['176,158,222', '140,160,232', '214,186,232', '190,196,240'];
+    c.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 460 * (W / 1536 + 0.3); i += 1) {
+      const x = Math.random() * W;
+      const y = mid + gauss() * H * 0.2;
+      const r = rnd(H * 0.07, H * 0.26);
+      const g = c.createRadialGradient(x, y, 0, x, y, r);
+      const a = rnd(0.02, 0.075);
+      g.addColorStop(0, `rgba(${tints[(Math.random() * tints.length) | 0]},${a})`);
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      c.fillStyle = g;
+      c.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+    c.globalCompositeOperation = 'destination-out'; // dark dust lane through the middle
+    for (let i = 0; i < 90; i += 1) {
+      const x = Math.random() * W;
+      const y = mid + gauss() * H * 0.06;
+      const r = rnd(H * 0.04, H * 0.12);
+      const g = c.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, 'rgba(0,0,0,.16)');
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      c.fillStyle = g;
+      c.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+    c.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 3200 * (W / 1536 + 0.2); i += 1) {
+      const x = Math.random() * W;
+      const y = mid + gauss() * H * 0.17;
+      c.fillStyle = `rgba(235,228,250,${rnd(0.18, 0.75)})`;
+      const sz = rnd(0.5, 1.5);
+      c.fillRect(x, y, sz, sz);
+    }
+    // soft ends so the band never shows a hard edge
+    c.globalCompositeOperation = 'destination-in';
+    const fade = c.createLinearGradient(0, 0, W, 0);
+    fade.addColorStop(0, 'rgba(0,0,0,0)');
+    fade.addColorStop(0.18, 'rgba(0,0,0,1)');
+    fade.addColorStop(0.82, 'rgba(0,0,0,1)');
+    fade.addColorStop(1, 'rgba(0,0,0,0)');
+    c.fillStyle = fade;
+    c.fillRect(0, 0, W, H);
+  }
+  const mwTexture = new THREE.CanvasTexture(mwCanvas);
+  mwTexture.colorSpace = THREE.SRGBColorSpace;
+  const mwMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    uniforms: { uMap: { value: mwTexture }, uOpacity: { value: 0.55 }, uRes: { value: new THREE.Vector2(1, 1) } },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform sampler2D uMap; uniform float uOpacity; uniform vec2 uRes; varying vec2 vUv;
+      void main(){
+        vec2 q = (gl_FragCoord.xy / uRes - 0.5) * vec2(uRes.x / uRes.y, 1.0);
+        float v = mix(0.3, 1.0, smoothstep(0.0, 0.7, length(q)));
+        vec4 t = texture2D(uMap, vUv);
+        gl_FragColor = vec4(t.rgb, t.a * uOpacity * v);
+      }`,
+  });
+  const milkyWay = new THREE.Mesh(new THREE.PlaneGeometry(460, 115), mwMat);
+  milkyWay.position.set(0, 6, -170);
+  milkyWay.rotation.z = 0.42;
+  milkyWay.renderOrder = -2;
+  scene.add(milkyWay);
+
+  /* ── 4. Far-away planets around the edges (never behind the character's centre) ── */
+  type Planet = { holder: import('three').Group; mesh: import('three').Mesh; ndc: [number, number]; z: number; par: number; spin: number };
+  const planets: Planet[] = [];
+  const planetMat = (base: string, rim: string, light: [number, number, number], bands: number, seed: number) =>
+    new THREE.ShaderMaterial({
+      transparent: true,
+      uniforms: {
+        uBase: { value: new THREE.Color(base) },
+        uRim: { value: new THREE.Color(rim) },
+        uLight: { value: new THREE.Vector3(...light).normalize() },
+        uBands: { value: bands },
+        uSeed: { value: seed },
+        uOpacity: { value: 0.92 },
+      },
+      vertexShader: `varying vec3 vN; varying vec3 vV; varying vec2 vUv;
+        void main(){ vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position, 1.0); vV = normalize(-mv.xyz); vUv = uv; gl_Position = projectionMatrix * mv; }`,
+      fragmentShader: `uniform vec3 uBase; uniform vec3 uRim; uniform vec3 uLight; uniform float uBands; uniform float uSeed; uniform float uOpacity;
+        varying vec3 vN; varying vec3 vV; varying vec2 vUv;
+        void main(){
+          float b = 0.5 + 0.5 * sin(vUv.y * uBands + sin(vUv.x * 18.85 + uSeed) * 0.7 + sin(vUv.y * uBands * 2.3 + uSeed * 2.0) * 0.35);
+          vec3 col = mix(uBase * 0.55, uBase * 1.2, b);
+          float diff = smoothstep(-0.2, 0.85, dot(vN, uLight));
+          float rim = pow(1.0 - max(dot(vN, vV), 0.0), 3.0);
+          col = col * (0.035 + diff * 0.95) + uRim * rim * (0.18 + 0.8 * diff);
+          gl_FragColor = vec4(col, uOpacity);
+        }`,
+    });
+  const addPlanet = (ndc: [number, number], z: number, frac: number, mat: import('three').Material, par: number, ring = false) => {
+    const d = 10 - z;
+    const halfH = Math.tan((55 / 2) * (Math.PI / 180)) * d;
+    const r = frac * halfH;
+    const holder = new THREE.Group(); // the holder is squashed to cancel wide-angle stretching at the screen edge
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(r, weak ? 32 : 56, weak ? 20 : 36), mat);
+    holder.add(mesh);
+    if (ring) {
+      const ringMat = new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        uniforms: {},
+        vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        fragmentShader: `varying vec2 vUv; void main(){
+          float rr = length(vUv - 0.5) * 2.0;
+          float band = 0.45 + 0.55 * sin(rr * 90.0) * sin(rr * 37.0 + 1.3);
+          float a = smoothstep(0.0, 0.05, rr) * 0.55 * band;
+          gl_FragColor = vec4(vec3(0.82, 0.76, 0.9), a);
+        }`,
+      });
+      const rg = new THREE.Mesh(new THREE.RingGeometry(r * 1.45, r * 2.3, 96), ringMat);
+      rg.rotation.x = Math.PI / 2 - 0.35;
+      rg.rotation.y = -0.25;
+      holder.add(rg);
+    }
+    mesh.renderOrder = -1;
+    scene.add(holder);
+    planets.push({ holder, mesh, ndc, z, par, spin: rnd(0.02, 0.05) });
+  };
+  // [screen x, y in -1..1], depth, size as a fraction of the half-screen height
+  addPlanet([-0.95, 0.74], -140, 0.19, planetMat('#7d6a95', '#cdb8f0', [0.9, 0.3, 0.5], 22, 1.2), 0.5);
+  addPlanet([-0.6, -0.82], -110, 0.075, planetMat('#667a9c', '#a9c3ff', [0.8, 0.6, 0.5], 14, 3.1), 1.1);
+  if (!weak) {
+    addPlanet([0.93, 0.7], -175, 0.1, planetMat('#a89ab8', '#efe3ff', [-0.8, 0.3, 0.5], 18, 5.4), 0.3, true);
+    addPlanet([0.97, -0.8], -125, 0.05, planetMat('#8a5f78', '#f0b3d0', [-0.7, 0.5, 0.5], 12, 8.7), 0.7);
+  }
+  function placePlanets() {
+    for (const p of planets) {
+      const d = 10 - p.z;
+      const halfH = Math.tan((55 / 2) * (Math.PI / 180)) * d;
+      const tanX = p.ndc[0] * Math.tan((55 / 2) * (Math.PI / 180)) * camera.aspect;
+      const tanY = p.ndc[1] * Math.tan((55 / 2) * (Math.PI / 180));
+      p.holder.scale.set(1 / Math.sqrt(1 + tanX * tanX), 1 / Math.sqrt(1 + tanY * tanY), 1);
+      p.holder.userData.base = [p.ndc[0] * halfH * camera.aspect, p.ndc[1] * halfH];
+    }
+  }
+
   const resize = () => {
     const w = window.innerWidth;
     const h = window.innerHeight;
@@ -193,7 +364,12 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     const scale = (h / 800) * renderer.getPixelRatio();
-    for (const m of mats) m.uniforms.uScale.value = scale;
+    for (const m of mats) {
+      m.uniforms.uScale.value = scale;
+      m.uniforms.uRes.value.set(w * renderer.getPixelRatio(), h * renderer.getPixelRatio());
+    }
+    mwMat.uniforms.uRes.value.set(w * renderer.getPixelRatio(), h * renderer.getPixelRatio());
+    placePlanets();
   };
   resize();
   window.addEventListener('resize', resize, { passive: true });
@@ -205,7 +381,8 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
   let scrollP = 0;
   let scrollTarget = 0;
   let lastScrollY = window.scrollY;
-  let energy = 0; // 0 = idle drift, 1+ = scrolling fast
+  let energy = 0; // signed: 0 = resting, + = scrolling down, - = scrolling up
+  let pull = 0;   // smoothed |energy| used for depth reactions
   let lastX = 0;
   let lastY = 0;
   let shake = 0;
@@ -241,18 +418,32 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
     const dt = Math.min(clock.getDelta(), 0.05);
     const t = clock.elapsedTime;
 
-    const dy = Math.abs(window.scrollY - lastScrollY);
+    const dy = window.scrollY - lastScrollY;
     lastScrollY = window.scrollY;
-    const wanted = Math.min(6, dy / Math.max(1, dt * 700));
-    energy += (wanted - energy) * Math.min(1, dt * (wanted > energy ? 6 : 1.6)); // fast attack, slow release
-    const speed = reduced ? 0 : 0.35 + energy * 3.2;
+    const wanted = Math.max(-6, Math.min(6, dy / Math.max(1, dt * 700)));
+    energy += (wanted - energy) * Math.min(1, dt * (Math.abs(wanted) > Math.abs(energy) ? 6 : 1.4)); // fast attack, slow release
+    const mag = Math.abs(energy);
+    pull += (mag - pull) * Math.min(1, dt * 3);
+    // Resting: no travel at all (particles only wander). Scrolling: they are pulled away into the distance.
+    flow += reduced ? 0 : dt * energy * 9;
+    const speed = reduced ? 0 : 0.35 + mag * 3.2;
 
-    flow += dt * 1.6 * speed;
     for (const m of mats) {
       m.uniforms.uTime.value = t;
       m.uniforms.uFlow.value = flow;
     }
     for (const item of turning) item.obj.rotation.z += dt * item.speed * speed * (reduced ? 0 : 1);
+
+    // depth parallax for the Milky Way and the planets
+    milkyWay.position.x = -pos.x * 2.2;
+    milkyWay.position.y = 6 + scrollP * 14 - pos.y * 1.2;
+    milkyWay.rotation.z = 0.42 + Math.sin(t * 0.03) * 0.02 + scrollP * 0.12;
+    for (const p of planets) {
+      const base = p.holder.userData.base as [number, number] | undefined;
+      if (!base) continue;
+      p.holder.position.set(base[0] - pos.x * p.par * 1.6, base[1] + scrollP * p.par * 18 - pos.y * p.par * 0.8, p.z - pull * 7);
+      p.mesh.rotation.y += reduced ? 0 : dt * p.spin * (1 + mag * 4);
+    }
 
     const k2 = 38;
     const damping = 5.2;
@@ -273,7 +464,7 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
     acc += dt;
     if (acc > 0.1) {
       acc = 0;
-      const rate = 1 + energy * 2.2;
+      const rate = 1 + mag * 2.2;
       for (const a of decor) {
         try { a.updatePlaybackRate(rate); } catch { /* animation finished */ }
       }
@@ -301,6 +492,7 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
     window.removeEventListener('resize', resize);
     window.removeEventListener('pointermove', onMove);
     window.removeEventListener('scroll', onScroll);
+    mwTexture.dispose();
     document.removeEventListener('visibilitychange', onVisibility);
     renderer.dispose();
   };
