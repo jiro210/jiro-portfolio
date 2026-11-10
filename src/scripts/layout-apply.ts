@@ -3,6 +3,8 @@
  * Geometry (move / scale / rotate) only applies on wide screens so phones keep their own responsive layout.
  */
 import type { ElOverride, Layout } from '../lib/layout';
+import { renderPricing } from './pricing-render';
+import { renderWorks } from './works-render';
 
 export const FONT_STACKS: Record<string, string> = {
   'Instrument Serif': '"Instrument Serif", "Cormorant Garamond", Georgia, serif',
@@ -73,6 +75,8 @@ export function applyEl(el: HTMLElement, o: ElOverride | undefined) {
 
 export function applyLayout(layout: Layout) {
   document.querySelectorAll<HTMLElement>('[data-edit]').forEach((el) => applyEl(el, layout.elements[el.dataset.edit!]));
+  renderWorks(layout.works.items);
+  renderPricing(layout.pricing.items);
   applyCharacterVars(layout, document.documentElement.dataset.scene ?? 'hero');
 }
 

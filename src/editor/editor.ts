@@ -10,12 +10,16 @@ import { rest } from '../lib/supabase-public';
 import { applyLayout, FONT_STACKS, locale } from '../scripts/layout-apply';
 import type { LayoutRuntime } from '../scripts/layout-runtime';
 import { characterPanel } from './panel-character';
+import { pickPrice, pickWork, pricingPanel, spacePanel, worksPanel } from './panel-content';
+import { mountInbox } from './inbox';
+import { readPricingFromDom } from '../scripts/pricing-render';
+import { readWorksFromDom } from '../scripts/works-render';
 import type { Ctx } from './ctx';
 import { clamp, clone, el } from './dom';
 import { button, checkField, colorField, hint, numField, section, selectField, textArea } from './fields';
 import { closeShading, openShading } from './shading';
 
-type Target = { kind: 'el'; id: string; el: HTMLElement } | { kind: 'char' };
+type Target = { kind: 'el'; id: string; el: HTMLElement } | { kind: 'char' } | { kind: 'work'; index: number } | { kind: 'price'; index: number } | { kind: 'space' };
 
 export async function startEditor(rt: LayoutRuntime) {
   const session = readSession();
@@ -51,18 +55,25 @@ export async function startEditor(rt: LayoutRuntime) {
     statusEl,
     el('a', { class: 'ed-chip', href: `/?edit=1&lang=${locale() === 'vi' ? 'en' : 'vi'}`, text: locale() === 'vi' ? 'Editing: VI → EN' : 'Editing: EN → VI', title: 'Text is stored per language' }),
     undoBtn, redoBtn, saveBtn,
-    el('a', { class: 'ed-chip', href: '/admin?legacy=1', text: 'Pricing / Works / Inbox' }),
+    el('button', { type: 'button', class: 'ed-chip', text: '☄ Space', title: 'Comets and background', onClick: () => select({ kind: 'space' }) }),
     el('a', { class: 'ed-chip', href: '/', text: 'Exit' }));
   const side = el('aside', { class: 'ed-ui ed-side', 'aria-label': 'Inspector' });
   const box = el('div', { class: 'ed-ui ed-box', hidden: true },
     ...['nw', 'ne', 'sw', 'se'].map((c) => el('i', { class: `ed-h ed-h--${c}`, 'data-h': c })),
     el('i', { class: 'ed-h ed-h--rot', 'data-h': 'rot', title: 'Rotate (Shift = 15° steps)' }), el('em', { class: 'ed-box__tag' }));
-  document.body.append(bar, side, box);
+  const toggle = el('button', { type: 'button', class: 'ed-ui ed-toggle', 'aria-label': 'Hide editor panel', title: 'Show / hide the editor panel', text: '›' });
+  const setCollapsed = (on: boolean) => { document.documentElement.classList.toggle('ed-collapsed', on); toggle.textContent = on ? '‹' : '›'; toggle.setAttribute('aria-label', on ? 'Show editor panel' : 'Hide editor panel'); try { localStorage.setItem('jiro-editor-collapsed', on ? '1' : '0'); } catch { /* storage blocked */ } };
+  toggle.addEventListener('click', () => setCollapsed(!document.documentElement.classList.contains('ed-collapsed')));
+  let startCollapsed = false; try { startCollapsed = localStorage.getItem('jiro-editor-collapsed') === '1'; } catch { /* storage blocked */ }
+  document.body.append(bar, side, box, toggle);
+  setCollapsed(startCollapsed);
 
   /* ── state helpers ── */
   const scene = () => document.documentElement.dataset.scene ?? 'hero';
   const ctx: Ctx = {
     rt, get layout() { return layout; }, status, scene,
+    seedWorks: () => readWorksFromDom(), seedPricing: () => readPricingFromDom(),
+    select: (t) => select(t.kind === 'work' ? { kind: 'work', index: t.index ?? 0 } : t.kind === 'price' ? { kind: 'price', index: t.index ?? 0 } : { kind: t.kind } as Target),
     upload: (f, folder) => uploadMedia(f, folder),
     openShading: () => void openShading(ctx),
     rerender: () => renderSide(),
@@ -96,15 +107,20 @@ export async function startEditor(rt: LayoutRuntime) {
     if (st.dataset.heroVideo === 'on') return st.querySelector('.character-stage__video');
     return [...st.querySelectorAll<HTMLElement>('[data-character-portrait]:not(.is-hidden)')].sort((a, b) => parseFloat(getComputedStyle(b).opacity) - parseFloat(getComputedStyle(a).opacity))[0] ?? null;
   };
-  const rectOf = (t: Target) => (t.kind === 'el' ? t.el : charEl())?.getBoundingClientRect() ?? null;
-  const cur = (): ElOverride | { x?: number; y?: number; scale?: number; rot?: number } | null => (!sel ? null : sel.kind === 'el' ? (layout.elements[sel.id] ??= {}) : (layout.character[scene()] ??= {}));
+  const rectOf = (t: Target) => (t.kind === 'el' ? t.el : t.kind === 'char' ? charEl() : null)?.getBoundingClientRect() ?? null;
+  const cur = (): ElOverride | { x?: number; y?: number; scale?: number; rot?: number } | null => (!sel || sel.kind === 'work' || sel.kind === 'price' || sel.kind === 'space' ? null : sel.kind === 'el' ? (layout.elements[sel.id] ??= {}) : (layout.character[scene()] ??= {}));
   function select(t: Target | null) {
-    sel = t; box.hidden = !t; document.querySelectorAll('.ed-selected').forEach((n) => n.classList.remove('ed-selected'));
+    sel = t; box.hidden = !t || t.kind === 'work' || t.kind === 'price' || t.kind === 'space'; document.querySelectorAll('.ed-selected').forEach((n) => n.classList.remove('ed-selected'));
     if (t?.kind === 'el') t.el.classList.add('ed-selected');
+    if (t?.kind === 'work') pickWork(t.index);
+    if (t?.kind === 'price') pickPrice(t.index);
     renderSide(); positionBox();
   }
+  const cardOf = (t: Target): HTMLElement | null => (t.kind === 'work' ? document.querySelectorAll<HTMLElement>('[data-wc-card]')[t.index] : t.kind === 'price' ? document.querySelectorAll<HTMLElement>('.pricing-card')[t.index] : null) ?? null;
   function positionBox() {
     if (!sel) return;
+    if (sel.kind === 'work' || sel.kind === 'price') { document.querySelectorAll('.ed-selected').forEach((n) => n.classList.remove('ed-selected')); cardOf(sel)?.classList.add('ed-selected'); box.hidden = true; return; }
+    if (sel.kind === 'space') { box.hidden = true; return; }
     const r = rectOf(sel); if (!r || (!r.width && !r.height)) { box.hidden = true; return; }
     box.hidden = false;
     Object.assign(box.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
@@ -114,6 +130,10 @@ export async function startEditor(rt: LayoutRuntime) {
 
   const hit = (x: number, y: number, target: EventTarget | null): Target | null => {
     const e = (target as HTMLElement | null)?.closest?.('[data-edit]') as HTMLElement | null;
+    const wc = (target as HTMLElement | null)?.closest?.('[data-wc-card]') as HTMLElement | null;
+    if (wc) return { kind: 'work', index: wc.dataset.sample === 'true' ? 0 : Number(wc.dataset.index ?? 0) };
+    const pc = (target as HTMLElement | null)?.closest?.('.pricing-card') as HTMLElement | null;
+    if (pc) return { kind: 'price', index: [...document.querySelectorAll('.pricing-card')].indexOf(pc) };
     if (e) return { kind: 'el', id: e.dataset.edit!, el: e };
     const c = charEl()?.getBoundingClientRect();
     if (c && x >= c.left + c.width * 0.18 && x <= c.right - c.width * 0.18 && y >= c.top && y <= c.bottom) return { kind: 'char' };
@@ -217,10 +237,11 @@ export async function startEditor(rt: LayoutRuntime) {
       const all = [...document.querySelectorAll<HTMLElement>('[data-edit]')];
       side.append(el('div', { class: 'ed-panel' },
         section('Select something', hint('Click any text or the character on the page. Then drag it, or use the options that appear here.'),
-          el('div', { class: 'ed-list' }, button('◈ Character (2D / 3D)', () => select({ kind: 'char' })), ...all.map((n) => button(n.dataset.editLabel ?? n.dataset.edit!, () => { n.scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => select({ kind: 'el', id: n.dataset.edit!, el: n }), 350); }))))));
+          el('div', { class: 'ed-list' }, button('◈ Character (2D / 3D)', () => select({ kind: 'char' })), button('▦ Works — add / edit', () => { document.getElementById('selected-work')?.scrollIntoView({ behavior: 'smooth' }); select({ kind: 'work', index: 0 }); }), button('＄ Services & pricing', () => { document.getElementById('services')?.scrollIntoView({ behavior: 'smooth' }); select({ kind: 'price', index: 0 }); }), button('☄ Space / comets', () => select({ kind: 'space' })), ...all.map((n) => button(n.dataset.editLabel ?? n.dataset.edit!, () => { n.scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => select({ kind: 'el', id: n.dataset.edit!, el: n }), 350); }))))));
     } else {
-      side.append(el('div', { class: 'ed-side__head' }, el('b', { text: sel.kind === 'el' ? (sel.el.dataset.editLabel ?? sel.id) : 'Character' }), button('✕', () => select(null), 'ed-mini')));
-      side.append(sel.kind === 'el' ? textInspector(sel) : (() => { const p = characterPanel(ctx); return p; })());
+      const title = sel.kind === 'el' ? (sel.el.dataset.editLabel ?? sel.id) : { char: 'Character', work: 'Works', price: 'Services & pricing', space: 'Space background' }[sel.kind];
+      side.append(el('div', { class: 'ed-side__head' }, el('b', { text: title }), button('✕', () => select(null), 'ed-mini')));
+      side.append(sel.kind === 'el' ? textInspector(sel) : sel.kind === 'char' ? characterPanel(ctx) : sel.kind === 'work' ? worksPanel(ctx) : sel.kind === 'price' ? pricingPanel(ctx) : spacePanel(ctx));
     }
     side.scrollTop = keep;
   }
@@ -231,5 +252,9 @@ export async function startEditor(rt: LayoutRuntime) {
   new MutationObserver(() => { if (scene() !== lastScene) { lastScene = scene(); if (sel?.kind === 'char' && !side.contains(document.activeElement)) renderSide(); } }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-scene'] });
 
   renderSide(); refreshBar();
+  mountInbox(ctx);
+  // the custom star cursor hides the real one, which makes the editor impossible to use
+  document.documentElement.classList.remove('has-cursor');
+  new MutationObserver(() => { if (document.documentElement.classList.contains('has-cursor')) document.documentElement.classList.remove('has-cursor'); }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
   (window as any).__editor = { ctx, select, close: closeShading, writeSession };
 }

@@ -10,5 +10,8 @@ export type Ctx = {
   status(message: string, error?: boolean): void;
   scene(): string;
   openShading(): void;
+  seedWorks(): import('../lib/layout').WorkItem[];
+  seedPricing(): import('../lib/layout').PriceItem[];
+  select(target: { kind: 'work' | 'price' | 'space' | 'char'; index?: number }): void;
   upload(file: File, folder: string): Promise<string>;
 };

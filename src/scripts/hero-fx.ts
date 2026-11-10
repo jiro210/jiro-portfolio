@@ -12,6 +12,7 @@
  *   hero.after(ms, fn) / hero.every(ms, fn)   timers that stop automatically when the script is replaced
  */
 import { defaultFx, type Layout, type MediaItem } from '../lib/layout';
+import { fxFor, playTransition, type FxCfg } from '../lib/fx-anim';
 
 type Handler = (...args: any[]) => void;
 const imgKey = (section: string) => (section === 'character' ? 'about' : section);
@@ -97,12 +98,27 @@ export function createHeroFx() {
     try { new Function('hero', js)(api); } catch (e) { console.warn('[hero script] failed to start:', e); }
   };
 
+  /** The element that currently shows the character. The 2D pictures animate themselves in the character runtime. */
+  const visible = (includePortrait: boolean): { el: HTMLElement; yBase: string } | null => {
+    if (!stage) return null;
+    if (stage.dataset.characterMode === '3d' && stage.dataset.model3d === 'ready') { const c = stage.querySelector<HTMLElement>('.character-stage__model'); if (c) return { el: c, yBase: '-50%' }; }
+    if (stage.dataset.heroVideo === 'on' && video) return { el: video, yBase: '0px' };
+    if (includePortrait) { const p = stage.querySelector<HTMLElement>('[data-character-portrait]:not(.is-hidden)'); if (p) return { el: p, yBase: '0px' }; }
+    return null;
+  };
+  const preview = (fx?: Partial<FxCfg>) => {
+    const t = visible(true); if (!t) return;
+    playTransition(t.el, { ...defaultFx(), ...(fxFor(state.section) ?? {}), ...(fx ?? {}) }, { yBase: t.yBase });
+  };
+
   const onScene = () => {
     const next = document.documentElement.dataset.scene ?? 'hero';
     if (next === state.section) return;
     state.section = next;
     applyFx();
     push();
+    const t = visible(false); const fx = fxFor(next);
+    if (t && fx) playTransition(t.el, fx, { yBase: t.yBase });
     emit('section', next);
   };
   new MutationObserver(onScene).observe(document.documentElement, { attributes: true, attributeFilter: ['data-scene'] });
@@ -121,6 +137,6 @@ export function createHeroFx() {
       push();
       if (restartScript) runScript();
     },
-    state, api,
+    state, api, preview,
   };
 }

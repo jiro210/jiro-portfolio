@@ -391,11 +391,13 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
     addPlanet([0.96, 0.78], -175, 0.14, planetMat(0, '#cbb89a', '#8d7a68', '#e8dcc6', '#efe3ff', [-0.8, 0.3, 0.5], 5.4), 0.3, true, '#e6d2ff', [-0.8, 0.3, 0.5]);
     addPlanet([1.02, -1.0], -125, 0.36, planetMat(1, '#6b3a34', '#b0654f', '#d99a7c', '#f0b3d0', [-0.7, 0.5, 0.5], 8.7), 0.7, false, '#ff9a7a', [-0.7, 0.5, 0.5]);
   }
-  /* ── 5. Comets: bright heads with long, soft, fanned-out tails. They fly in from outside the frame, slow
-        down toward the middle, dim and vanish over 7–15 s. A new one appears every 1–4 s (random). ── */
-  const COMETS = 6;
-  const TAIL = 150;
-  const PER = TAIL + 2; // 2 head points (halo + core) + tail
+  /* ── 5. Comets: a bright head that flies in from outside the frame, slows toward the middle, dims and vanishes.
+        The tail is a real particle trail: dust is shed from the head, keeps a little of its momentum, drifts,
+        spreads into a haze and fades — so it keeps moving after the head slows down. All timings come from the
+        editor (window.__cosmosCfg) with sensible defaults. ── */
+  const COMETS = 10;
+  const TAIL = 120;
+  const PER = TAIL + 2; // 2 head points (halo + core) + tail particles
   const cp = new Float32Array(COMETS * PER * 3);
   const ca = new Float32Array(COMETS * PER);
   const cs = new Float32Array(COMETS * PER);
@@ -414,7 +416,6 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
       void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); vA = aAlpha; vT = aT; gl_PointSize = aSize * uScale * (24.0 / max(0.5, -mv.z)); gl_Position = projectionMatrix * mv; }`,
     fragmentShader: `varying float vA; varying float vT; uniform vec2 uRes;
       void main(){ float d = length(gl_PointCoord - 0.5) * 2.0; float soft = pow(smoothstep(1.0, 0.0, d), 1.7);
-        // head is near-white, the tail drifts to teal then to a deep blue-violet
         vec3 head = vec3(1.0, 0.98, 0.94); vec3 mid = vec3(0.55, 0.95, 0.9); vec3 tail = vec3(0.35, 0.5, 0.95);
         vec3 col = vT < 0.0 ? head : mix(mix(head, mid, smoothstep(0.0, 0.28, vT)), tail, smoothstep(0.25, 1.0, vT));
         gl_FragColor = vec4(col, soft * vA); }`,
@@ -422,69 +423,86 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
   const cometPts = new THREE.Points(cometGeo, cometMat);
   cometPts.frustumCulled = false;
   scene.add(cometPts);
-  const tailSeed = Array.from({ length: TAIL }, () => [rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)]);
-  type Comet = { on: boolean; t: number; dur: number; from: number[]; to: number[]; dir: number[]; side: number[]; up: number[]; len: number };
-  const comets: Comet[] = Array.from({ length: COMETS }, () => ({ on: false, t: 0, dur: 10, from: [0, 0, 0], to: [0, 0, 0], dir: [1, 0, 0], side: [0, 1, 0], up: [0, 0, 1], len: 16 }));
+  type Dust = { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; vis: number };
+  type Comet = { on: boolean; t: number; dur: number; from: number[]; to: number[]; len: number; head: number[]; prev: number[]; dust: Dust[]; acc: number; vis: number };
+  const comets: Comet[] = Array.from({ length: COMETS }, () => ({ on: false, t: 0, dur: 10, from: [0, 0, 0], to: [0, 0, 0], len: 16, head: [0, 0, 0], prev: [0, 0, 0], acc: 0, vis: 0, dust: Array.from({ length: TAIL }, () => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, age: 1, life: 1, vis: 0 })) }));
+  type CometCfg = { enabled: boolean; lifeMin: number; lifeMax: number; gapMin: number; gapMax: number; speed: number; tail: number; brightness: number; max: number };
+  const cfg = (): CometCfg => ({ enabled: true, lifeMin: 7, lifeMax: 15, gapMin: 1, gapMax: 4, speed: 1, tail: 1.2, brightness: 1, max: 6, ...((window as unknown as { __cosmosCfg?: Partial<CometCfg> }).__cosmosCfg ?? {}) });
   let nextComet = 1.2;
-  const norm = (v: number[]) => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
-  const cross = (a: number[], b: number[]) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
   const spawnComet = (c: Comet) => {
+    const k = cfg();
     const a = rnd(0, Math.PI * 2);
-    c.on = true;
-    c.t = 0;
-    c.dur = rnd(7, 15);
-    c.from = [Math.cos(a) * rnd(34, 46), Math.sin(a) * rnd(20, 28), rnd(-30, -10)]; // just outside the frame
-    c.to = [rnd(-9, 9), rnd(-5, 5), rnd(-78, -50)];                                // melts into the far middle
-    c.dir = norm([c.to[0] - c.from[0], c.to[1] - c.from[1], c.to[2] - c.from[2]]);
-    c.side = norm(cross(c.dir, [0, 1, 0.2]));
-    c.up = norm(cross(c.dir, c.side));
-    c.len = rnd(15, 26);
+    const lo = Math.max(1, Math.min(k.lifeMin, k.lifeMax)); const hi = Math.max(lo, k.lifeMax);
+    c.on = true; c.t = 0; c.vis = 0; c.acc = 0;
+    c.dur = rnd(lo, hi);
+    const to = [rnd(-9, 9), rnd(-5, 5), rnd(-78, -50)];                                // melts into the far middle
+    const from = [Math.cos(a) * rnd(34, 46), Math.sin(a) * rnd(20, 28), rnd(-30, -10)]; // just outside the frame
+    const sp = Math.max(0.3, Math.min(3, k.speed));                                    // speed = how far it travels in its lifetime
+    c.to = to; c.from = from.map((f, i) => to[i] + (f - to[i]) * sp);
+    c.head = [...c.from]; c.prev = [...c.from];
+    for (const d of c.dust) d.age = d.life;
   };
+  (window as unknown as { __cosmosSpawn?: () => void }).__cosmosSpawn = () => { const free = comets.find((c) => !c.on); if (free) spawnComet(free); };
   const stepComets = (dt: number, time: number) => {
     if (reduced) return;
-    if (time > nextComet) {
-      const free = comets.find((c) => !c.on);
-      if (free) spawnComet(free);
-      nextComet = time + rnd(1, 4);
+    const k = cfg();
+    if (k.enabled && time > nextComet) {
+      const active = comets.filter((c) => c.on).length;
+      const free = comets.find((c) => !c.on && c.dust.every((d) => d.age >= d.life));
+      if (free && active < Math.min(COMETS, k.max)) spawnComet(free);
+      const lo = Math.max(0.2, Math.min(k.gapMin, k.gapMax)); const hi = Math.max(lo, k.gapMax);
+      nextComet = time + rnd(lo, hi);
     }
     let any = false;
     comets.forEach((c, ci) => {
       const base = ci * PER;
-      if (!c.on) {
-        for (let i = 0; i < PER; i += 1) ca[base + i] = 0;
-        return;
+      let live = false;
+      if (c.on) {
+        c.t += dt / c.dur;
+        const u = Math.min(1, c.t);
+        const e = 1 - Math.pow(1 - u, 2.6); // fast entry, then it drifts and nearly stops
+        c.prev = c.head;
+        c.head = [c.from[0] + (c.to[0] - c.from[0]) * e, c.from[1] + (c.to[1] - c.from[1]) * e, c.from[2] + (c.to[2] - c.from[2]) * e];
+        c.vis = Math.min(1, u * 9) * Math.pow(1 - Math.pow(u, 1.8), 1.3);
+        // shed dust from the head; it keeps a fraction of the head's velocity so it streams behind
+        const life = Math.max(0.3, k.tail);
+        c.acc += (TAIL / life) * 0.92 * dt;
+        const hv = [(c.head[0] - c.prev[0]) / Math.max(dt, 1e-3), (c.head[1] - c.prev[1]) / Math.max(dt, 1e-3), (c.head[2] - c.prev[2]) / Math.max(dt, 1e-3)];
+        while (c.acc >= 1) {
+          c.acc -= 1;
+          const d = c.dust.find((q) => q.age >= q.life);
+          if (!d) break;
+          const spread = 0.35 + (1 - u) * 0.5;
+          d.x = c.head[0] + rnd(-0.12, 0.12); d.y = c.head[1] + rnd(-0.12, 0.12); d.z = c.head[2] + rnd(-0.12, 0.12);
+          d.vx = hv[0] * rnd(0.05, 0.3) + rnd(-1, 1) * spread * 2.2; d.vy = hv[1] * rnd(0.05, 0.3) + rnd(-1, 1) * spread * 2.2; d.vz = hv[2] * rnd(0.05, 0.3) + rnd(-1, 1) * spread * 2.2;
+          d.age = 0; d.life = life * rnd(0.7, 1.3); d.vis = c.vis;
+        }
+        if (c.t >= 1) c.on = false;
       }
-      any = true;
-      c.t += dt / c.dur;
-      const u = Math.min(1, c.t);
-      const e = 1 - Math.pow(1 - u, 2.6); // fast entry, then it drifts and nearly stops
-      const hx = c.from[0] + (c.to[0] - c.from[0]) * e;
-      const hy = c.from[1] + (c.to[1] - c.from[1]) * e;
-      const hz = c.from[2] + (c.to[2] - c.from[2]) * e;
-      const vis = Math.min(1, u * 9) * Math.pow(1 - Math.pow(u, 1.8), 1.3); // fades in quickly, dims slowly, vanishes at the end
-      const len = c.len * (1 - u * 0.55);                                     // the tail gets shorter as it slows
-      // head: [0] soft halo, [1] hard core
+      const drag = Math.exp(-0.9 * dt);
+      for (let i = 0; i < TAIL; i += 1) {
+        const d = c.dust[i];
+        const idx = base + 2 + i;
+        if (d.age >= d.life) { ca[idx] = 0; continue; }
+        live = true;
+        d.age += dt;
+        d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt;
+        d.vx *= drag; d.vy *= drag; d.vz *= drag;
+        const s = Math.min(1, d.age / d.life);
+        const kk = idx * 3;
+        cp[kk] = d.x; cp[kk + 1] = d.y; cp[kk + 2] = d.z;
+        ca[idx] = Math.pow(1 - s, 1.35) * 0.55 * d.vis * k.brightness;
+        cs[idx] = 12 + s * 62;
+        ct[idx] = s;
+      }
       for (let j = 0; j < 2; j += 1) {
-        const k = (base + j) * 3;
-        cp[k] = hx; cp[k + 1] = hy; cp[k + 2] = hz;
-        ca[base + j] = (j === 0 ? 0.42 : 1) * vis;
+        const kk = (base + j) * 3;
+        cp[kk] = c.head[0]; cp[kk + 1] = c.head[1]; cp[kk + 2] = c.head[2];
+        ca[base + j] = c.on ? (j === 0 ? 0.42 : 1) * c.vis * k.brightness : 0;
         cs[base + j] = j === 0 ? 120 : 20;
         ct[base + j] = -1;
       }
-      for (let i = 0; i < TAIL; i += 1) {
-        const s = (i + 1) / TAIL;                      // 0 near head → 1 far end of the tail
-        const along = len * Math.pow(s, 1.15);
-        const fan = s * s * len * 0.16 + 0.06;          // the tail fans out and gets hazy toward the end
-        const sd = tailSeed[i];
-        const k = (base + 2 + i) * 3;
-        cp[k] = hx - c.dir[0] * along + (c.side[0] * sd[0] + c.up[0] * sd[1]) * fan + c.dir[0] * sd[2] * 0.4;
-        cp[k + 1] = hy - c.dir[1] * along + (c.side[1] * sd[0] + c.up[1] * sd[1]) * fan + c.dir[1] * sd[2] * 0.4;
-        cp[k + 2] = hz - c.dir[2] * along + (c.side[2] * sd[0] + c.up[2] * sd[1]) * fan + c.dir[2] * sd[2] * 0.4;
-        ca[base + 2 + i] = Math.pow(1 - s, 1.3) * 0.62 * vis;
-        cs[base + 2 + i] = 12 + s * 58;
-        ct[base + 2 + i] = s;
-      }
-      if (c.t >= 1) c.on = false;
+      if (c.on || live) any = true;
     });
     cometPts.visible = any;
     (cometGeo.attributes.position as import('three').BufferAttribute).needsUpdate = true;

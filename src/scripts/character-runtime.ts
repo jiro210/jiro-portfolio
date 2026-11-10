@@ -4,6 +4,8 @@
  * can map these values to named bones and animation clips without coupling the
  * rig to page components.
  */
+import { fxFor, playTransition } from '../lib/fx-anim';
+
 export type CharacterMode = '2d' | '3d';
 export type CharacterAnimationSlot = 'idle' | 'idle-cross-arms' | 'resting-full-body' | 'scroll-full-body' | 'look-at-cursor';
 
@@ -71,8 +73,11 @@ export function mountCharacterRuntime(stage: HTMLElement): () => void {
     }
     const current = portraits[activePortrait];
     if (current.src.endsWith(fileName(url))) {
-      // Same pose across sections: still give the change a soft "breath" so the page feels alive.
-      if (pendingDir !== 0 && !reducedMotion) {
+      // Same pose across sections: use the editor's effect when one is set, otherwise a soft "breath".
+      const fxSame = pendingDir !== 0 ? fxFor(section) : undefined;
+      if (fxSame && !reducedMotion) {
+        playTransition(current, fxSame, { sign: pendingDir > 0 ? 1 : -1 });
+      } else if (pendingDir !== 0 && !reducedMotion) {
         const d = pendingDir * 46;
         current.animate([
           { opacity: 0.35, translate: `${d}px 8px`, filter: 'blur(8px) saturate(.75)' },

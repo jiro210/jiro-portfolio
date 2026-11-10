@@ -33,6 +33,7 @@ export function startLayoutRuntime(): LayoutRuntime {
     layout: emptyLayout(), hero, char3d: null,
     set(next, opts) {
       rt.layout = next;
+      (window as any).__cosmosCfg = next.cosmos.comets;
       applyLayout(next);
       const js = next.hero2d.script.js;
       hero.set(next, opts?.script ?? js !== scriptJs);

@@ -59,3 +59,9 @@ export function dropZone(o: { accept: string; multiple?: boolean; title: string;
   zone.addEventListener('drop', (e) => { e.preventDefault(); zone.classList.remove('is-over'); take(e.dataTransfer?.files ?? null); });
   return zone;
 }
+
+export const textField = (label: string, value: string, set: Setter<string>, o: { placeholder?: string; max?: number } = {}) => {
+  const input = el('input', { type: 'text', class: 'ed-input', value, placeholder: o.placeholder, maxlength: o.max ?? 200 });
+  input.addEventListener('input', () => set(input.value));
+  return row(label, input);
+};

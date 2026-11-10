@@ -1,0 +1,119 @@
+/** Inspector panels for the Works cards, the Pricing cards and the space background. */
+import { defaultComets, type PriceItem, type WorkItem } from '../lib/layout';
+import { ICON_NAMES } from '../scripts/pricing-render';
+import type { Ctx } from './ctx';
+import { el } from './dom';
+import { button, dropZone, hint, numField, rangeField, section, selectField, textArea, textField, checkField } from './fields';
+
+let workIdx = 0;
+let priceIdx = 0;
+export const pickWork = (i: number) => { workIdx = i; };
+export const pickPrice = (i: number) => { priceIdx = i; };
+
+const linksToText = (links: WorkItem['links']) => links.map((l) => `${l.label ?? ''} | ${l.url ?? ''}`).join('\n');
+const textToLinks = (text: string): WorkItem['links'] => text.split('\n').map((x) => x.trim()).filter(Boolean).map((line) => {
+  const [a, ...rest] = line.split('|');
+  const url = (rest.length ? rest.join('|') : a).trim();
+  return { label: rest.length ? a.trim() : '', url };
+}).filter((l) => /^(https?:\/\/|mailto:)/i.test(l.url));
+
+const listRow = (title: string, active: boolean, o: { onPick: () => void; onUp?: () => void; onDown?: () => void; onDel: () => void }) =>
+  el('div', { class: `ed-listrow${active ? ' is-on' : ''}` },
+    el('button', { type: 'button', class: 'ed-listrow__name', text: title, onClick: o.onPick }),
+    el('button', { type: 'button', class: 'ed-mini', text: '↑', title: 'Move up', disabled: !o.onUp, onClick: () => o.onUp?.() }),
+    el('button', { type: 'button', class: 'ed-mini', text: '↓', title: 'Move down', disabled: !o.onDown, onClick: () => o.onDown?.() }),
+    el('button', { type: 'button', class: 'ed-mini', text: '✕', title: 'Delete', onClick: o.onDel }));
+
+/* ───────── Works ───────── */
+export function worksPanel(ctx: Ctx): HTMLElement {
+  const items = ctx.layout.works.items ?? ctx.seedWorks();
+  if (workIdx >= items.length) workIdx = Math.max(0, items.length - 1);
+  const mut = (fn: (list: WorkItem[]) => void, coalesce?: string) => ctx.commit((l) => { l.works.items ??= ctx.seedWorks(); fn(l.works.items); }, { coalesce });
+  const root = el('div', { class: 'ed-panel' });
+  const rows = items.map((w, i) => listRow(w.title || 'Untitled', i === workIdx, {
+    onPick: () => { workIdx = i; ctx.rerender(); },
+    onUp: i > 0 ? () => { mut((l) => { [l[i - 1], l[i]] = [l[i], l[i - 1]]; }); workIdx = i - 1; ctx.rerender(); } : undefined,
+    onDown: i < items.length - 1 ? () => { mut((l) => { [l[i + 1], l[i]] = [l[i], l[i + 1]]; }); workIdx = i + 1; ctx.rerender(); } : undefined,
+    onDel: () => { mut((l) => { l.splice(i, 1); }); workIdx = Math.max(0, i - 1); ctx.rerender(); },
+  }));
+  root.append(section('Works',
+    hint(items.length ? 'Click a card on the page, or pick one here. Changes show on the carousel immediately.' : 'No real works yet — the page shows explanatory placeholder frames. Add your first work with +.'),
+    ...rows,
+    button('＋ Add work', () => {
+      if (items.length >= 24) { ctx.status('Up to 24 works.', true); return; }
+      mut((l) => { l.push({ title: 'New work', category: '', description: '', image: '', video: '', links: [] }); });
+      workIdx = (ctx.layout.works.items?.length ?? 1) - 1; ctx.rerender(); document.getElementById('selected-work')?.scrollIntoView({ behavior: 'smooth' });
+    }, 'is-primary')));
+  const w = items[workIdx];
+  if (!w) return root;
+  const set = <K extends keyof WorkItem>(k: K) => (v: WorkItem[K]) => mut((l) => { l[workIdx][k] = v; }, `w${workIdx}-${k}`);
+  root.append(
+    section(`Work ${workIdx + 1}`,
+      textField('Title', w.title, set('title'), { placeholder: 'Shown on the card' }),
+      textField('Category', w.category, set('category'), { placeholder: 'e.g. Anime Character' }),
+      el('div', { class: 'ed-row' }, el('span', { class: 'ed-row__label', text: 'Description' }), textArea(w.description, set('description'), { rows: 5, placeholder: 'Shown when the work is opened — several lines allowed.' }))),
+    section('Cover image',
+      w.image ? el('img', { class: 'ed-thumb', src: w.image, alt: '' }) : null,
+      dropZone({ accept: 'image/*', title: 'Drop the cover image', sub: 'PNG · JPG · WEBP · it is also the video poster',
+        onFiles: async ([f]) => { try { ctx.status(`Uploading ${f.name}…`); const url = await ctx.upload(f, 'works'); set('image')(url); ctx.status('Image added ✓'); ctx.rerender(); } catch (e) { ctx.status((e as Error).message, true); } } }),
+      textField('or link', w.image.startsWith('http') ? w.image : '', (v) => set('image')(v.trim()), { placeholder: 'https://…' })),
+    section('Video (optional)',
+      hint('YouTube / Vimeo link, a direct .mp4, or upload a short clip (≤ 50 MB).'),
+      textField('Link', w.video, (v) => set('video')(v.trim()), { placeholder: 'https://youtube.com/…' }),
+      dropZone({ accept: 'video/mp4,video/webm', title: 'Drop a video file', sub: 'MP4 / WEBM',
+        onFiles: async ([f]) => { try { ctx.status(`Uploading ${f.name}…`); const url = await ctx.upload(f, 'works'); set('video')(url); ctx.status('Video added ✓'); ctx.rerender(); } catch (e) { ctx.status((e as Error).message, true); } } })),
+    section('Links',
+      hint('One per line:  Label | https://…   (Behance, ArtStation, YouTube…)'),
+      textArea(linksToText(w.links), (v) => set('links')(textToLinks(v)), { rows: 4, mono: true, placeholder: 'Behance | https://behance.net/…' })));
+  return root;
+}
+
+/* ───────── Pricing ───────── */
+export function pricingPanel(ctx: Ctx): HTMLElement {
+  const items = ctx.layout.pricing.items ?? ctx.seedPricing();
+  if (priceIdx >= items.length) priceIdx = Math.max(0, items.length - 1);
+  const mut = (fn: (list: PriceItem[]) => void, coalesce?: string) => ctx.commit((l) => { l.pricing.items ??= ctx.seedPricing(); fn(l.pricing.items); }, { coalesce });
+  const root = el('div', { class: 'ed-panel' });
+  root.append(section('Services & pricing',
+    hint('Click a card on the page, or pick one here. Leave the price empty to show “Quote after brief”. Prices are only shown if you type them.'),
+    ...items.map((p, i) => listRow(p.name || p.nameVi || 'Untitled', i === priceIdx, {
+      onPick: () => { priceIdx = i; ctx.rerender(); },
+      onUp: i > 0 ? () => { mut((l) => { [l[i - 1], l[i]] = [l[i], l[i - 1]]; }); priceIdx = i - 1; ctx.rerender(); } : undefined,
+      onDown: i < items.length - 1 ? () => { mut((l) => { [l[i + 1], l[i]] = [l[i], l[i + 1]]; }); priceIdx = i + 1; ctx.rerender(); } : undefined,
+      onDel: () => { mut((l) => { l.splice(i, 1); }); priceIdx = Math.max(0, i - 1); ctx.rerender(); },
+    })),
+    button('＋ Add service', () => {
+      if (items.length >= 12) { ctx.status('Up to 12 services.', true); return; }
+      mut((l) => { l.push({ id: `service-${Date.now().toString(36)}`, name: 'New service', nameVi: 'Dịch vụ mới', summary: '', summaryVi: '', price: '', priceVi: '', icon: l.length % 4 }); });
+      priceIdx = (ctx.layout.pricing.items?.length ?? 1) - 1; ctx.rerender(); document.getElementById('services')?.scrollIntoView({ behavior: 'smooth' });
+    }, 'is-primary')));
+  const p = items[priceIdx];
+  if (!p) return root;
+  const set = <K extends keyof PriceItem>(k: K) => (v: PriceItem[K]) => mut((l) => { l[priceIdx][k] = v; }, `p${priceIdx}-${k}`);
+  root.append(
+    section('English', textField('Name', p.name, set('name')), el('div', { class: 'ed-row' }, el('span', { class: 'ed-row__label', text: 'Description' }), textArea(p.summary, set('summary'), { rows: 3 })), textField('Price', p.price, set('price'), { placeholder: 'e.g. From $120' })),
+    section('Tiếng Việt', textField('Tên', p.nameVi, set('nameVi')), el('div', { class: 'ed-row' }, el('span', { class: 'ed-row__label', text: 'Mô tả' }), textArea(p.summaryVi, set('summaryVi'), { rows: 3 })), textField('Giá', p.priceVi, set('priceVi'), { placeholder: 'vd. Từ 3.000.000đ' })),
+    section('Look', selectField('Icon', String(p.icon % 4), ICON_NAMES.map((n, i) => ({ value: String(i), label: n })), (v) => set('icon')(Number(v)))));
+  return root;
+}
+
+/* ───────── Space background ───────── */
+export function spacePanel(ctx: Ctx): HTMLElement {
+  const c = ctx.layout.cosmos.comets;
+  const set = <K extends keyof typeof c>(k: K) => (v: (typeof c)[K]) => ctx.commit((l) => { l.cosmos.comets[k] = v; }, { coalesce: `comet-${String(k)}` });
+  const s = (n: number) => `${Math.round(n * 10) / 10}s`;
+  return el('div', { class: 'ed-panel' },
+    section('Comets',
+      checkField('Show comets', c.enabled, set('enabled')),
+      hint('Each comet lives for a random time between the two values below, then a new one appears after a random gap.'),
+      rangeField('Life min', c.lifeMin, (v) => { set('lifeMin')(v); }, { min: 2, max: 30, step: 0.5 }, s),
+      rangeField('Life max', c.lifeMax, (v) => { set('lifeMax')(v); }, { min: 2, max: 40, step: 0.5 }, s),
+      rangeField('Gap min', c.gapMin, set('gapMin'), { min: 0.2, max: 20, step: 0.1 }, s),
+      rangeField('Gap max', c.gapMax, set('gapMax'), { min: 0.2, max: 30, step: 0.1 }, s),
+      rangeField('Speed', c.speed, set('speed'), { min: 0.4, max: 3, step: 0.05 }, (n) => `×${Math.round(n * 100) / 100}`),
+      rangeField('Tail life', c.tail, set('tail'), { min: 0.4, max: 4, step: 0.1 }, s),
+      rangeField('Brightness', c.brightness, set('brightness'), { min: 0.2, max: 2, step: 0.05 }, (n) => `${Math.round(n * 100)}%`),
+      numField('Max at once', c.max, (v) => set('max')(Math.max(1, Math.min(10, Math.round(v)))), { min: 1, max: 10 }),
+      hint('Speed = how far the head travels during its life (higher = faster). Tail life = how long each dust particle glows (longer tail).'),
+      el('div', { class: 'ed-actions' }, button('☄ Spawn one now', () => (window as any).__cosmosSpawn?.(), 'is-primary'), button('Reset', () => { ctx.commit((l) => { l.cosmos.comets = defaultComets(); }); ctx.rerender(); }))));
+}

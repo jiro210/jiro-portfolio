@@ -19,7 +19,14 @@ export type Lighting = {
   rimIntensity: number; rimColor: string; fillIntensity: number; envIntensity: number; toneMapping: 'aces' | 'neutral' | 'none';
 };
 export type MatOverride = { color?: string; roughness?: number; metalness?: number; emissive?: string; emissiveIntensity?: number; opacity?: number; textures?: Record<string, string> };
+export type WorkItem = { title: string; category: string; description: string; image: string; video: string; links: { label: string; url: string }[] };
+export type PriceItem = { id: string; name: string; nameVi: string; summary: string; summaryVi: string; price: string; priceVi: string; icon: number; href?: string };
+export type CometCfg = { enabled: boolean; lifeMin: number; lifeMax: number; gapMin: number; gapMax: number; speed: number; tail: number; brightness: number; max: number };
+export const defaultComets = (): CometCfg => ({ enabled: true, lifeMin: 7, lifeMax: 15, gapMin: 1, gapMax: 4, speed: 1, tail: 1.2, brightness: 1, max: 6 });
 export type Layout = {
+  works: { items: WorkItem[] | null };      // null = not customised yet (legacy `works` setting / samples are used)
+  pricing: { items: PriceItem[] | null };   // null = built-in four service cards
+  cosmos: { comets: CometCfg };
   elements: Record<string, ElOverride>;
   character: Record<string, { x?: number; y?: number; scale?: number; rot?: number }>;
   hero2d: { media: Record<string, MediaItem[]>; fx: Record<string, Fx>; script: { ts: string; js: string } };
@@ -32,6 +39,7 @@ export const SECTIONS: { id: string; label: string }[] = [
 export const defaultFx = (): Fx => ({ enter: 'fade', exit: 'fade', edge: 40, duration: 820, distance: 72 });
 export const defaultLighting = (): Lighting => ({ exposure: 1, ambient: 0.35, keyIntensity: 2.2, keyColor: '#ffffff', keyAngle: 35, rimIntensity: 1.6, rimColor: '#b9a5ff', fillIntensity: 0.6, envIntensity: 0.7, toneMapping: 'aces' });
 export const emptyLayout = (): Layout => ({
+  works: { items: null }, pricing: { items: null }, cosmos: { comets: defaultComets() },
   elements: {}, character: {},
   hero2d: { media: {}, fx: {}, script: { ts: '', js: '' } },
   hero3d: { modelUrl: '', animations: [], bindings: [{ trigger: 'idle', animation: '', loop: 'repeat' }], lighting: defaultLighting(), materials: {}, render: 'lit', lookAt: { enabled: true, strength: 0.6 }, script: { ts: '', js: '' } },
@@ -41,6 +49,8 @@ export function normalizeLayout(raw: any): Layout {
   const base = emptyLayout();
   const l = raw && typeof raw === 'object' ? raw : {};
   return {
+    works: { items: Array.isArray(l.works?.items) ? l.works.items : null }, pricing: { items: Array.isArray(l.pricing?.items) ? l.pricing.items : null },
+    cosmos: { comets: { ...defaultComets(), ...(l.cosmos?.comets ?? {}) } },
     elements: l.elements ?? {}, character: l.character ?? {},
     hero2d: { media: l.hero2d?.media ?? {}, fx: l.hero2d?.fx ?? {}, script: { ts: l.hero2d?.script?.ts ?? '', js: l.hero2d?.script?.js ?? '' } },
     hero3d: {

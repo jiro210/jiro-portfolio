@@ -96,6 +96,7 @@ function hero2d(ctx: Ctx) {
       rangeField('Duration', fx.duration, (v) => setFx({ duration: v }), { min: 200, max: 2400, step: 20 }, (n) => `${n} ms`),
       rangeField('Slide distance', fx.distance, (v) => setFx({ distance: v }), { min: 0, max: 240, step: 4 }, (n) => `${n}px`),
       checkField('Use these effects for every page', !!ctx.layout.hero2d.fx.all && !ctx.layout.hero2d.fx[sec], (on) => { ctx.commit((l) => { if (on) { l.hero2d.fx.all = { ...fx }; delete l.hero2d.fx[sec]; } else { l.hero2d.fx[sec] = { ...fx }; } }); }),
+      button('▶ Preview effect', () => ctx.rt.hero.preview(fx), 'is-primary'),
       hint('“Appear / Disappear” play when the picture changes as you scroll between pages (appear-on-scroll). Soft edge fades the picture border into the dark background.')),
     codeBox({
       title: 'Code (TypeScript) — switch pictures',
