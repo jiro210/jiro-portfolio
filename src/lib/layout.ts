@@ -23,7 +23,9 @@ export type WorkItem = { title: string; category: string; description: string; i
 export type PriceItem = { id: string; name: string; nameVi: string; summary: string; summaryVi: string; price: string; priceVi: string; icon: number; href?: string };
 export type CometCfg = { enabled: boolean; lifeMin: number; lifeMax: number; gapMin: number; gapMax: number; speed: number; tail: number; brightness: number; max: number };
 export const defaultComets = (): CometCfg => ({ enabled: true, lifeMin: 7, lifeMax: 15, gapMin: 1, gapMax: 4, speed: 1, tail: 1.2, brightness: 1, max: 6 });
+export type CharMotion = { mouse: boolean; scroll: boolean };
 export type Layout = {
+  motion: CharMotion;              // does the character react to the mouse / wave while scrolling? (default: stands still)
   works: { items: WorkItem[] | null };      // null = not customised yet (legacy `works` setting / samples are used)
   pricing: { items: PriceItem[] | null };   // null = built-in four service cards
   cosmos: { comets: CometCfg };
@@ -39,7 +41,7 @@ export const SECTIONS: { id: string; label: string }[] = [
 export const defaultFx = (): Fx => ({ enter: 'fade', exit: 'fade', edge: 40, duration: 820, distance: 72 });
 export const defaultLighting = (): Lighting => ({ exposure: 1, ambient: 0.35, keyIntensity: 2.2, keyColor: '#ffffff', keyAngle: 35, rimIntensity: 1.6, rimColor: '#b9a5ff', fillIntensity: 0.6, envIntensity: 0.7, toneMapping: 'aces' });
 export const emptyLayout = (): Layout => ({
-  works: { items: null }, pricing: { items: null }, cosmos: { comets: defaultComets() },
+  motion: { mouse: false, scroll: true }, works: { items: null }, pricing: { items: null }, cosmos: { comets: defaultComets() },
   elements: {}, character: {},
   hero2d: { media: {}, fx: {}, script: { ts: '', js: '' } },
   hero3d: { modelUrl: '', animations: [], bindings: [{ trigger: 'idle', animation: '', loop: 'repeat' }], lighting: defaultLighting(), materials: {}, render: 'lit', lookAt: { enabled: true, strength: 0.6 }, script: { ts: '', js: '' } },
@@ -49,6 +51,7 @@ export function normalizeLayout(raw: any): Layout {
   const base = emptyLayout();
   const l = raw && typeof raw === 'object' ? raw : {};
   return {
+    motion: { mouse: l.motion?.mouse === true, scroll: l.motion?.scroll !== false },
     works: { items: Array.isArray(l.works?.items) ? l.works.items : null }, pricing: { items: Array.isArray(l.pricing?.items) ? l.pricing.items : null },
     cosmos: { comets: { ...defaultComets(), ...(l.cosmos?.comets ?? {}) } },
     elements: l.elements ?? {}, character: l.character ?? {},

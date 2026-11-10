@@ -33,6 +33,10 @@ export function characterPanel(ctx: Ctx): HTMLElement {
       el('button', { type: 'button', class: tab === '3d' ? 'is-on' : '', text: 'Hero 3D', onClick: () => { tab = '3d'; ctx.rerender(); } })),
     el('div', { class: 'ed-actions' }, el('span', { class: 'ed-hint', text: 'Preview on the page:' }), button('2D', () => document.querySelector<HTMLElement>('[data-character-mode-option="2d"]')?.click()), button('3D', () => document.querySelector<HTMLElement>('[data-character-mode-option="3d"]')?.click())),
     placement(ctx),
+    section('Character motion',
+      checkField('Follows the mouse (sways toward the cursor)', ctx.layout.motion.mouse, (v) => ctx.commit((l) => { l.motion.mouse = v; })),
+      checkField('Gentle wave while scrolling (desktop)', ctx.layout.motion.scroll, (v) => ctx.commit((l) => { l.motion.scroll = v; })),
+      hint('Off = the character stands still. Dragging the turntable still works.')),
   );
   root.append(tab === '2d' ? hero2d(ctx) : hero3d(ctx));
   return root;
@@ -56,7 +60,13 @@ function hero2d(ctx: Ctx) {
   const sec = mediaSection;
   const list = ctx.layout.hero2d.media[sec] ?? [];
   const fx: Fx = { ...defaultFx(), ...(ctx.layout.hero2d.fx[sec] ?? ctx.layout.hero2d.fx.all ?? {}) };
-  const setFx = (patch: Partial<Fx>) => ctx.commit((l) => { l.hero2d.fx[sec] = { ...defaultFx(), ...(l.hero2d.fx[sec] ?? l.hero2d.fx.all ?? {}), ...patch }; }, { coalesce: 'fx' });
+  let previewTimer = 0;
+  const setFx = (patch: Partial<Fx>) => {
+    ctx.commit((l) => { l.hero2d.fx[sec] = { ...defaultFx(), ...(l.hero2d.fx[sec] ?? l.hero2d.fx.all ?? {}), ...patch }; }, { coalesce: 'fx' });
+    // show the result right away: replay the transition with the values just chosen
+    clearTimeout(previewTimer);
+    previewTimer = window.setTimeout(() => ctx.rt.hero.preview({ ...fx, ...patch }), 140);
+  };
 
   const items = el('div', { class: 'ed-media' });
   list.forEach((m, i) => {

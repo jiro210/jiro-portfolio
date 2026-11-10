@@ -300,7 +300,7 @@ export function mountCharacterRuntime(stage: HTMLElement): () => void {
       onActivity();
       return;
     }
-    if (!finePointer || reducedMotion) return;
+    if (!finePointer || reducedMotion || !(window as unknown as { __charMotion?: { mouse: boolean } }).__charMotion?.mouse) return;
     lookX = clamp((event.clientX / Math.max(1, window.innerWidth) - 0.5) * 2, -1, 1);
     lookY = clamp((event.clientY / Math.max(1, window.innerHeight) - 0.5) * 2, -1, 1);
     if (portrait && mode === '2d' && turnFrames.length) {
@@ -364,8 +364,9 @@ export function mountCharacterRuntime(stage: HTMLElement): () => void {
   const onScroll = () => {
     const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
     scrollProgress = clamp(window.scrollY / maxScroll, 0, 1);
-    const scrollWave = reducedMotion ? 0 : Math.sin(scrollProgress * Math.PI * 2) * 24;
-    const scrollDrift = reducedMotion ? 0 : Math.sin(scrollProgress * Math.PI * 4) * 12;
+    const scrollOn = (window as unknown as { __charMotion?: { scroll: boolean } }).__charMotion?.scroll !== false && finePointer;
+    const scrollWave = reducedMotion || !scrollOn ? 0 : Math.sin(scrollProgress * Math.PI * 2) * 24;
+    const scrollDrift = reducedMotion || !scrollOn ? 0 : Math.sin(scrollProgress * Math.PI * 4) * 12;
     stage.style.setProperty('--scroll-shift-y', `${scrollWave}px`);
     stage.style.setProperty('--scroll-shift-x', `${scrollDrift}px`);
     const current = [...document.querySelectorAll<HTMLElement>('[data-motion-section]')]

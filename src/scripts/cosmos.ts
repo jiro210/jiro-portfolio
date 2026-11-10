@@ -428,6 +428,7 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
   const comets: Comet[] = Array.from({ length: COMETS }, () => ({ on: false, t: 0, dur: 10, from: [0, 0, 0], to: [0, 0, 0], len: 16, head: [0, 0, 0], prev: [0, 0, 0], acc: 0, vis: 0, dust: Array.from({ length: TAIL }, () => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, age: 1, life: 1, vis: 0 })) }));
   type CometCfg = { enabled: boolean; lifeMin: number; lifeMax: number; gapMin: number; gapMax: number; speed: number; tail: number; brightness: number; max: number };
   const cfg = (): CometCfg => ({ enabled: true, lifeMin: 7, lifeMax: 15, gapMin: 1, gapMax: 4, speed: 1, tail: 1.2, brightness: 1, max: 6, ...((window as unknown as { __cosmosCfg?: Partial<CometCfg> }).__cosmosCfg ?? {}) });
+  const tailN = weak ? 60 : TAIL; // fewer dust specks on phones (fill-rate bound)
   let nextComet = 1.2;
   const spawnComet = (c: Comet) => {
     const k = cfg();
@@ -449,7 +450,7 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
     if (k.enabled && time > nextComet) {
       const active = comets.filter((c) => c.on).length;
       const free = comets.find((c) => !c.on && c.dust.every((d) => d.age >= d.life));
-      if (free && active < Math.min(COMETS, k.max)) spawnComet(free);
+      if (free && active < Math.min(weak ? 3 : COMETS, k.max)) spawnComet(free);
       const lo = Math.max(0.2, Math.min(k.gapMin, k.gapMax)); const hi = Math.max(lo, k.gapMax);
       nextComet = time + rnd(lo, hi);
     }
@@ -466,11 +467,11 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
         c.vis = Math.min(1, u * 9) * Math.pow(1 - Math.pow(u, 1.8), 1.3);
         // shed dust from the head; it keeps a fraction of the head's velocity so it streams behind
         const life = Math.max(0.3, k.tail);
-        c.acc += (TAIL / life) * 0.92 * dt;
+        c.acc += (tailN / life) * 0.92 * dt;
         const hv = [(c.head[0] - c.prev[0]) / Math.max(dt, 1e-3), (c.head[1] - c.prev[1]) / Math.max(dt, 1e-3), (c.head[2] - c.prev[2]) / Math.max(dt, 1e-3)];
         while (c.acc >= 1) {
           c.acc -= 1;
-          const d = c.dust.find((q) => q.age >= q.life);
+          const d = c.dust.find((q, qi) => qi < tailN && q.age >= q.life);
           if (!d) break;
           const spread = 0.35 + (1 - u) * 0.5;
           d.x = c.head[0] + rnd(-0.12, 0.12); d.y = c.head[1] + rnd(-0.12, 0.12); d.z = c.head[2] + rnd(-0.12, 0.12);

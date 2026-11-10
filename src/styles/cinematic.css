@@ -16,8 +16,8 @@
 }
 .character-stage[data-character-section="character"] .character-stage__portrait,
 .character-stage[data-character-section="contact"] .character-stage__portrait {
-  -webkit-mask-image: radial-gradient(ellipse 52% 55% at 50% 46%, #000 54%, rgb(0 0 0 / 60%) 74%, transparent 100%);
-  mask-image: radial-gradient(ellipse 52% 55% at 50% 46%, #000 54%, rgb(0 0 0 / 60%) 74%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 52% 55% at 50% 46%, #000 calc(var(--mask-in, 52%) + 2%), rgb(0 0 0 / 60%) calc(var(--mask-in, 52%) + 22%), transparent 100%);
+  mask-image: radial-gradient(ellipse 52% 55% at 50% 46%, #000 calc(var(--mask-in, 52%) + 2%), rgb(0 0 0 / 60%) calc(var(--mask-in, 52%) + 22%), transparent 100%);
 }
 
 /* ───── Halo ring (visible in About + Contact, as in the final video shots) ───── */
@@ -540,10 +540,8 @@ html.wc-open .scene-rail, html.wc-open .scene-rail__progress { opacity: 0; point
   translate: var(--ed-x, 0px) var(--ed-y, 0px);
   scale: var(--ed-s, 1);
   rotate: var(--ed-r, 0deg);
-  -webkit-mask-image: radial-gradient(ellipse at 50% 50%, #000 var(--mask-in, 60%), transparent 100%), linear-gradient(180deg, transparent 0%, #000 8%, #000 88%, transparent 100%);
-  mask-image: radial-gradient(ellipse at 50% 50%, #000 var(--mask-in, 60%), transparent 100%), linear-gradient(180deg, transparent 0%, #000 8%, #000 88%, transparent 100%);
-  -webkit-mask-composite: source-in;
-  mask-composite: intersect;
+  -webkit-mask-image: radial-gradient(ellipse 54% 56% at 50% 44%, #000 var(--mask-in, 52%), rgb(0 0 0 / 55%) calc(var(--mask-in, 52%) + 20%), transparent 100%);
+  mask-image: radial-gradient(ellipse 54% 56% at 50% 44%, #000 var(--mask-in, 52%), rgb(0 0 0 / 55%) calc(var(--mask-in, 52%) + 20%), transparent 100%);
 }
 .character-stage__video { background: transparent; }
 .character-stage[data-hero-video="on"] .character-stage__portrait[data-character-portrait] { opacity: 0 !important; }
@@ -558,3 +556,30 @@ html.wc-open .scene-rail, html.wc-open .scene-rail__progress { opacity: 0; point
 .character-stage[data-character-mode="3d"][data-model3d="loading"] .character-stage__model-pending::after { content: ' · loading'; }
 .character-stage[data-character-section="character"] .character-stage__model { right: 9%; width: min(36vw, 540px); height: 90svh; }
 @media (max-width: 899px) { .character-stage__model { right: -7%; width: 77vw; height: 78svh; top: 52%; } }
+
+/* ───── Phones & tablets: character sits below the text, no heavy paint while scrolling ───── */
+@media (max-width: 899px) {
+  .character-stage { opacity: 1; }
+  .character-stage__portrait, .character-stage__model {
+    top: auto; bottom: 1svh; right: -10vw; left: auto; width: 88vw; height: 50svh;
+    filter: saturate(.92) contrast(1.04);           /* no big drop-shadow filters: they repaint on every scroll frame */
+    transform: none; will-change: auto; transition: opacity .5s ease;
+  }
+  .character-stage__model { translate: var(--ed-x, 0px) var(--ed-y, 0px); }
+  .character-stage[data-character-section="character"] .character-stage__portrait,
+  .character-stage[data-character-section="character"] .character-stage__model { top: auto; bottom: 4svh; right: -8vw; left: auto; width: 84vw; height: 56svh; }
+  /* only the hero and the character section show the picture; elsewhere it would sit behind the reading text */
+  .character-stage[data-character-section="works"] .character-stage__portrait,
+  .character-stage[data-character-section="services"] .character-stage__portrait,
+  .character-stage[data-character-section="contact"] .character-stage__portrait,
+  .character-stage[data-character-section="works"] .character-stage__model,
+  .character-stage[data-character-section="services"] .character-stage__model,
+  .character-stage[data-character-section="contact"] .character-stage__model,
+  .character-stage[data-character-section="works"] .character-stage__video,
+  .character-stage[data-character-section="services"] .character-stage__video,
+  .character-stage[data-character-section="contact"] .character-stage__video { opacity: 0 !important; visibility: hidden; }
+  .character-stage__halo, .character-stage__atmosphere, .character-stage__orbit, .character-stage__floor, .character-stage__coordinate { display: none; }
+  .pricing-card, .wc__card, .chat__fab, .button { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .wc__card { will-change: transform; }
+  .wc__stage { contain: layout paint; }
+}

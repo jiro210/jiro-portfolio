@@ -34,6 +34,7 @@ export function startLayoutRuntime(): LayoutRuntime {
     set(next, opts) {
       rt.layout = next;
       (window as any).__cosmosCfg = next.cosmos.comets;
+      (window as any).__charMotion = next.motion;
       applyLayout(next);
       const js = next.hero2d.script.js;
       hero.set(next, opts?.script ?? js !== scriptJs);
@@ -102,7 +103,8 @@ export function startLayoutRuntime(): LayoutRuntime {
   function wire3d(c: Character3D) {
     let last = { section: '', idle: false, mode: '' };
     subscribeCharacterState((s) => {
-      c.look.x = s.lookAt.x; c.look.y = s.lookAt.y;
+      const follow = rt.layout.motion.mouse;
+      c.look.x = follow ? s.lookAt.x : 0; c.look.y = follow ? s.lookAt.y : 0;
       if (!s.dragging) c.yaw = c.yaw; // yaw is user-driven only while dragging the turntable
       c.yaw = s.turntableYaw;
       if (s.section !== last.section) { last.section = s.section; fire(`section:${s.section}`); }

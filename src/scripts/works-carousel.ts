@@ -9,6 +9,7 @@
  */
 const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const ease = 'cubic-bezier(.2,.8,.2,1)';
+const narrow = window.matchMedia('(max-width: 899px)').matches; // blur filters repaint every frame: too heavy on phones
 const safeUrl = (value: string) => (/^(https?:\/\/|mailto:)/i.test(value.trim()) ? value.trim() : '');
 
 type WorkLink = { label: string; url: string };
@@ -76,7 +77,7 @@ function mount(root: HTMLElement) {
       // visible window: 5 slots (|offset| ≤ 2); beyond that fade to nothing before it wraps round
       const opacity = a <= 1 ? 1 : a <= 2 ? 1 - (a - 1) * 0.42 : Math.max(0, 0.58 * (1 - (a - 2) / 0.5));
       card.style.transform = `translate3d(calc(-50% + ${x.toFixed(1)}px), -50%, ${depth.toFixed(0)}px) rotateY(${(-side * near * 26).toFixed(1)}deg) scale(${scale.toFixed(3)})`;
-      card.style.filter = a < 0.02 ? 'none' : `blur(${(dim * 4.4).toFixed(2)}px) brightness(${(1 - dim * 0.6).toFixed(2)})`;
+      card.style.filter = a < 0.02 ? 'none' : narrow ? `brightness(${(1 - dim * 0.6).toFixed(2)})` : `blur(${(dim * 4.4).toFixed(2)}px) brightness(${(1 - dim * 0.6).toFixed(2)})`;
       card.style.opacity = opacity.toFixed(3);
       card.style.zIndex = String(100 - Math.round(a * 10));
       card.style.visibility = opacity <= 0.002 ? 'hidden' : '';
