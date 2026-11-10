@@ -98,20 +98,50 @@ export function mountCharacterRuntime(stage: HTMLElement): () => void {
       activePortrait = 1 - activePortrait;
       if (reducedMotion) return;
       const ease = 'cubic-bezier(.22,.8,.2,1)';
-      const dist = dir === 0 ? 0 : 72 * dir;
-      const inKeys: Keyframe[] = [
-        { opacity: 0, translate: `${dist}px ${dir === 0 ? 0 : 10}px`, filter: dir === 0 ? 'none' : 'blur(10px) saturate(.7)' },
-        { opacity: 1, translate: '0px 0px', filter: 'blur(0px) saturate(.9)' },
-      ];
-      const outKeys: Keyframe[] = [
-        { opacity: 1, translate: '0px 0px', filter: 'blur(0px) saturate(.9)' },
-        { opacity: 0, translate: `${-dist * 0.8}px ${dir === 0 ? 0 : -8}px`, filter: dir === 0 ? 'none' : 'blur(8px) saturate(.7)' },
-      ];
-      const duration = dir === 0 ? 320 : 820;
-      next.animate(inKeys, { duration, easing: ease, delay: dir === 0 ? 0 : 140, fill: 'backwards' });
+      // Effects chosen in the visual editor (per section, or "all"); defaults reproduce the built-in glide.
+      const fxAll = (window as unknown as { __heroFx?: Record<string, { enter: string; exit: string; duration: number; distance: number }> }).__heroFx;
+      const fx = dir !== 0 ? (fxAll?.[section] ?? fxAll?.all) : undefined;
+      const base = 'var(--ed-x, 0px)';
+      const baseY = 'var(--ed-y, 0px)';
+      const off = (x: number, y: number) => `calc(${base} + ${x}px) calc(${baseY} + ${y}px)`;
+      const rest: Keyframe = { opacity: 1, translate: off(0, 0), scale: 'var(--ed-s, 1)', filter: 'blur(0px) saturate(.9)' };
+      const away = (kind: string, sign: 1 | -1, d: number): Keyframe => {
+        const k: Keyframe = { ...rest };
+        if (kind === 'fade') k.opacity = 0;
+        else if (kind === 'slide-up') { k.opacity = 0; k.translate = off(0, sign * d); }
+        else if (kind === 'slide-left') { k.opacity = 0; k.translate = off(sign * -d, 0); }
+        else if (kind === 'slide-right') { k.opacity = 0; k.translate = off(sign * d, 0); }
+        else if (kind === 'zoom') { k.opacity = 0; k.scale = `calc(var(--ed-s, 1) * ${sign > 0 ? 0.88 : 1.12})`; }
+        else if (kind === 'blur') { k.opacity = 0; k.filter = 'blur(16px) saturate(.7)'; }
+        return k;
+      };
+      let inKeys: Keyframe[];
+      let outKeys: Keyframe[];
+      let duration: number;
+      let delay = 0;
+      if (fx) {
+        // enter starts "away" on the incoming side; exit ends "away" on the outgoing side
+        inKeys = fx.enter === 'none' ? [] : [away(fx.enter, 1, fx.distance), rest];
+        outKeys = fx.exit === 'none' ? [] : [rest, away(fx.exit, -1, fx.distance)];
+        duration = Math.max(120, fx.duration);
+        delay = Math.min(200, duration * 0.17);
+      } else {
+        const dist = dir === 0 ? 0 : 72 * dir;
+        inKeys = [
+          { opacity: 0, translate: off(dist, dir === 0 ? 0 : 10), filter: dir === 0 ? 'none' : 'blur(10px) saturate(.7)' },
+          { opacity: 1, translate: off(0, 0), filter: 'blur(0px) saturate(.9)' },
+        ];
+        outKeys = [
+          { opacity: 1, translate: off(0, 0), filter: 'blur(0px) saturate(.9)' },
+          { opacity: 0, translate: off(-dist * 0.8, dir === 0 ? 0 : -8), filter: dir === 0 ? 'none' : 'blur(8px) saturate(.7)' },
+        ];
+        duration = dir === 0 ? 320 : 820;
+        delay = dir === 0 ? 0 : 140;
+      }
+      if (inKeys.length) next.animate(inKeys, { duration, easing: ease, delay, fill: 'backwards' });
       // Keep the old image visible (is-hidden is !important) until its exit animation ends.
       current.classList.remove('is-hidden');
-      const out = current.animate(outKeys, { duration: duration * 0.8, easing: ease, fill: 'forwards' });
+      const out = current.animate(outKeys.length ? outKeys : [{ opacity: 1 }, { opacity: 0 }], { duration: outKeys.length ? duration * 0.8 : 1, easing: ease, fill: 'forwards' });
       out.onfinish = () => {
         out.onfinish = null;
         out.oncancel = null;

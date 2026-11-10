@@ -6,6 +6,7 @@
  * If Supabase is unreachable or empty, the page simply keeps its built-in content.
  */
 import { rest } from '../lib/supabase-public';
+import { startLayoutRuntime } from './layout-runtime';
 
 type Row = { key: string; value: any };
 
@@ -75,3 +76,8 @@ async function apply() {
 }
 
 void apply();
+const runtime = startLayoutRuntime();
+// The visual editor is only fetched when the owner opens the page with ?edit=1 and has a saved admin session.
+if (new URLSearchParams(location.search).get('edit') === '1') {
+  void runtime.ready.then(() => import('../editor/editor')).then((m) => m.startEditor(runtime)).catch((e) => console.warn('[editor]', e));
+}

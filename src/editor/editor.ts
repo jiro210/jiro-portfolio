@@ -1,0 +1,235 @@
+/**
+ * Visual editor: the public page itself, with click-to-select, move / scale / rotate and a per-type inspector.
+ * Opened with /?edit=1 by a signed-in admin. Everything is saved as one `layout` row in site_settings (RLS: admin-only write).
+ */
+import '../styles/editor.css';
+import { normalizeLayout, SECTIONS, type ElOverride, type Layout } from '../lib/layout';
+import { uploadMedia } from '../lib/media';
+import { accessToken, readSession, writeSession } from '../lib/session';
+import { rest } from '../lib/supabase-public';
+import { applyLayout, FONT_STACKS, locale } from '../scripts/layout-apply';
+import type { LayoutRuntime } from '../scripts/layout-runtime';
+import { characterPanel } from './panel-character';
+import type { Ctx } from './ctx';
+import { clamp, clone, el } from './dom';
+import { button, checkField, colorField, hint, numField, section, selectField, textArea } from './fields';
+import { closeShading, openShading } from './shading';
+
+type Target = { kind: 'el'; id: string; el: HTMLElement } | { kind: 'char' };
+
+export async function startEditor(rt: LayoutRuntime) {
+  const session = readSession();
+  const ui = el('div', { class: 'ed-ui ed-banner' });
+  document.body.append(ui);
+  const fail = (text: string) => { ui.replaceChildren(el('b', { text }), el('a', { href: '/admin', text: 'Sign in →' })); };
+  if (!session) return fail('Editor: please sign in first.');
+  try {
+    const admins = await rest<{ user_id: string }[]>('admins?select=user_id', { token: await accessToken() });
+    if (!admins.length) return fail('This account is not an admin.');
+  } catch { return fail('Session expired.'); }
+  ui.remove();
+  document.documentElement.classList.add('is-editing');
+
+  let layout: Layout = clone(rt.layout);
+  let saved = JSON.stringify(layout);
+  const undo: string[] = []; const redo: string[] = [];
+  let lastKey = ''; let lastAt = 0;
+  let sel: Target | null = null;
+
+  /* ── chrome ── */
+  const statusEl = el('span', { class: 'ed-status', role: 'status' });
+  const status = (m: string, err = false) => { statusEl.textContent = m; statusEl.classList.toggle('is-error', err); if (m && !err) setTimeout(() => { if (statusEl.textContent === m) statusEl.textContent = ''; }, 3200); };
+  const dirty = () => JSON.stringify(layout) !== saved;
+  const saveBtn = el('button', { type: 'button', class: 'ed-btn is-primary', text: 'Save', onClick: () => void save() });
+  const undoBtn = el('button', { type: 'button', class: 'ed-btn', text: '↶', title: 'Undo (Ctrl+Z)', onClick: () => step(undo, redo) });
+  const redoBtn = el('button', { type: 'button', class: 'ed-btn', text: '↷', title: 'Redo (Ctrl+Y)', onClick: () => step(redo, undo) });
+  const refreshBar = () => { saveBtn.textContent = dirty() ? 'Save ●' : 'Saved'; undoBtn.disabled = !undo.length; redoBtn.disabled = !redo.length; };
+  const bar = el('div', { class: 'ed-ui ed-bar' },
+    el('b', { class: 'ed-bar__logo', text: '✎ Editor' }),
+    el('span', { class: 'ed-bar__pages' }, ...SECTIONS.map((s) => el('button', { type: 'button', class: 'ed-chip', text: s.label, onClick: () => document.getElementById({ hero: 'hero', works: 'selected-work', services: 'services', character: 'character', contact: 'contact' }[s.id]!)?.scrollIntoView({ behavior: 'smooth' }) }))),
+    el('span', { class: 'ed-bar__spacer' }),
+    statusEl,
+    el('a', { class: 'ed-chip', href: `/?edit=1&lang=${locale() === 'vi' ? 'en' : 'vi'}`, text: locale() === 'vi' ? 'Editing: VI → EN' : 'Editing: EN → VI', title: 'Text is stored per language' }),
+    undoBtn, redoBtn, saveBtn,
+    el('a', { class: 'ed-chip', href: '/admin?legacy=1', text: 'Pricing / Works / Inbox' }),
+    el('a', { class: 'ed-chip', href: '/', text: 'Exit' }));
+  const side = el('aside', { class: 'ed-ui ed-side', 'aria-label': 'Inspector' });
+  const box = el('div', { class: 'ed-ui ed-box', hidden: true },
+    ...['nw', 'ne', 'sw', 'se'].map((c) => el('i', { class: `ed-h ed-h--${c}`, 'data-h': c })),
+    el('i', { class: 'ed-h ed-h--rot', 'data-h': 'rot', title: 'Rotate (Shift = 15° steps)' }), el('em', { class: 'ed-box__tag' }));
+  document.body.append(bar, side, box);
+
+  /* ── state helpers ── */
+  const scene = () => document.documentElement.dataset.scene ?? 'hero';
+  const ctx: Ctx = {
+    rt, get layout() { return layout; }, status, scene,
+    upload: (f, folder) => uploadMedia(f, folder),
+    openShading: () => void openShading(ctx),
+    rerender: () => renderSide(),
+    commit(fn, o = {}) {
+      const now = Date.now();
+      if (!(o.coalesce && o.coalesce === lastKey && now - lastAt < 900)) { undo.push(JSON.stringify(layout)); if (undo.length > 100) undo.shift(); redo.length = 0; }
+      lastKey = o.coalesce ?? ''; lastAt = now;
+      fn(layout);
+      if (o.geo) { rt.layout = layout; applyLayout(layout); } else rt.set(layout);
+      refreshBar(); positionBox();
+    },
+  };
+  function step(from: string[], to: string[]) {
+    const prev = from.pop(); if (!prev) return;
+    to.push(JSON.stringify(layout)); layout = JSON.parse(prev); rt.set(layout); lastKey = ''; refreshBar(); renderSide(); positionBox();
+  }
+  async function save() {
+    saveBtn.disabled = true; status('Saving…');
+    try {
+      await rest('site_settings?on_conflict=key', { method: 'POST', token: await accessToken(), body: { key: 'layout', value: layout, updated_at: new Date().toISOString() }, prefer: 'resolution=merge-duplicates,return=minimal' });
+      saved = JSON.stringify(layout); status('Saved ✓ — live for visitors');
+    } catch (e) { status(`Could not save: ${(e as Error).message}`, true); } finally { saveBtn.disabled = false; refreshBar(); }
+  }
+  addEventListener('beforeunload', (e) => { if (dirty()) { e.preventDefault(); e.returnValue = ''; } });
+
+  /* ── selection ── */
+  const stage = () => document.querySelector<HTMLElement>('[data-character-stage]')!;
+  const charEl = (): HTMLElement | null => {
+    const st = stage();
+    if (st.dataset.characterMode === '3d' && st.dataset.model3d === 'ready') return st.querySelector('.character-stage__model');
+    if (st.dataset.heroVideo === 'on') return st.querySelector('.character-stage__video');
+    return [...st.querySelectorAll<HTMLElement>('[data-character-portrait]:not(.is-hidden)')].sort((a, b) => parseFloat(getComputedStyle(b).opacity) - parseFloat(getComputedStyle(a).opacity))[0] ?? null;
+  };
+  const rectOf = (t: Target) => (t.kind === 'el' ? t.el : charEl())?.getBoundingClientRect() ?? null;
+  const cur = (): ElOverride | { x?: number; y?: number; scale?: number; rot?: number } | null => (!sel ? null : sel.kind === 'el' ? (layout.elements[sel.id] ??= {}) : (layout.character[scene()] ??= {}));
+  function select(t: Target | null) {
+    sel = t; box.hidden = !t; document.querySelectorAll('.ed-selected').forEach((n) => n.classList.remove('ed-selected'));
+    if (t?.kind === 'el') t.el.classList.add('ed-selected');
+    renderSide(); positionBox();
+  }
+  function positionBox() {
+    if (!sel) return;
+    const r = rectOf(sel); if (!r || (!r.width && !r.height)) { box.hidden = true; return; }
+    box.hidden = false;
+    Object.assign(box.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
+    (box.querySelector('.ed-box__tag') as HTMLElement).textContent = sel.kind === 'el' ? (sel.el.dataset.editLabel ?? sel.id) : 'Character';
+  }
+  const tick = () => { positionBox(); requestAnimationFrame(tick); }; requestAnimationFrame(tick);
+
+  const hit = (x: number, y: number, target: EventTarget | null): Target | null => {
+    const e = (target as HTMLElement | null)?.closest?.('[data-edit]') as HTMLElement | null;
+    if (e) return { kind: 'el', id: e.dataset.edit!, el: e };
+    const c = charEl()?.getBoundingClientRect();
+    if (c && x >= c.left + c.width * 0.18 && x <= c.right - c.width * 0.18 && y >= c.top && y <= c.bottom) return { kind: 'char' };
+    return null;
+  };
+  const inUi = (t: EventTarget | null) => !!(t as HTMLElement | null)?.closest?.('.ed-ui');
+
+  // while editing, links/buttons on the page must not fire — selecting is what a click means
+  const modeSwitch = (t: EventTarget | null) => !!(t as HTMLElement | null)?.closest?.('[data-character-mode-option]');
+  document.addEventListener('click', (e) => { if (!inUi(e.target) && !modeSwitch(e.target)) { e.preventDefault(); e.stopPropagation(); } }, true);
+  document.addEventListener('pointerdown', (e) => {
+    if (inUi(e.target) || modeSwitch(e.target) || e.button !== 0) return;
+    e.stopPropagation();
+    select(hit(e.clientX, e.clientY, e.target));
+  }, true);
+  let hovered: HTMLElement | null = null;
+  addEventListener('pointermove', (e) => {
+    const h = inUi(e.target) ? null : ((e.target as HTMLElement).closest?.('[data-edit]') as HTMLElement | null);
+    if (h !== hovered) { hovered?.classList.remove('ed-hover'); hovered = h; hovered?.classList.add('ed-hover'); }
+  }, { passive: true });
+
+  /* ── move / scale / rotate ── */
+  box.addEventListener('pointerdown', (e) => {
+    if (!sel) return;
+    e.preventDefault(); e.stopPropagation();
+    const mode = (e.target as HTMLElement).dataset.h ?? 'move';
+    const r = rectOf(sel)!; const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    const c0 = { x: 0, y: 0, scale: 1, rot: 0, ...(cur() as any) };
+    const d0 = Math.hypot(e.clientX - cx, e.clientY - cy) || 1; const a0 = Math.atan2(e.clientY - cy, e.clientX - cx);
+    const startX = e.clientX, startY = e.clientY;
+    ctx.commit(() => {}, { geo: true });   // one undo step for the whole gesture
+    box.setPointerCapture(e.pointerId);
+    const move = (m: PointerEvent) => {
+      const o: any = cur(); if (!o) return;
+      if (mode === 'move') {
+        let dx = m.clientX - startX, dy = m.clientY - startY;
+        if (m.shiftKey) { if (Math.abs(dx) > Math.abs(dy)) dy = 0; else dx = 0; }
+        o.x = Math.round(c0.x + dx); o.y = Math.round(c0.y + dy);
+      } else if (mode === 'rot') {
+        let deg = c0.rot + ((Math.atan2(m.clientY - cy, m.clientX - cx) - a0) * 180) / Math.PI;
+        if (m.shiftKey) deg = Math.round(deg / 15) * 15;
+        o.rot = Math.round(deg * 10) / 10;
+      } else {
+        o.scale = Math.round(clamp(c0.scale * (Math.hypot(m.clientX - cx, m.clientY - cy) / d0), 0.1, 5) * 100) / 100;
+      }
+      rt.layout = layout; applyLayout(layout); refreshBar(); syncGeoFields();
+    };
+    const up = () => { box.removeEventListener('pointermove', move); box.removeEventListener('pointerup', up); renderSide(); };
+    box.addEventListener('pointermove', move); box.addEventListener('pointerup', up);
+  });
+  addEventListener('keydown', (e) => {
+    const typing = (e.target as HTMLElement)?.matches?.('input, textarea, select');
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); step(e.shiftKey ? redo : undo, e.shiftKey ? undo : redo); return; }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); step(redo, undo); return; }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); void save(); return; }
+    if (typing || !sel) return;
+    if (e.key === 'Escape') select(null);
+    const d = e.shiftKey ? 10 : 1; const dir = { ArrowLeft: [-d, 0], ArrowRight: [d, 0], ArrowUp: [0, -d], ArrowDown: [0, d] }[e.key];
+    if (dir) { e.preventDefault(); ctx.commit(() => { const o: any = cur(); o.x = (o.x ?? 0) + dir[0]; o.y = (o.y ?? 0) + dir[1]; }, { geo: true, coalesce: 'nudge' }); syncGeoFields(); }
+  });
+
+  /* ── inspector ── */
+  let geoInputs: Record<string, HTMLInputElement> = {};
+  function syncGeoFields() {
+    const o: any = cur(); if (!o) return;
+    const v: any = { x: o.x ?? 0, y: o.y ?? 0, scale: o.scale ?? 1, rot: o.rot ?? 0 };
+    for (const [k, input] of Object.entries(geoInputs)) if (document.activeElement !== input) input.value = String(Math.round(v[k] * 100) / 100);
+  }
+  function transform(): HTMLElement {
+    const o: any = cur() ?? {};
+    const set = (k: string) => (v: number) => ctx.commit(() => { (cur() as any)[k] = v; }, { geo: true, coalesce: `geo-${k}` });
+    const rows = [numField('X', o.x ?? 0, set('x'), { unit: 'px' }), numField('Y', o.y ?? 0, set('y'), { unit: 'px' }), numField('Scale', o.scale ?? 1, set('scale'), { step: 0.05, min: 0.1, max: 5 }), numField('Rotate', o.rot ?? 0, set('rot'), { unit: '°' })];
+    geoInputs = Object.fromEntries(['x', 'y', 'scale', 'rot'].map((k, i) => [k, rows[i].querySelector('input')!]));
+    return section('Move · scale · rotate', hint('Drag the box on the page: body = move, corners = scale, top dot = rotate. Arrow keys nudge. Desktop layout only; phones keep their own layout.'), ...rows,
+      button('Reset', () => { ctx.commit(() => { if (sel?.kind === 'el') delete layout.elements[sel.id]; }, { geo: true }); renderSide(); }));
+  }
+  function textInspector(t: Extract<Target, { kind: 'el' }>) {
+    const o = (layout.elements[t.id] ??= {});
+    const loc = locale();
+    const original = t.el.dataset.editOrig ?? '';
+    const area = textArea(o.text?.[loc] ?? original, (v) => ctx.commit(() => { ((layout.elements[t.id] ??= {}).text ??= {})[loc] = v; }, { coalesce: `txt-${t.id}` }), { rows: 4 });
+    const fonts = [{ value: '', label: 'Default' }, ...Object.keys(FONT_STACKS).map((f) => ({ value: f, label: f }))];
+    const set = (patch: Partial<ElOverride>) => ctx.commit(() => { Object.assign((layout.elements[t.id] ??= {}), patch); }, { coalesce: `st-${t.id}-${Object.keys(patch)[0]}` });
+    const cs = getComputedStyle(t.el);
+    return el('div', { class: 'ed-panel' },
+      section(`Text (${loc.toUpperCase()})`, hint('Enter = new line. Put *asterisks* around words to make them italic. This text is saved for the current language only.'), area,
+        button('Back to original text', () => { ctx.commit(() => { delete (layout.elements[t.id] ??= {}).text; }); renderSide(); })),
+      section('Style',
+        selectField('Font', (o.font ?? '') as string, fonts, (v) => set({ font: v || undefined })),
+        numField('Size', o.size ?? Math.round(parseFloat(cs.fontSize)), (v) => set({ size: v }), { unit: 'px', min: 8, max: 240 }),
+        selectField('Weight', String(o.weight ?? ''), [{ value: '', label: 'Default' }, ...['300', '400', '500', '600', '700'].map((w) => ({ value: w, label: w }))], (v) => set({ weight: v ? Number(v) : undefined })),
+        colorField('Colour', o.color ?? '#ffffff', (v) => set({ color: v }), () => set({ color: undefined })),
+        checkField('Hide this element', !!o.hidden, (v) => set({ hidden: v || undefined }))),
+      transform());
+  }
+  function renderSide() {
+    const keep = side.scrollTop;
+    side.replaceChildren();
+    geoInputs = {};
+    if (!sel) {
+      const all = [...document.querySelectorAll<HTMLElement>('[data-edit]')];
+      side.append(el('div', { class: 'ed-panel' },
+        section('Select something', hint('Click any text or the character on the page. Then drag it, or use the options that appear here.'),
+          el('div', { class: 'ed-list' }, button('◈ Character (2D / 3D)', () => select({ kind: 'char' })), ...all.map((n) => button(n.dataset.editLabel ?? n.dataset.edit!, () => { n.scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => select({ kind: 'el', id: n.dataset.edit!, el: n }), 350); }))))));
+    } else {
+      side.append(el('div', { class: 'ed-side__head' }, el('b', { text: sel.kind === 'el' ? (sel.el.dataset.editLabel ?? sel.id) : 'Character' }), button('✕', () => select(null), 'ed-mini')));
+      side.append(sel.kind === 'el' ? textInspector(sel) : (() => { const p = characterPanel(ctx); return p; })());
+    }
+    side.scrollTop = keep;
+  }
+  // refresh the character panel when the model finishes loading
+  new MutationObserver(() => { if (sel?.kind === 'char' && !side.contains(document.activeElement)) renderSide(); }).observe(stage(), { attributes: true, attributeFilter: ['data-model3d'] });
+  // the "current page" in the character panel follows scrolling
+  let lastScene = scene();
+  new MutationObserver(() => { if (scene() !== lastScene) { lastScene = scene(); if (sel?.kind === 'char' && !side.contains(document.activeElement)) renderSide(); } }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-scene'] });
+
+  renderSide(); refreshBar();
+  (window as any).__editor = { ctx, select, close: closeShading, writeSession };
+}

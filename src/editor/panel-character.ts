@@ -1,0 +1,212 @@
+import { defaultFx, SECTIONS, type Binding, type Fx, type MediaItem } from '../lib/layout';
+import { kindOf } from '../lib/media';
+import type { Ctx } from './ctx';
+import { codeBox } from './code-box';
+import { el } from './dom';
+import { button, checkField, dropZone, hint, numField, rangeField, section, selectField } from './fields';
+
+type Tab = '2d' | '3d';
+let tab: Tab = '2d';
+let mediaSection = '';
+
+const EFFECTS: { value: Fx['enter']; label: string }[] = [
+  { value: 'none', label: 'None' }, { value: 'fade', label: 'Fade' }, { value: 'slide-up', label: 'Slide up' }, { value: 'slide-left', label: 'Slide from left' },
+  { value: 'slide-right', label: 'Slide from right' }, { value: 'zoom', label: 'Zoom' }, { value: 'blur', label: 'Blur' },
+];
+export const TRIGGERS: { value: string; label: string }[] = [
+  { value: 'idle', label: 'Default (plays when nothing else does)' },
+  ...SECTIONS.map((s) => ({ value: `section:${s.id}`, label: `Enter page: ${s.label}` })),
+  { value: 'idle-after-10s', label: 'No input for 10 s (e.g. cross arms)' },
+  { value: 'active', label: 'Visitor moves again' },
+  { value: 'click', label: 'Visitor clicks' },
+  { value: 'enter-3d', label: 'Switch to 3D mode' },
+  { value: 'animation-end', label: 'An animation finishes' },
+];
+
+export function characterPanel(ctx: Ctx): HTMLElement {
+  const root = el('div', { class: 'ed-panel' });
+  const scene = ctx.scene();
+  if (!mediaSection) mediaSection = scene;
+  root.append(
+    el('div', { class: 'ed-tabs' },
+      el('button', { type: 'button', class: tab === '2d' ? 'is-on' : '', text: 'Hero 2D', onClick: () => { tab = '2d'; ctx.rerender(); } }),
+      el('button', { type: 'button', class: tab === '3d' ? 'is-on' : '', text: 'Hero 3D', onClick: () => { tab = '3d'; ctx.rerender(); } })),
+    el('div', { class: 'ed-actions' }, el('span', { class: 'ed-hint', text: 'Preview on the page:' }), button('2D', () => document.querySelector<HTMLElement>('[data-character-mode-option="2d"]')?.click()), button('3D', () => document.querySelector<HTMLElement>('[data-character-mode-option="3d"]')?.click())),
+    placement(ctx),
+  );
+  root.append(tab === '2d' ? hero2d(ctx) : hero3d(ctx));
+  return root;
+}
+
+function placement(ctx: Ctx) {
+  const scene = ctx.scene();
+  const c = ctx.layout.character[scene] ?? {};
+  const label = SECTIONS.find((s) => s.id === scene)?.label ?? scene;
+  const set = (k: 'x' | 'y' | 'scale' | 'rot') => (v: number) => ctx.commit((l) => { (l.character[scene] ??= {})[k] = v; }, { geo: true, coalesce: `char-${k}` });
+  return section(`Position on page “${label}”`,
+    hint('Drag the box on the character, or type values. Every page keeps its own placement.'),
+    numField('X', c.x ?? 0, set('x'), { unit: 'px' }), numField('Y', c.y ?? 0, set('y'), { unit: 'px' }),
+    numField('Scale', c.scale ?? 1, set('scale'), { step: 0.05, min: 0.1, max: 4 }), numField('Rotate', c.rot ?? 0, set('rot'), { unit: '°' }),
+    button('Reset position', () => { ctx.commit((l) => { delete l.character[scene]; }, { geo: true }); ctx.rerender(); }));
+}
+
+/* ───────────── 2D ───────────── */
+function hero2d(ctx: Ctx) {
+  const wrap = el('div');
+  const sec = mediaSection;
+  const list = ctx.layout.hero2d.media[sec] ?? [];
+  const fx: Fx = { ...defaultFx(), ...(ctx.layout.hero2d.fx[sec] ?? ctx.layout.hero2d.fx.all ?? {}) };
+  const setFx = (patch: Partial<Fx>) => ctx.commit((l) => { l.hero2d.fx[sec] = { ...defaultFx(), ...(l.hero2d.fx[sec] ?? l.hero2d.fx.all ?? {}), ...patch }; }, { coalesce: 'fx' });
+
+  const items = el('div', { class: 'ed-media' });
+  list.forEach((m, i) => {
+    const thumb = m.type === 'video' ? el('video', { src: m.url, muted: true, preload: 'metadata' }) : el('img', { src: m.url, alt: '' });
+    items.append(el('div', { class: 'ed-media__item' }, thumb,
+      el('span', { class: 'ed-media__name', text: m.label || m.url.split('/').pop() || '' }),
+      el('span', { class: 'ed-media__act' },
+        el('button', { type: 'button', title: 'Show on page', text: '👁', onClick: () => { const rt = ctx.rt; document.getElementById(sectionAnchor(sec))?.scrollIntoView({ behavior: 'smooth' }); rt.hero.api.setMedia(i); } }),
+        el('button', { type: 'button', title: 'Move up', text: '↑', disabled: i === 0, onClick: () => move(ctx, sec, i, -1) }),
+        el('button', { type: 'button', title: 'Move down', text: '↓', disabled: i === list.length - 1, onClick: () => move(ctx, sec, i, 1) }),
+        el('button', { type: 'button', title: 'Remove', text: '✕', onClick: () => { ctx.commit((l) => { l.hero2d.media[sec].splice(i, 1); }); ctx.rerender(); } }))));
+  });
+
+  wrap.append(
+    section('Picture or video for this page',
+      selectField('Page', sec, SECTIONS.map((s) => ({ value: s.id, label: s.label })), (v) => { mediaSection = v; ctx.rerender(); }),
+      list.length ? items : hint('Nothing imported here yet — the built-in 2D picture is used.'),
+      dropZone({
+        accept: 'image/*,video/mp4,video/webm', multiple: true, title: 'Drop images or videos here', sub: 'PNG · JPG · WEBP (transparent PNG works best) · MP4/WEBM ≤ 50 MB',
+        onFiles: async (files) => {
+          for (const f of files) {
+            try {
+              ctx.status(`Uploading ${f.name}…`);
+              const url = await ctx.upload(f, 'hero');
+              const item: MediaItem = { url, type: f.type.startsWith('video') || kindOf(url) === 'video' ? 'video' : 'image', label: f.name };
+              ctx.commit((l) => { (l.hero2d.media[sec] ??= []).push(item); });
+            } catch (e) { ctx.status((e as Error).message, true); return; }
+          }
+          ctx.status('Imported ✓'); ctx.rerender();
+        },
+      }),
+      hint('The first item is shown. Use the code box below (or ↑ ↓) to switch to the next one.')),
+    section('Effects',
+      selectField('Appear', fx.enter, EFFECTS, (v) => setFx({ enter: v })),
+      selectField('Disappear', fx.exit, EFFECTS, (v) => setFx({ exit: v })),
+      rangeField('Soft edge', fx.edge, (v) => setFx({ edge: v }), { min: 0, max: 100, step: 1 }, (n) => `${n}%`),
+      rangeField('Duration', fx.duration, (v) => setFx({ duration: v }), { min: 200, max: 2400, step: 20 }, (n) => `${n} ms`),
+      rangeField('Slide distance', fx.distance, (v) => setFx({ distance: v }), { min: 0, max: 240, step: 4 }, (n) => `${n}px`),
+      checkField('Use these effects for every page', !!ctx.layout.hero2d.fx.all && !ctx.layout.hero2d.fx[sec], (on) => { ctx.commit((l) => { if (on) { l.hero2d.fx.all = { ...fx }; delete l.hero2d.fx[sec]; } else { l.hero2d.fx[sec] = { ...fx }; } }); }),
+      hint('“Appear / Disappear” play when the picture changes as you scroll between pages (appear-on-scroll). Soft edge fades the picture border into the dark background.')),
+    codeBox({
+      title: 'Code (TypeScript) — switch pictures',
+      intro: 'Runs on the public page. Use it to change to the next picture on the same page, on a timer, on scroll or when the visitor is idle.',
+      api: [
+        'hero.section            // current page: hero | works | services | character | contact',
+        'hero.scroll             // 0 → 1 page progress',
+        'hero.idle               // true after 10 s without input',
+        'hero.media(section?)    // list of { url, type, label }',
+        'hero.setMedia(i | url)  // show an item of the current page',
+        'hero.next()  hero.prev()',
+        "hero.on('section' | 'idle' | 'active' | 'scroll' | 'mouse' | 'click' | 'tick', fn)",
+        'hero.after(ms, fn)  hero.every(ms, fn)',
+      ],
+      examples: [
+        { label: 'Next picture every 6 seconds', code: '// cycle the pictures of the current page\nhero.every(6000, () => hero.next());' },
+        { label: 'Next picture when entering Works', code: "hero.on('section', (s: string) => {\n  if (s === 'works') hero.next();\n});" },
+        { label: 'Swap picture while idle', code: "hero.on('idle', () => hero.setMedia(1));\nhero.on('active', () => hero.setMedia(0));" },
+        { label: 'Swap picture past half the page', code: "hero.on('scroll', (p: number) => hero.setMedia(p > 0.5 ? 1 : 0));" },
+      ],
+      ts: ctx.layout.hero2d.script.ts, onStatus: ctx.status,
+      onApply: (ts, js) => { ctx.commit((l) => { l.hero2d.script = { ts, js }; }); ctx.rt.set(ctx.layout, { script: true }); },
+    }),
+  );
+  return wrap;
+}
+const sectionAnchor = (s: string) => ({ hero: 'hero', works: 'selected-work', services: 'services', character: 'character', contact: 'contact' }[s] ?? 'hero');
+function move(ctx: Ctx, sec: string, i: number, d: number) {
+  ctx.commit((l) => { const a = l.hero2d.media[sec]; [a[i], a[i + d]] = [a[i + d], a[i]]; });
+  ctx.rerender();
+}
+
+/* ───────────── 3D ───────────── */
+function hero3d(ctx: Ctx) {
+  const h = ctx.layout.hero3d;
+  const c3 = ctx.rt.char3d;
+  const clips = new Set<string>([...(c3?.clips.keys() ?? []), ...h.animations.map((a) => a.name)]);
+  const clipOpts = [{ value: '', label: '— none —' }, ...[...clips].map((n) => ({ value: n, label: n }))];
+  const stageState = document.querySelector<HTMLElement>('[data-character-stage]')?.dataset.model3d ?? '';
+
+  const bindings = el('div', { class: 'ed-bind' });
+  h.bindings.forEach((b, i) => {
+    const sel = (opts: { value: string; label: string }[], v: string, set: (v: string) => void) => {
+      const s = el('select', { class: 'ed-input' }, ...opts.map((o) => el('option', { value: o.value, text: o.label, selected: o.value === v })));
+      s.addEventListener('change', () => set(s.value)); return s;
+    };
+    bindings.append(el('div', { class: 'ed-bind__row' },
+      sel(TRIGGERS, b.trigger, (v) => ctx.commit((l) => { l.hero3d.bindings[i].trigger = v; })),
+      sel(clipOpts, b.animation, (v) => ctx.commit((l) => { l.hero3d.bindings[i].animation = v; })),
+      sel([{ value: 'repeat', label: 'Loop' }, { value: 'once', label: 'Play once' }, { value: 'pingpong', label: 'Ping-pong' }], b.loop ?? 'repeat', (v) => ctx.commit((l) => { l.hero3d.bindings[i].loop = v as Binding['loop']; })),
+      el('button', { type: 'button', class: 'ed-mini', title: 'Remove', text: '✕', onClick: () => { ctx.commit((l) => { l.hero3d.bindings.splice(i, 1); }); ctx.rerender(); } })));
+  });
+
+  const anims = el('div', { class: 'ed-media' });
+  h.animations.forEach((a, i) => anims.append(el('div', { class: 'ed-media__item is-anim' },
+    el('span', { class: 'ed-media__name', text: a.name }),
+    el('span', { class: 'ed-media__act' },
+      el('button', { type: 'button', title: 'Preview', text: '▶', onClick: () => ctx.rt.char3d?.play(a.name, a.loop) }),
+      el('button', { type: 'button', title: 'Remove', text: '✕', onClick: () => { ctx.commit((l) => { l.hero3d.animations.splice(i, 1); }); ctx.rerender(); } })))));
+
+  return el('div', {},
+    section('Character model (GLB)',
+      h.modelUrl ? el('p', { class: 'ed-hint is-ok', text: `Model: ${h.modelUrl.split('/').pop()} · ${stageState === 'ready' ? 'loaded' : stageState === 'loading' ? 'loading…' : stageState === 'error' ? 'could not load' : 'not loaded'}` }) : hint('No model yet. The 2D picture stays until you import one.'),
+      dropZone({
+        accept: '.glb', title: 'Drop the character .glb here', sub: 'Export from Blender as glTF Binary (.glb) · bake complex nodes to textures first',
+        onFiles: async ([f]) => {
+          if (!/\.glb$/i.test(f.name)) { ctx.status('Please export a single .glb file (glTF Binary).', true); return; }
+          try { ctx.status(`Uploading ${f.name}…`); const url = await ctx.upload(f, 'models'); ctx.commit((l) => { l.hero3d.modelUrl = url; l.hero3d.materials = {}; }); ctx.status('Model imported ✓'); ctx.rerender(); } catch (e) { ctx.status((e as Error).message, true); }
+        },
+      }),
+      h.modelUrl ? el('div', { class: 'ed-actions' }, button('Open shading & lighting window', () => ctx.openShading(), 'is-primary'), button('Remove model', () => { ctx.commit((l) => { l.hero3d.modelUrl = ''; }); ctx.rerender(); })) : null),
+    section('Look at cursor',
+      checkField('Head follows the mouse cursor', h.lookAt.enabled, (v) => ctx.commit((l) => { l.hero3d.lookAt.enabled = v; })),
+      rangeField('Strength', h.lookAt.strength, (v) => ctx.commit((l) => { l.hero3d.lookAt.strength = v; }, { coalesce: 'look' }), { min: 0, max: 1.5, step: 0.05 }),
+      hint('Turns the head bone toward the visitor’s cursor on top of whatever animation plays. Needs a bone named “Head”. Eyes need their own bones/shape keys.')),
+    section('Animations for this page',
+      h.animations.length ? anims : hint(clips.size ? `Clips found inside the model: ${[...clips].join(', ')}` : 'Import clips (e.g. Idle, Wave, Cross arms) from separate .glb files, or keep them inside the character .glb.'),
+      dropZone({
+        accept: '.glb', multiple: true, title: 'Drop animation .glb files', sub: 'Same skeleton/bone names as the character · one clip per file is named after the file',
+        onFiles: async (files) => {
+          for (const f of files) {
+            try { ctx.status(`Uploading ${f.name}…`); const url = await ctx.upload(f, 'animations'); const name = f.name.replace(/\.glb$/i, '').replace(/[^\w\- ]+/g, '_'); ctx.commit((l) => { l.hero3d.animations.push({ name, url, loop: 'repeat' }); }); }
+            catch (e) { ctx.status((e as Error).message, true); return; }
+          }
+          ctx.status('Animations imported ✓'); ctx.rerender();
+        },
+      })),
+    section('When to play which motion',
+      hint('Each row: trigger → animation → loop mode. Examples: “Enter page: About → Wave → Play once”, “No input for 10 s → Cross arms → Loop”.'),
+      bindings,
+      el('div', { class: 'ed-actions' },
+        button('+ Add row', () => { ctx.commit((l) => { l.hero3d.bindings.push({ trigger: 'click', animation: '', loop: 'once' }); }); ctx.rerender(); }),
+        button('+ Cross arms after 10 s', () => { ctx.commit((l) => { l.hero3d.bindings.push({ trigger: 'idle-after-10s', animation: '', loop: 'repeat' }); }); ctx.rerender(); }))),
+    codeBox({
+      title: 'Code (TypeScript) — motion logic',
+      intro: 'For rules the table cannot express: chains, conditions, one-shot then back to idle, per-page loops.',
+      api: [
+        'char.animations()            // names of every available clip',
+        "char.play(name, 'repeat' | 'once' | 'pingpong')",
+        'char.stop()   char.current   // current clip name',
+        "char.on(trigger, fn)         // same triggers as the table + 'animation-end'",
+        "char.setLoop(trigger, loop)  // override a table row’s loop",
+        'char.lookAt(true | false, strength?)',
+      ],
+      examples: [
+        { label: 'One-shot, then back to Idle', code: "char.on('click', () => char.play('Wave', 'once'));\nchar.on('animation-end', () => char.play('Idle', 'repeat'));" },
+        { label: 'Different motion per page', code: "char.on('section:works', () => char.play('Walk', 'repeat'));\nchar.on('section:character', () => char.play('Turn', 'once'));" },
+        { label: 'Stop head tracking on Contact', code: "char.on('section:contact', () => char.lookAt(false));\nchar.on('section:hero', () => char.lookAt(true, 0.6));" },
+      ],
+      ts: h.script.ts, onStatus: ctx.status,
+      onApply: (ts, js) => { ctx.commit((l) => { l.hero3d.script = { ts, js }; }); ctx.rt.set(ctx.layout, { script: true }); (ctx.rt as any).runScript3d?.(); },
+    }),
+  );
+}

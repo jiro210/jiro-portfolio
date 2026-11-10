@@ -41,9 +41,9 @@ const characterStatus = locale === 'vi'
 
   <section class="hero frame scene-hero" id="hero" aria-labelledby="hero-title" data-motion-section="hero">
     <div class="hero-copy">
-      <h1 id="hero-title" class="display" data-reveal><span class="fragment">Visual<br /><em>Beyond Reality</em></span></h1>
-      <p class="hero-roles" data-reveal data-reveal-delay="1">{locale === 'vi' ? 'Nghệ sĩ 3D • Animation • Cinematic' : '3D Artist • Animation • Cinematic'}</p>
-      <p class="hero-intro" data-reveal data-reveal-delay="2">{locale === 'vi' ? <span class="fragment">“He hears colors.” <strong>@jiro</strong> hiện nhận các yêu cầu liên quan đến 3D.</span> : <span class="fragment">“He hears colors.” <strong>@jiro</strong> is open to 3D-related requests.</span>}</p>
+      <h1 id="hero-title" class="display" data-reveal data-edit="hero.title" data-edit-type="text" data-edit-label="Hero title"><span class="fragment">Visual<br /><em>Beyond Reality</em></span></h1>
+      <p class="hero-roles" data-edit="hero.roles" data-edit-type="text" data-edit-label="Hero roles" data-reveal data-reveal-delay="1">{locale === 'vi' ? 'Nghệ sĩ 3D • Animation • Cinematic' : '3D Artist • Animation • Cinematic'}</p>
+      <p class="hero-intro" data-edit="hero.intro" data-edit-type="text" data-edit-label="Hero intro" data-reveal data-reveal-delay="2">{locale === 'vi' ? <span class="fragment">“He hears colors.” <strong>@jiro</strong> hiện nhận các yêu cầu liên quan đến 3D.</span> : <span class="fragment">“He hears colors.” <strong>@jiro</strong> is open to 3D-related requests.</span>}</p>
     </div>
 
     <div class="hero-character-controls" data-reveal="fade">
@@ -56,7 +56,7 @@ const characterStatus = locale === 'vi'
 
   <section class="section frame scene-chapter scene-chapter--works" id="selected-work" aria-labelledby="work-heading" data-motion-section="works">
     <div class="section-heading scene-heading" data-reveal>
-      <div><h2 id="work-heading" class="display">{locale === 'vi' ? 'Tác phẩm' : 'My Works'}</h2>
+      <div><h2 id="work-heading" class="display" data-edit="works.title" data-edit-type="text" data-edit-label="Works title">{locale === 'vi' ? 'Tác phẩm' : 'My Works'}</h2>
         <p>{locale === 'vi' ? 'Các khung đang là ảnh minh họa; tác phẩm thật sẽ xuất hiện khi được duyệt.' : 'These frames are placeholders; approved artwork will replace them.'}</p></div>
         <a class="button" href="https://linktr.ee/jiro210" target="_blank" rel="noreferrer">{locale === 'vi' ? 'Xem thêm trên Linktree' : 'More on Linktree'} <span class="arrow" aria-hidden="true">↗</span></a>
       </div>
@@ -65,8 +65,8 @@ const characterStatus = locale === 'vi'
 
   <section class="section frame scene-chapter scene-chapter--services" id="services" aria-labelledby="services-heading" data-motion-section="services">
     <div class="section-heading scene-heading" data-reveal>
-      <div><h2 id="services-heading" class="display">{locale === 'vi' ? <span class="fragment">Dịch vụ<br /><em>&amp; Báo giá</em></span> : <span class="fragment">Commission<br /><em>&amp; Pricing</em></span>}</h2>
-        <p>{locale === 'vi' ? 'Báo giá theo brief, mức độ hoàn thiện và sản phẩm bàn giao.' : 'Pricing is shaped by your brief, level of finish and deliverables.'}</p>
+      <div><h2 id="services-heading" class="display" data-edit="services.title" data-edit-type="text" data-edit-label="Pricing title">{locale === 'vi' ? <span class="fragment">Dịch vụ<br /><em>&amp; Báo giá</em></span> : <span class="fragment">Commission<br /><em>&amp; Pricing</em></span>}</h2>
+        <p data-edit="services.text" data-edit-type="text" data-edit-label="Pricing text">{locale === 'vi' ? 'Báo giá theo brief, mức độ hoàn thiện và sản phẩm bàn giao.' : 'Pricing is shaped by your brief, level of finish and deliverables.'}</p>
         <a class="button button--bright" href={href('/contact')}>{locale === 'vi' ? 'Nhận báo giá' : 'Get a Quote'} <span class="arrow" aria-hidden="true">→</span></a>
       </div>
     </div>
@@ -83,8 +83,8 @@ const characterStatus = locale === 'vi'
       </div>
       <div class="full-body-section__copy" data-reveal>
         <span class="eyebrow">@JIRO · VIETNAM</span>
-        <h2 id="full-body-title" class="display">{locale === 'vi' ? <span class="fragment">Về<br /><em>tôi.</em></span> : <span class="fragment">About<br /><em>Me.</em></span>}</h2>
-        <p>{locale === 'vi' ? 'Nghệ sĩ 3D độc lập tại Việt Nam, tập trung vào tạo hình nhân vật, animation và trải nghiệm hình ảnh giàu cảm xúc.' : 'An independent 3D artist based in Vietnam, creating character work, animation and immersive visual experiences.'}</p>
+        <h2 id="full-body-title" class="display" data-edit="about.title" data-edit-type="text" data-edit-label="About title">{locale === 'vi' ? <span class="fragment">Về<br /><em>tôi.</em></span> : <span class="fragment">About<br /><em>Me.</em></span>}</h2>
+        <p data-edit="about.text" data-edit-type="text" data-edit-label="About text">{locale === 'vi' ? 'Nghệ sĩ 3D độc lập tại Việt Nam, tập trung vào tạo hình nhân vật, animation và trải nghiệm hình ảnh giàu cảm xúc.' : 'An independent 3D artist based in Vietnam, creating character work, animation and immersive visual experiences.'}</p>
         <CharacterModeSwitch locale={locale} compact />
         <p class="character-state-note" data-character-status data-status-3d={characterStatus.threeD} data-status-2d-ready={characterStatus.twoD} aria-live="polite">{characterStatus.twoD}</p>
         
@@ -103,8 +103,8 @@ const characterStatus = locale === 'vi'
     <div class="contact-ending__inner frame">
       <div class="contact-ending__copy" data-reveal>
         <span class="eyebrow">07 / {locale === 'vi' ? 'CẢM ƠN BẠN ĐÃ GHÉ THĂM' : 'THANKS FOR VISITING'}</span>
-        <h2 id="contact-ending-title" class="display">{locale === 'vi' ? <span class="fragment">Cùng tạo<br /><em>nên điều khác biệt.</em></span> : <span class="fragment">Let’s Work<br /><em>Together.</em></span>}</h2>
-        <p>{locale === 'vi' ? 'Mang ý tưởng của bạn vào một thế giới hình ảnh riêng.' : 'Bring your idea to life in a world of its own.'}</p>
+        <h2 id="contact-ending-title" class="display" data-edit="contact.title" data-edit-type="text" data-edit-label="Contact title">{locale === 'vi' ? <span class="fragment">Cùng tạo<br /><em>nên điều khác biệt.</em></span> : <span class="fragment">Let’s Work<br /><em>Together.</em></span>}</h2>
+        <p data-edit="contact.text" data-edit-type="text" data-edit-label="Contact text">{locale === 'vi' ? 'Mang ý tưởng của bạn vào một thế giới hình ảnh riêng.' : 'Bring your idea to life in a world of its own.'}</p>
         <a class="button button--bright" href={href('/contact')}>{locale === 'vi' ? 'Gửi brief cho Jiro' : 'Send Jiro a brief'} <span class="arrow" aria-hidden="true">↗</span></a>
       </div>
       <span class="contact-ending__coordinate" aria-hidden="true">@JIRO · VISUAL BEYOND REALITY</span>

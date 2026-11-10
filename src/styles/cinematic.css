@@ -534,3 +534,27 @@ html:lang(vi) [style*="uppercase"], html:lang(vi) .eyebrow { text-transform: non
 .cursor-trail { position: fixed; inset: 0; z-index: 299; width: 100vw; height: 100vh; pointer-events: none; }
 @media (pointer: coarse) { .cursor-trail { display: none; } }
 html.wc-open .scene-rail, html.wc-open .scene-rail__progress { opacity: 0; pointer-events: none; transition: opacity .3s; }
+
+/* ── Visual-editor hooks: placement, video layer, 3D canvas ── */
+.character-stage__portrait {
+  translate: var(--ed-x, 0px) var(--ed-y, 0px);
+  scale: var(--ed-s, 1);
+  rotate: var(--ed-r, 0deg);
+  -webkit-mask-image: radial-gradient(ellipse at 50% 50%, #000 var(--mask-in, 60%), transparent 100%), linear-gradient(180deg, transparent 0%, #000 8%, #000 88%, transparent 100%);
+  mask-image: radial-gradient(ellipse at 50% 50%, #000 var(--mask-in, 60%), transparent 100%), linear-gradient(180deg, transparent 0%, #000 8%, #000 88%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+}
+.character-stage__video { background: transparent; }
+.character-stage[data-hero-video="on"] .character-stage__portrait[data-character-portrait] { opacity: 0 !important; }
+.character-stage__model {
+  position: absolute; top: 51%; right: 2%; z-index: 1; width: min(64vw, 780px); height: min(92svh, 1120px);
+  translate: var(--ed-x, 0px) calc(-50% + var(--ed-y, 0px)); scale: var(--ed-s, 1); rotate: var(--ed-r, 0deg);
+  opacity: 0; pointer-events: none; transition: opacity .6s ease;
+}
+.character-stage[data-character-mode="3d"][data-model3d="ready"] .character-stage__model { opacity: 1; }
+.character-stage[data-character-mode="3d"][data-model3d="ready"] .character-stage__portrait,
+.character-stage[data-character-mode="3d"][data-model3d="ready"] .character-stage__model-pending { opacity: 0 !important; }
+.character-stage[data-character-mode="3d"][data-model3d="loading"] .character-stage__model-pending::after { content: ' · loading'; }
+.character-stage[data-character-section="character"] .character-stage__model { right: 9%; width: min(36vw, 540px); height: 90svh; }
+@media (max-width: 899px) { .character-stage__model { right: -7%; width: 77vw; height: 78svh; top: 52%; } }

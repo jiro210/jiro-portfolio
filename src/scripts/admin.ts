@@ -175,6 +175,8 @@ async function enter() {
   renderWorks();
   fillCharacter(settings.character);
   show(true);
+  // The visual editor (the public page itself) is the main admin now; the table dashboard stays at /admin?legacy=1.
+  if (!new URLSearchParams(location.search).has('legacy')) location.replace('/?edit=1');
 }
 const loginError = (text: string) => { const el = $('[data-login-error]'); el.textContent = text; el.hidden = !text; };
 

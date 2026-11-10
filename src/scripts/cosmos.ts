@@ -385,89 +385,112 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
     planets.push({ holder, mesh, ndc, z, par, spin: rnd(0.02, 0.05) });
   };
   // [screen x, y in -1..1], depth, size as a fraction of the half-screen height
-  addPlanet([-0.95, 0.74], -140, 0.19, planetMat(0, '#8a74a8', '#4d3d6b', '#c7b6dc', '#cdb8f0', [0.9, 0.3, 0.5], 1.2), 0.5, false, '#9a86e0', [0.9, 0.3, 0.5]);
-  addPlanet([-0.6, -0.82], -110, 0.08, planetMat(1, '#2d3b5c', '#6b86b8', '#9bb3dd', '#a9c3ff', [0.8, 0.6, 0.5], 3.1), 1.1, false, '#6f9aff', [0.8, 0.6, 0.5]);
+  addPlanet([-1.1, 1.0], -140, 0.8, planetMat(0, '#8a74a8', '#4d3d6b', '#c7b6dc', '#cdb8f0', [0.9, 0.3, 0.5], 1.2), 0.5, false, '#9a86e0', [0.9, 0.3, 0.5]);
+  addPlanet([-0.62, -0.9], -110, 0.05, planetMat(1, '#2d3b5c', '#6b86b8', '#9bb3dd', '#a9c3ff', [0.8, 0.6, 0.5], 3.1), 1.1, false, '#6f9aff', [0.8, 0.6, 0.5]);
   if (!weak) {
-    addPlanet([0.93, 0.7], -175, 0.1, planetMat(0, '#cbb89a', '#8d7a68', '#e8dcc6', '#efe3ff', [-0.8, 0.3, 0.5], 5.4), 0.3, true, '#e6d2ff', [-0.8, 0.3, 0.5]);
-    addPlanet([0.97, -0.8], -125, 0.055, planetMat(1, '#6b3a34', '#b0654f', '#d99a7c', '#f0b3d0', [-0.7, 0.5, 0.5], 8.7), 0.7, false, '#ff9a7a', [-0.7, 0.5, 0.5]);
+    addPlanet([0.96, 0.78], -175, 0.14, planetMat(0, '#cbb89a', '#8d7a68', '#e8dcc6', '#efe3ff', [-0.8, 0.3, 0.5], 5.4), 0.3, true, '#e6d2ff', [-0.8, 0.3, 0.5]);
+    addPlanet([1.02, -1.0], -125, 0.36, planetMat(1, '#6b3a34', '#b0654f', '#d99a7c', '#f0b3d0', [-0.7, 0.5, 0.5], 8.7), 0.7, false, '#ff9a7a', [-0.7, 0.5, 0.5]);
   }
-  /* ── 5. A bright "realistic" star streaks in from outside the frame every 4–5 s, trailing particles ── */
-  const TRAIL = 56;
-  const sp2 = new Float32Array((TRAIL + 2) * 3);
-  const sa = new Float32Array(TRAIL + 2);
-  const ssz = new Float32Array(TRAIL + 2);
-  const shootGeo = new THREE.BufferGeometry();
-  shootGeo.setAttribute('position', new THREE.BufferAttribute(sp2, 3));
-  shootGeo.setAttribute('aAlpha', new THREE.BufferAttribute(sa, 1));
-  shootGeo.setAttribute('aSize', new THREE.BufferAttribute(ssz, 1));
-  const shootMat = new THREE.ShaderMaterial({
+  /* ── 5. Comets: bright heads with long, soft, fanned-out tails. They fly in from outside the frame, slow
+        down toward the middle, dim and vanish over 7–15 s. A new one appears every 1–4 s (random). ── */
+  const COMETS = 6;
+  const TAIL = 150;
+  const PER = TAIL + 2; // 2 head points (halo + core) + tail
+  const cp = new Float32Array(COMETS * PER * 3);
+  const ca = new Float32Array(COMETS * PER);
+  const cs = new Float32Array(COMETS * PER);
+  const ct = new Float32Array(COMETS * PER);
+  const cometGeo = new THREE.BufferGeometry();
+  cometGeo.setAttribute('position', new THREE.BufferAttribute(cp, 3));
+  cometGeo.setAttribute('aAlpha', new THREE.BufferAttribute(ca, 1));
+  cometGeo.setAttribute('aSize', new THREE.BufferAttribute(cs, 1));
+  cometGeo.setAttribute('aT', new THREE.BufferAttribute(ct, 1));
+  const cometMat = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
-    uniforms: { uScale: { value: 1 } },
-    vertexShader: `attribute float aAlpha; attribute float aSize; uniform float uScale; varying float vA; varying float vH;
-      void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); vA = aAlpha; vH = aSize > 20.0 ? 1.0 : 0.0; gl_PointSize = aSize * uScale * (24.0 / max(0.5, -mv.z)); gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `varying float vA; varying float vH;
-      void main(){ float d = length(gl_PointCoord - 0.5) * 2.0; float core = pow(smoothstep(1.0, 0.0, d), 2.2);
-        vec3 col = mix(vec3(0.78, 0.82, 1.0), vec3(1.0, 0.97, 0.92), pow(core, 2.0));
-        gl_FragColor = vec4(col, core * vA); }`,
+    uniforms: { uScale: { value: 1 }, uRes: { value: new THREE.Vector2(1, 1) } },
+    vertexShader: `attribute float aAlpha; attribute float aSize; attribute float aT; uniform float uScale; varying float vA; varying float vT;
+      void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); vA = aAlpha; vT = aT; gl_PointSize = aSize * uScale * (24.0 / max(0.5, -mv.z)); gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `varying float vA; varying float vT; uniform vec2 uRes;
+      void main(){ float d = length(gl_PointCoord - 0.5) * 2.0; float soft = pow(smoothstep(1.0, 0.0, d), 1.7);
+        // head is near-white, the tail drifts to teal then to a deep blue-violet
+        vec3 head = vec3(1.0, 0.98, 0.94); vec3 mid = vec3(0.55, 0.95, 0.9); vec3 tail = vec3(0.35, 0.5, 0.95);
+        vec3 col = vT < 0.0 ? head : mix(mix(head, mid, smoothstep(0.0, 0.28, vT)), tail, smoothstep(0.25, 1.0, vT));
+        gl_FragColor = vec4(col, soft * vA); }`,
   });
-  const shootPts = new THREE.Points(shootGeo, shootMat);
-  shootPts.frustumCulled = false;
-  shootPts.visible = false;
-  scene.add(shootPts);
-  const seeds = Array.from({ length: TRAIL }, () => [rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)]);
-  const shoot = { on: false, t: 0, dur: 2.4, from: [0, 0, 0], to: [0, 0, 0] };
-  let nextShoot = 2.5;
-  const spawnShoot = () => {
+  const cometPts = new THREE.Points(cometGeo, cometMat);
+  cometPts.frustumCulled = false;
+  scene.add(cometPts);
+  const tailSeed = Array.from({ length: TAIL }, () => [rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)]);
+  type Comet = { on: boolean; t: number; dur: number; from: number[]; to: number[]; dir: number[]; side: number[]; up: number[]; len: number };
+  const comets: Comet[] = Array.from({ length: COMETS }, () => ({ on: false, t: 0, dur: 10, from: [0, 0, 0], to: [0, 0, 0], dir: [1, 0, 0], side: [0, 1, 0], up: [0, 0, 1], len: 16 }));
+  let nextComet = 1.2;
+  const norm = (v: number[]) => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+  const cross = (a: number[], b: number[]) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const spawnComet = (c: Comet) => {
     const a = rnd(0, Math.PI * 2);
-    shoot.on = true;
-    shoot.t = 0;
-    shoot.dur = rnd(2.0, 2.8);
-    shoot.from = [Math.cos(a) * 30, Math.sin(a) * 19, rnd(-14, -4)];   // outside the frame, close to the viewer
-    shoot.to = [rnd(-5, 5), rnd(-3, 3), rnd(-95, -70)];                  // melts into the middle, far away
-    shootPts.visible = true;
+    c.on = true;
+    c.t = 0;
+    c.dur = rnd(7, 15);
+    c.from = [Math.cos(a) * rnd(34, 46), Math.sin(a) * rnd(20, 28), rnd(-30, -10)]; // just outside the frame
+    c.to = [rnd(-9, 9), rnd(-5, 5), rnd(-78, -50)];                                // melts into the far middle
+    c.dir = norm([c.to[0] - c.from[0], c.to[1] - c.from[1], c.to[2] - c.from[2]]);
+    c.side = norm(cross(c.dir, [0, 1, 0.2]));
+    c.up = norm(cross(c.dir, c.side));
+    c.len = rnd(15, 26);
   };
-  const stepShoot = (dt: number, time: number) => {
+  const stepComets = (dt: number, time: number) => {
     if (reduced) return;
-    if (!shoot.on) {
-      if (time > nextShoot) spawnShoot();
-      return;
+    if (time > nextComet) {
+      const free = comets.find((c) => !c.on);
+      if (free) spawnComet(free);
+      nextComet = time + rnd(1, 4);
     }
-    shoot.t += dt / shoot.dur;
-    const at = (u: number) => {
-      const e = 1 - Math.pow(1 - Math.min(1, Math.max(0, u)), 2.2);
-      return [shoot.from[0] + (shoot.to[0] - shoot.from[0]) * e, shoot.from[1] + (shoot.to[1] - shoot.from[1]) * e, shoot.from[2] + (shoot.to[2] - shoot.from[2]) * e];
-    };
-    const life = Math.min(1, shoot.t);
-    const fadeIn = Math.min(1, life * 6);
-    const fadeOut = 1 - Math.pow(Math.max(0, (life - 0.7) / 0.3), 1.5);
-    const vis = fadeIn * fadeOut;
-    for (let i = 0; i < TRAIL; i += 1) {
-      const u = shoot.t - (i + 1) * 0.011;
-      const q = at(u);
-      const spread = (i / TRAIL) * 0.55;
-      sp2[(i + 2) * 3] = q[0] + seeds[i][0] * spread;
-      sp2[(i + 2) * 3 + 1] = q[1] + seeds[i][1] * spread;
-      sp2[(i + 2) * 3 + 2] = q[2] + seeds[i][2] * spread;
-      const k = 1 - i / TRAIL;
-      sa[i + 2] = u < 0 ? 0 : k * k * 0.85 * vis;
-      ssz[i + 2] = 3 + k * 6;
-    }
-    const h = at(shoot.t);
-    for (let j = 0; j < 2; j += 1) {            // 0 = soft halo, 1 = hard core
-      sp2[j * 3] = h[0]; sp2[j * 3 + 1] = h[1]; sp2[j * 3 + 2] = h[2];
-      sa[j] = (j === 0 ? 0.35 : 1) * vis;
-      ssz[j] = j === 0 ? 42 : 12;               // sizes above 20 are the halo
-    }
-    (shootGeo.attributes.position as import('three').BufferAttribute).needsUpdate = true;
-    (shootGeo.attributes.aAlpha as import('three').BufferAttribute).needsUpdate = true;
-    (shootGeo.attributes.aSize as import('three').BufferAttribute).needsUpdate = true;
-    if (shoot.t >= 1.05) {
-      shoot.on = false;
-      shootPts.visible = false;
-      nextShoot = time + rnd(4, 5);
-    }
+    let any = false;
+    comets.forEach((c, ci) => {
+      const base = ci * PER;
+      if (!c.on) {
+        for (let i = 0; i < PER; i += 1) ca[base + i] = 0;
+        return;
+      }
+      any = true;
+      c.t += dt / c.dur;
+      const u = Math.min(1, c.t);
+      const e = 1 - Math.pow(1 - u, 2.6); // fast entry, then it drifts and nearly stops
+      const hx = c.from[0] + (c.to[0] - c.from[0]) * e;
+      const hy = c.from[1] + (c.to[1] - c.from[1]) * e;
+      const hz = c.from[2] + (c.to[2] - c.from[2]) * e;
+      const vis = Math.min(1, u * 9) * Math.pow(1 - Math.pow(u, 1.8), 1.3); // fades in quickly, dims slowly, vanishes at the end
+      const len = c.len * (1 - u * 0.55);                                     // the tail gets shorter as it slows
+      // head: [0] soft halo, [1] hard core
+      for (let j = 0; j < 2; j += 1) {
+        const k = (base + j) * 3;
+        cp[k] = hx; cp[k + 1] = hy; cp[k + 2] = hz;
+        ca[base + j] = (j === 0 ? 0.42 : 1) * vis;
+        cs[base + j] = j === 0 ? 120 : 20;
+        ct[base + j] = -1;
+      }
+      for (let i = 0; i < TAIL; i += 1) {
+        const s = (i + 1) / TAIL;                      // 0 near head → 1 far end of the tail
+        const along = len * Math.pow(s, 1.15);
+        const fan = s * s * len * 0.16 + 0.06;          // the tail fans out and gets hazy toward the end
+        const sd = tailSeed[i];
+        const k = (base + 2 + i) * 3;
+        cp[k] = hx - c.dir[0] * along + (c.side[0] * sd[0] + c.up[0] * sd[1]) * fan + c.dir[0] * sd[2] * 0.4;
+        cp[k + 1] = hy - c.dir[1] * along + (c.side[1] * sd[0] + c.up[1] * sd[1]) * fan + c.dir[1] * sd[2] * 0.4;
+        cp[k + 2] = hz - c.dir[2] * along + (c.side[2] * sd[0] + c.up[2] * sd[1]) * fan + c.dir[2] * sd[2] * 0.4;
+        ca[base + 2 + i] = Math.pow(1 - s, 1.3) * 0.62 * vis;
+        cs[base + 2 + i] = 12 + s * 58;
+        ct[base + 2 + i] = s;
+      }
+      if (c.t >= 1) c.on = false;
+    });
+    cometPts.visible = any;
+    (cometGeo.attributes.position as import('three').BufferAttribute).needsUpdate = true;
+    (cometGeo.attributes.aAlpha as import('three').BufferAttribute).needsUpdate = true;
+    (cometGeo.attributes.aSize as import('three').BufferAttribute).needsUpdate = true;
+    (cometGeo.attributes.aT as import('three').BufferAttribute).needsUpdate = true;
   };
 
   function placePlanets() {
@@ -492,7 +515,7 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
       m.uniforms.uScale.value = scale;
       m.uniforms.uRes.value.set(w * renderer.getPixelRatio(), h * renderer.getPixelRatio());
     }
-    shootMat.uniforms.uScale.value = scale;
+    cometMat.uniforms.uScale.value = scale;
     mwMat.uniforms.uRes.value.set(w * renderer.getPixelRatio(), h * renderer.getPixelRatio());
     placePlanets();
   };
@@ -559,7 +582,7 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
     }
     for (const item of turning) item.obj.rotation.z += dt * item.speed * speed * (reduced ? 0 : 1);
 
-    stepShoot(dt, t);
+    stepComets(dt, t);
 
     // depth parallax for the Milky Way and the planets
     milkyWay.position.x = -pos.x * 2.2;
