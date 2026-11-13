@@ -7,10 +7,12 @@
  *  - Click the centre card → a fixed 16:9 detail view (image or video) opens with a smooth zoom.
  *    Scroll inside it to read the description and open the links.
  */
+import { normalizeUrl } from '../lib/url';
+
 const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const ease = 'cubic-bezier(.2,.8,.2,1)';
 const narrow = window.matchMedia('(max-width: 899px)').matches; // blur filters repaint every frame: too heavy on phones
-const safeUrl = (value: string) => (/^(https?:\/\/|mailto:)/i.test(value.trim()) ? value.trim() : '');
+const safeUrl = (value: string) => normalizeUrl(value);
 
 type WorkLink = { label: string; url: string };
 
@@ -22,8 +24,31 @@ function playable(url: string): { kind: 'iframe' | 'video'; src: string } | null
   if (yt) return { kind: 'iframe', src: `https://www.youtube-nocookie.com/embed/${yt[1]}?autoplay=1&rel=0&modestbranding=1` };
   const vm = u.match(/vimeo\.com\/(?:video\/)?(\d+)/i);
   if (vm) return { kind: 'iframe', src: `https://player.vimeo.com/video/${vm[1]}?autoplay=1` };
+  // Facebook Reels / Watch / video posts / fb.watch short links — played through Facebook's own embed player
+  if (isFacebookVideo(u)) return { kind: 'iframe', src: `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(u)}&show_text=false&autoplay=true&allowfullscreen=true&width=734` };
   if (/\.(mp4|webm|mov|m4v|ogv)(\?|#|$)/i.test(u)) return { kind: 'video', src: u };
   return null;
+}
+
+export function isFacebookVideo(u: string) {
+  return /^https?:\/\/(?:(?:www|web|m|mbasic|business)\.)?(?:facebook\.com|fb\.com)\/(?:reel\/|watch\/?\?|watch\/|[^/?#]+\/videos\/|video\.php|share\/(?:v|r|reel)\/|photo\/?\?|permalink\.php|story\.php|[^/?#]+\/posts\/)/i.test(u) || /^https?:\/\/fb\.watch\//i.test(u);
+}
+
+/** Plain text → nodes, turning bare http(s) links into real, clickable anchors (never HTML injection). */
+function linkify(target: HTMLElement, text: string) {
+  const parts: (Node | string)[] = [];
+  let last = 0;
+  for (const m of text.matchAll(/https?:\/\/[^\s<>"']+/gi)) {
+    const raw = m[0].replace(/[.,;:!?)\]]+$/, '');
+    const at = m.index ?? 0;
+    parts.push(text.slice(last, at));
+    const a = document.createElement('a');
+    a.href = raw; a.target = '_blank'; a.rel = 'noreferrer noopener'; a.textContent = raw;
+    parts.push(a);
+    last = at + raw.length;
+  }
+  parts.push(text.slice(last));
+  target.replaceChildren(...parts);
 }
 
 function mount(root: HTMLElement) {
@@ -210,6 +235,8 @@ function mount(root: HTMLElement) {
     set('[data-wc-lightbox-title]', card.dataset.title ?? '');
     set('[data-wc-lightbox-category]', card.dataset.sample === 'true' ? (root.dataset.sampleLabel ?? '') : (card.dataset.category ?? ''));
     set('[data-wc-lightbox-description]', card.dataset.description ?? '');
+    const descEl = root.querySelector<HTMLElement>('[data-wc-lightbox-description]');
+    if (descEl && card.dataset.description) linkify(descEl, card.dataset.description);
     const list = root.querySelector<HTMLElement>('[data-wc-lightbox-links]')!;
     list.replaceChildren();
     let links: WorkLink[] = [];
@@ -229,6 +256,15 @@ function mount(root: HTMLElement) {
       a.append(arrow);
       li.append(a);
       list.append(li);
+    }
+    // Facebook embeds only play when the owner allows it, so always offer the original post too
+    const vurl = safeUrl(card.dataset.video ?? '');
+    if (vurl && isFacebookVideo(vurl) && !links.some((l) => safeUrl(String(l?.url ?? '')) === vurl)) {
+      const li = document.createElement('li');
+      const a = document.createElement('a');
+      a.href = vurl; a.target = '_blank'; a.rel = 'noreferrer noopener'; a.textContent = 'Facebook ';
+      const arrow = document.createElement('span'); arrow.setAttribute('aria-hidden', 'true'); arrow.textContent = '↗'; a.append(arrow);
+      li.append(a); list.prepend(li);
     }
     list.hidden = !list.childElementCount;
   };

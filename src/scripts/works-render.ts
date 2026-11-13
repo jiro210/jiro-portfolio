@@ -1,5 +1,6 @@
 /** Builds the Works carousel cards from a list of items (never injects HTML: all text via textContent). */
 import type { WorkItem } from '../lib/layout';
+import { normalizeUrl } from '../lib/url';
 
 let last = '';
 export function renderWorks(items: WorkItem[] | null) {
@@ -24,7 +25,7 @@ export function renderWorks(items: WorkItem[] | null) {
       card.dataset.description = String(item.description ?? '');
       card.dataset.image = String(item.image ?? '');
       card.dataset.video = String(item.video ?? '');
-      card.dataset.links = JSON.stringify((Array.isArray(item.links) ? item.links : []).filter((l) => l?.url && /^(https?:\/\/|mailto:)/i.test(l.url)).slice(0, 8));
+      card.dataset.links = JSON.stringify((Array.isArray(item.links) ? item.links : []).map((l) => ({ label: String(l?.label ?? ''), url: normalizeUrl(String(l?.url ?? '')) })).filter((l) => l.url).slice(0, 8));
       card.dataset.sample = 'false';
       const media = document.createElement('span');
       media.className = 'wc__media';

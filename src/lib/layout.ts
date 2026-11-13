@@ -31,6 +31,7 @@ export type Layout = {
   cosmos: { comets: CometCfg };
   elements: Record<string, ElOverride>;
   character: Record<string, { x?: number; y?: number; scale?: number; rot?: number }>;
+  docs: { cv: string; portfolio: string };   // uploaded PDF / image URLs shown by the About buttons
   hero2d: { media: Record<string, MediaItem[]>; fx: Record<string, Fx>; script: { ts: string; js: string } };
   hero3d: { modelUrl: string; animations: Anim[]; bindings: Binding[]; lighting: Lighting; materials: Record<string, MatOverride>; render: string; lookAt: { enabled: boolean; strength: number }; script: { ts: string; js: string } };
 };
@@ -42,7 +43,7 @@ export const defaultFx = (): Fx => ({ enter: 'fade', exit: 'fade', edge: 40, dur
 export const defaultLighting = (): Lighting => ({ exposure: 1, ambient: 0.35, keyIntensity: 2.2, keyColor: '#ffffff', keyAngle: 35, rimIntensity: 1.6, rimColor: '#b9a5ff', fillIntensity: 0.6, envIntensity: 0.7, toneMapping: 'aces' });
 export const emptyLayout = (): Layout => ({
   motion: { mouse: false, scroll: true }, works: { items: null }, pricing: { items: null }, cosmos: { comets: defaultComets() },
-  elements: {}, character: {},
+  elements: {}, character: {}, docs: { cv: '', portfolio: '' },
   hero2d: { media: {}, fx: {}, script: { ts: '', js: '' } },
   hero3d: { modelUrl: '', animations: [], bindings: [{ trigger: 'idle', animation: '', loop: 'repeat' }], lighting: defaultLighting(), materials: {}, render: 'lit', lookAt: { enabled: true, strength: 0.6 }, script: { ts: '', js: '' } },
 });
@@ -55,6 +56,7 @@ export function normalizeLayout(raw: any): Layout {
     works: { items: Array.isArray(l.works?.items) ? l.works.items : null }, pricing: { items: Array.isArray(l.pricing?.items) ? l.pricing.items : null },
     cosmos: { comets: { ...defaultComets(), ...(l.cosmos?.comets ?? {}) } },
     elements: l.elements ?? {}, character: l.character ?? {},
+    docs: { cv: typeof l.docs?.cv === 'string' ? l.docs.cv : '', portfolio: typeof l.docs?.portfolio === 'string' ? l.docs.portfolio : '' },
     hero2d: { media: l.hero2d?.media ?? {}, fx: l.hero2d?.fx ?? {}, script: { ts: l.hero2d?.script?.ts ?? '', js: l.hero2d?.script?.js ?? '' } },
     hero3d: {
       ...base.hero3d, ...(l.hero3d ?? {}),

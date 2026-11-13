@@ -16,7 +16,7 @@ import { readPricingFromDom } from '../scripts/pricing-render';
 import { readWorksFromDom } from '../scripts/works-render';
 import type { Ctx } from './ctx';
 import { clamp, clone, el } from './dom';
-import { button, checkField, colorField, hint, numField, section, selectField, textArea } from './fields';
+import { button, checkField, colorField, dropZone, hint, numField, section, selectField, textArea, textField } from './fields';
 import { closeShading, openShading } from './shading';
 
 type Target = { kind: 'el'; id: string; el: HTMLElement } | { kind: 'char' } | { kind: 'work'; index: number } | { kind: 'price'; index: number } | { kind: 'space' };
@@ -143,7 +143,7 @@ export async function startEditor(rt: LayoutRuntime) {
 
   // while editing, links/buttons on the page must not fire — selecting is what a click means
   const modeSwitch = (t: EventTarget | null) => !!(t as HTMLElement | null)?.closest?.('[data-character-mode-option]');
-  document.addEventListener('click', (e) => { if (!inUi(e.target) && !modeSwitch(e.target)) { e.preventDefault(); e.stopPropagation(); } }, true);
+  document.addEventListener('click', (e) => { if (!inUi(e.target) && !modeSwitch(e.target) && !(e.target as HTMLElement).closest?.('.wc-lightbox a, .dv')) { e.preventDefault(); e.stopPropagation(); } }, true);
   document.addEventListener('pointerdown', (e) => {
     if (inUi(e.target) || modeSwitch(e.target) || e.button !== 0) return;
     e.stopPropagation();
@@ -227,7 +227,20 @@ export async function startEditor(rt: LayoutRuntime) {
         selectField('Weight', String(o.weight ?? ''), [{ value: '', label: 'Default' }, ...['300', '400', '500', '600', '700'].map((w) => ({ value: w, label: w }))], (v) => set({ weight: v ? Number(v) : undefined })),
         colorField('Colour', o.color ?? '#ffffff', (v) => set({ color: v }), () => set({ color: undefined })),
         checkField('Hide this element', !!o.hidden, (v) => set({ hidden: v || undefined }))),
-      transform());
+      docImport(t), transform());
+  }
+  function docImport(t: Extract<Target, { kind: 'el' }>) {
+    const key = t.el.dataset.doc as 'cv' | 'portfolio' | undefined;
+    if (!key) return null;
+    const url = layout.docs[key];
+    const set = (v: string) => ctx.commit((l) => { l.docs[key] = v; });
+    return section(key === 'cv' ? 'CV file' : 'Portfolio file',
+      hint('Import a PDF (or image). Visitors click the button to read it in a zoomable window. The button stays hidden on the public site until a file is set.'),
+      url ? el('p', { class: 'ed-hint', text: `Current: ${decodeURIComponent(url.split('/').pop() ?? url)}` }) : null,
+      dropZone({ accept: 'application/pdf,image/*', title: key === 'cv' ? 'Import CV (PDF)' : 'Import portfolio (PDF)', sub: 'PDF, PNG, JPG or WebP · up to 50 MB',
+        onFiles: async ([f]) => { try { status(`Uploading ${f.name}…`); const u = await uploadMedia(f, 'docs'); set(u); status('File added ✓'); renderSide(); } catch (e) { status((e as Error).message, true); } } }),
+      textField('…or paste a link', url, (v) => set(v.trim()), { placeholder: 'https://…/cv.pdf' }),
+      url ? button('Remove file', () => { set(''); renderSide(); }) : null);
   }
   function renderSide() {
     const keep = side.scrollTop;

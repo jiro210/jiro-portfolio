@@ -1,6 +1,7 @@
 /** Inspector panels for the Works cards, the Pricing cards and the space background. */
 import { defaultComets, type PriceItem, type WorkItem } from '../lib/layout';
 import { ICON_NAMES } from '../scripts/pricing-render';
+import { normalizeUrl } from '../lib/url';
 import type { Ctx } from './ctx';
 import { el } from './dom';
 import { button, dropZone, hint, numField, rangeField, section, selectField, textArea, textField, checkField } from './fields';
@@ -15,7 +16,7 @@ const textToLinks = (text: string): WorkItem['links'] => text.split('\n').map((x
   const [a, ...rest] = line.split('|');
   const url = (rest.length ? rest.join('|') : a).trim();
   return { label: rest.length ? a.trim() : '', url };
-}).filter((l) => /^(https?:\/\/|mailto:)/i.test(l.url));
+}).map((l) => ({ ...l, url: normalizeUrl(l.url) })).filter((l) => l.url);
 
 const listRow = (title: string, active: boolean, o: { onPick: () => void; onUp?: () => void; onDown?: () => void; onDel: () => void }) =>
   el('div', { class: `ed-listrow${active ? ' is-on' : ''}` },
@@ -58,12 +59,12 @@ export function worksPanel(ctx: Ctx): HTMLElement {
         onFiles: async ([f]) => { try { ctx.status(`Uploading ${f.name}…`); const url = await ctx.upload(f, 'works'); set('image')(url); ctx.status('Image added ✓'); ctx.rerender(); } catch (e) { ctx.status((e as Error).message, true); } } }),
       textField('or link', w.image.startsWith('http') ? w.image : '', (v) => set('image')(v.trim()), { placeholder: 'https://…' })),
     section('Video (optional)',
-      hint('YouTube / Vimeo link, a direct .mp4, or upload a short clip (≤ 50 MB).'),
-      textField('Link', w.video, (v) => set('video')(v.trim()), { placeholder: 'https://youtube.com/…' }),
+      hint('Paste a YouTube, Vimeo or Facebook link (Reel, Watch, video post, fb.watch), a direct .mp4, or upload a short clip (≤ 50 MB). Facebook only plays if the video is public and embedding is allowed — a “Facebook ↗” link to the original is added automatically.'),
+      textField('Link', w.video, (v) => set('video')(v.trim()), { placeholder: 'https://facebook.com/reel/… · youtube.com/…' }),
       dropZone({ accept: 'video/mp4,video/webm', title: 'Drop a video file', sub: 'MP4 / WEBM',
         onFiles: async ([f]) => { try { ctx.status(`Uploading ${f.name}…`); const url = await ctx.upload(f, 'works'); set('video')(url); ctx.status('Video added ✓'); ctx.rerender(); } catch (e) { ctx.status((e as Error).message, true); } } })),
     section('Links',
-      hint('One per line:  Label | https://…   (Behance, ArtStation, YouTube…)'),
+      hint('One per line:  Label | https://…   (https:// is added if you leave it out). Links open in a new tab on the website.'),
       textArea(linksToText(w.links), (v) => set('links')(textToLinks(v)), { rows: 4, mono: true, placeholder: 'Behance | https://behance.net/…' })));
   return root;
 }

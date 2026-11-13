@@ -75,6 +75,12 @@ export function applyEl(el: HTMLElement, o: ElOverride | undefined) {
 
 export function applyLayout(layout: Layout) {
   document.querySelectorAll<HTMLElement>('[data-edit]').forEach((el) => applyEl(el, layout.elements[el.dataset.edit!]));
+  document.querySelectorAll<HTMLElement>('.about-doc').forEach((b) => {
+    const url = layout.docs[b.dataset.doc as 'cv' | 'portfolio'] ?? '';
+    b.dataset.docUrl = url;
+    const hide = !url && !document.documentElement.classList.contains('is-editing');
+    if (b.hidden !== hide) b.hidden = hide;
+  });
   renderWorks(layout.works.items);
   renderPricing(layout.pricing.items);
   applyCharacterVars(layout, document.documentElement.dataset.scene ?? 'hero');

@@ -583,3 +583,28 @@ html.wc-open .scene-rail, html.wc-open .scene-rail__progress { opacity: 0; point
   .wc__card { will-change: transform; }
   .wc__stage { contain: layout paint; }
 }
+
+/* About: CV / Portfolio buttons + document window */
+.about-docs { display: flex; flex-wrap: wrap; gap: 12px; margin: 22px 0 6px; }
+.about-doc { cursor: pointer; font: inherit; color: inherit; }
+.about-doc.button--bright { color: #14111a; }
+.about-doc[hidden] { display: none !important; }
+html.is-editing .about-doc[hidden] { display: inline-flex !important; opacity: .55; outline: 1px dashed rgb(185 165 255 / 60%); outline-offset: 4px; }
+html.dv-open { overflow: hidden; }
+.dv { position: fixed; inset: 0; z-index: 300; display: grid; place-items: center; padding: clamp(8px, 3vw, 36px); }
+.dv__backdrop { position: absolute; inset: 0; background: rgb(4 3 8 / 82%); }
+.dv__win { position: relative; display: flex; flex-direction: column; width: min(1040px, 100%); height: 100%; border: 1px solid rgb(226 218 234 / 22%); border-radius: 18px; overflow: hidden; background: #0c0a12; box-shadow: 0 30px 120px rgb(0 0 0 / 70%), 0 0 80px rgb(150 120 255 / 14%); }
+.dv__bar { display: flex; align-items: center; gap: 6px; padding: 10px 12px 10px 18px; border-bottom: 1px solid rgb(226 218 234 / 14%); background: rgb(255 255 255 / 3%); }
+.dv__title { font-weight: 500; font-size: 14px; letter-spacing: .02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dv__spacer { flex: 1; }
+.dv__level { min-width: 48px; text-align: center; font-size: 12px; opacity: .7; font-variant-numeric: tabular-nums; }
+.dv__btn { display: inline-grid; place-items: center; min-width: 36px; height: 36px; padding: 0 10px; border: 1px solid rgb(226 218 234 / 22%); border-radius: 999px; background: rgb(255 255 255 / 4%); color: inherit; font: inherit; font-size: 14px; cursor: pointer; text-decoration: none; }
+.dv__btn:hover, .dv__btn:focus-visible { background: rgb(255 255 255 / 12%); border-color: rgb(185 165 255 / 70%); outline: none; }
+.dv__scroll { flex: 1; overflow: auto; overscroll-behavior: contain; padding: 18px 0 32px; outline: none; background: radial-gradient(ellipse at 50% 0, rgb(120 90 200 / 12%), transparent 60%), #08060d; }
+.dv__pages { display: flex; flex-direction: column; align-items: center; gap: 16px; width: max-content; min-width: 100%; }
+.dv__page { background: #fff; box-shadow: 0 8px 40px rgb(0 0 0 / 55%); flex: none; }
+.dv__page canvas, .dv__img { display: block; }
+.dv__img { max-width: none; box-shadow: 0 8px 40px rgb(0 0 0 / 55%); }
+.dv__msg { padding: 60px 20px; text-align: center; opacity: .75; }
+.dv__msg a { text-decoration: underline; }
+@media (max-width: 640px) { .dv { padding: 0; } .dv__win { border-radius: 0; border: 0; } .dv__title { font-size: 13px; } .dv__btn { min-width: 34px; } }
