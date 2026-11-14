@@ -45,7 +45,7 @@ export const hint = (text: string) => el('p', { class: 'ed-hint', text });
 export const button = (text: string, onClick: (e: Event) => void, cls = '') => el('button', { type: 'button', class: `ed-btn ${cls}`.trim(), text, onClick });
 
 /** Drag-and-drop zone with an Import button (images, video, glb…). */
-export function dropZone(o: { accept: string; multiple?: boolean; title: string; sub: string; onFiles: (files: File[]) => void }) {
+export function dropZone(o: { accept: string; multiple?: boolean; deep?: boolean; title: string; sub: string; onFiles: (files: File[]) => void }) {
   const input = el('input', { type: 'file', accept: o.accept, multiple: !!o.multiple, hidden: true });
   const zone = el('div', { class: 'ed-drop', tabindex: '0', role: 'button', 'aria-label': o.title },
     el('b', { text: o.title }), el('small', { text: o.sub }), el('span', { class: 'ed-btn', text: 'Import file…' }), input);
@@ -56,7 +56,12 @@ export function dropZone(o: { accept: string; multiple?: boolean; title: string;
   input.addEventListener('change', () => { take(input.files); input.value = ''; });
   zone.addEventListener('dragover', (e) => { e.preventDefault(); zone.classList.add('is-over'); });
   zone.addEventListener('dragleave', () => zone.classList.remove('is-over'));
-  zone.addEventListener('drop', (e) => { e.preventDefault(); zone.classList.remove('is-over'); take(e.dataTransfer?.files ?? null); });
+  zone.addEventListener('drop', (e) => {
+    e.preventDefault(); zone.classList.remove('is-over');
+    // folders are only readable from the drop event itself, so start walking them right away
+    if (o.deep && e.dataTransfer) void import('./model-upload').then((m) => m.collectDropped(e.dataTransfer!)).then((files) => { if (files.length) o.onFiles(files); });
+    else take(e.dataTransfer?.files ?? null);
+  });
   return zone;
 }
 

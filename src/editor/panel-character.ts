@@ -1,3 +1,4 @@
+import { normalizeUrl } from '../lib/url';
 import { defaultFx, placementKey, SECTIONS, type Binding, type Fx, type ItemFx, type MediaItem } from '../lib/layout';
 import { kindOf } from '../lib/media';
 import type { Ctx } from './ctx';
@@ -189,17 +190,37 @@ function hero3d(ctx: Ctx) {
       el('button', { type: 'button', title: 'Preview', text: '▶', onClick: () => ctx.rt.char3d?.play(a.name, a.loop) }),
       el('button', { type: 'button', title: 'Remove', text: '✕', onClick: () => { ctx.commit((l) => { l.hero3d.animations.splice(i, 1); }); ctx.rerender(); } })))));
 
+  const importFiles = async (files: File[]) => {
+    try {
+      const { importModelSet } = await import('./model-upload');
+      const set = await importModelSet(files, ctx.upload, ctx.status);
+      ctx.commit((l) => { l.hero3d.modelUrl = set.modelUrl; l.hero3d.files = set.files; l.hero3d.materials = {}; });
+      ctx.status('Model imported ✓'); ctx.rerender();
+    } catch (e) { ctx.status((e as Error).message, true); }
+  };
+  const folderInput = el('input', { type: 'file', hidden: true, multiple: true });
+  folderInput.setAttribute('webkitdirectory', '');
+  folderInput.addEventListener('change', () => { const f = [...(folderInput.files ?? [])]; folderInput.value = ''; if (f.length) void importFiles(f); });
+  const urlInput = el('input', { type: 'text', class: 'ed-input', placeholder: 'https://…/character.glb  (.gltf / .fbx)', value: /^https?:/i.test(h.modelUrl) && !h.modelUrl.includes('/storage/v1/object/public/media/') ? h.modelUrl : '' });
+  const applyUrl = (raw: string) => {
+    const u = normalizeUrl(raw);
+    if (!u || !/\.(glb|gltf|fbx)(\?|#|$)/i.test(u)) { ctx.status('Paste a direct link ending in .glb, .gltf or .fbx', true); return; }
+    ctx.commit((l) => { l.hero3d.modelUrl = u; l.hero3d.files = {}; l.hero3d.materials = {}; });
+    ctx.status('Model link set — loading…'); ctx.rerender();
+  };
+
   return el('div', {},
-    section('Character model (GLB)',
+    section('Character model (GLB · glTF · FBX)',
       h.modelUrl ? el('p', { class: 'ed-hint is-ok', text: `Model: ${h.modelUrl.split('/').pop()} · ${stageState === 'ready' ? 'loaded' : stageState === 'loading' ? 'loading…' : stageState === 'error' ? 'could not load' : 'not loaded'}` }) : hint('No model yet. The 2D picture stays until you import one.'),
+      hint('Drop a .glb, or a .gltf together with its .bin and textures, or an .fbx with its textures. You can drop a whole folder or a .zip. Textures are matched by file name. Draco / Meshopt compressed glTF works too.'),
       dropZone({
-        accept: '.glb', title: 'Drop the character .glb here', sub: 'Export from Blender as glTF Binary (.glb) · bake complex nodes to textures first',
-        onFiles: async ([f]) => {
-          if (!/\.glb$/i.test(f.name)) { ctx.status('Please export a single .glb file (glTF Binary).', true); return; }
-          try { ctx.status(`Uploading ${f.name}…`); const url = await ctx.upload(f, 'models'); ctx.commit((l) => { l.hero3d.modelUrl = url; l.hero3d.materials = {}; }); ctx.status('Model imported ✓'); ctx.rerender(); } catch (e) { ctx.status((e as Error).message, true); }
-        },
+        accept: '.glb,.gltf,.fbx,.bin,.zip,image/*,.tga,.tif,.tiff,.dds', multiple: true, deep: true, title: 'Drop the model, its folder or a .zip', sub: 'GLB · glTF + bin + textures · FBX + textures · ZIP',
+        onFiles: importFiles,
       }),
-      h.modelUrl ? el('div', { class: 'ed-actions' }, button('Open shading & lighting window', () => ctx.openShading(), 'is-primary'), button('Remove model', () => { ctx.commit((l) => { l.hero3d.modelUrl = ''; }); ctx.rerender(); })) : null),
+      el('div', { class: 'ed-actions' }, button('Choose a folder…', () => folderInput.click())),
+      el('div', { class: 'ed-row' }, urlInput, button('Use link', () => applyUrl(urlInput.value))),
+      hint('Link: the model can live anywhere that allows cross-site loading (CORS), e.g. Cloudflare R2 or your own server. For .gltf/.fbx the textures must sit beside it. Needed for models larger than your storage limit.'),
+      h.modelUrl ? el('div', { class: 'ed-actions' }, button('Open shading & lighting window', () => ctx.openShading(), 'is-primary'), button('Remove model', () => { ctx.commit((l) => { l.hero3d.modelUrl = ''; l.hero3d.files = {}; }); ctx.rerender(); })) : null),
     section('Look at cursor',
       checkField('Head follows the mouse cursor', h.lookAt.enabled, (v) => ctx.commit((l) => { l.hero3d.lookAt.enabled = v; })),
       rangeField('Strength', h.lookAt.strength, (v) => ctx.commit((l) => { l.hero3d.lookAt.strength = v; }, { coalesce: 'look' }), { min: 0, max: 1.5, step: 0.05 }),
@@ -207,10 +228,10 @@ function hero3d(ctx: Ctx) {
     section('Animations for this page',
       h.animations.length ? anims : hint(clips.size ? `Clips found inside the model: ${[...clips].join(', ')}` : 'Import clips (e.g. Idle, Wave, Cross arms) from separate .glb files, or keep them inside the character .glb.'),
       dropZone({
-        accept: '.glb', multiple: true, title: 'Drop animation .glb files', sub: 'Same skeleton/bone names as the character · one clip per file is named after the file',
+        accept: '.glb,.gltf,.fbx', multiple: true, title: 'Drop animation .glb / .fbx files', sub: 'Same skeleton/bone names as the character · one clip per file is named after the file',
         onFiles: async (files) => {
           for (const f of files) {
-            try { ctx.status(`Uploading ${f.name}…`); const url = await ctx.upload(f, 'animations'); const name = f.name.replace(/\.glb$/i, '').replace(/[^\w\- ]+/g, '_'); ctx.commit((l) => { l.hero3d.animations.push({ name, url, loop: 'repeat' }); }); }
+            try { ctx.status(`Uploading ${f.name}…`); const url = await ctx.upload(f, 'animations'); const name = f.name.replace(/\.(glb|gltf|fbx)$/i, '').replace(/[^\w\- ]+/g, '_'); ctx.commit((l) => { l.hero3d.animations.push({ name, url, loop: 'repeat' }); }); }
             catch (e) { ctx.status((e as Error).message, true); return; }
           }
           ctx.status('Animations imported ✓'); ctx.rerender();

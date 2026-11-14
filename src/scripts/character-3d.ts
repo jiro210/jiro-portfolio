@@ -5,6 +5,9 @@
  */
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
+import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { Anim, Binding, Lighting, MatOverride } from '../lib/layout';
 
@@ -25,7 +28,40 @@ export const TEXTURE_SLOTS: { slot: SlotName; label: string; srgb: boolean }[] =
 ];
 export type MatInfo = { name: string; mesh: string[]; color: string; roughness: number; metalness: number; emissive: string; emissiveIntensity: number; opacity: number; textures: Partial<Record<SlotName, string>> };
 
-const loader = new GLTFLoader();
+const draco = new DRACOLoader().setDecoderPath('/draco/');
+type Loaded = { scene: THREE.Object3D; animations: THREE.AnimationClip[]; fbx: boolean };
+const baseName = (u: string) => { try { return decodeURIComponent(u.split(/[?#]/)[0].split(/[\\/]/).pop() ?? '').toLowerCase(); } catch { return ''; } };
+
+/** FBX comes with Phong/Lambert materials: convert to PBR so the shading window and lighting work the same as for glTF. */
+function fbxToStandard(root: THREE.Object3D) {
+  const conv = (m: any): THREE.Material => {
+    if (m.isMeshStandardMaterial) return m;
+    const s = new THREE.MeshStandardMaterial({
+      name: m.name, color: m.color ? m.color.clone() : 0xffffff, map: m.map ?? null, normalMap: m.normalMap ?? null,
+      emissive: m.emissive ? m.emissive.clone() : 0x000000, emissiveMap: m.emissiveMap ?? null, aoMap: m.aoMap ?? null, alphaMap: m.alphaMap ?? null,
+      transparent: m.transparent, opacity: m.opacity, side: m.side, alphaTest: m.alphaTest, vertexColors: m.vertexColors, roughness: 0.75, metalness: 0,
+    });
+    if (s.map) s.map.colorSpace = THREE.SRGBColorSpace;
+    if (s.emissiveMap) s.emissiveMap.colorSpace = THREE.SRGBColorSpace;
+    return s;
+  };
+  root.traverse((o) => { const mesh = o as THREE.Mesh; if (mesh.isMesh) mesh.material = Array.isArray(mesh.material) ? mesh.material.map(conv) : conv(mesh.material); });
+}
+
+/** Loads .glb / .gltf (with external .bin + textures) / .fbx. `files` maps a file name to its hosted URL, so references resolve even when names were changed on upload. */
+async function loadAny(url: string, files: Record<string, string> = {}, onProgress?: (loaded: number, total: number) => void): Promise<Loaded> {
+  const manager = new THREE.LoadingManager();
+  if (Object.keys(files).length) manager.setURLModifier((u) => (/^(data|blob):/.test(u) ? u : files[baseName(u)] ?? u));
+  const ext = (url.split(/[?#]/)[0].split('.').pop() ?? '').toLowerCase();
+  const progress = onProgress ? (e: ProgressEvent) => onProgress(e.loaded, e.lengthComputable ? e.total : 0) : undefined;
+  if (ext === 'fbx') {
+    const group = await new FBXLoader(manager).loadAsync(url, progress);
+    fbxToStandard(group);
+    return { scene: group, animations: group.animations, fbx: true };
+  }
+  const gltf = await new GLTFLoader(manager).setDRACOLoader(draco).setMeshoptDecoder(MeshoptDecoder).loadAsync(url, progress);
+  return { scene: gltf.scene, animations: gltf.animations, fbx: false };
+}
 const texLoader = new THREE.TextureLoader();
 const NAMES = (obj: THREE.Object3D) => obj.name || obj.type;
 
@@ -68,14 +104,17 @@ export class Character3D {
   }
 
   /* ── loading ── */
-  async load(url: string) {
-    const gltf = await loader.loadAsync(url);
+  private files: Record<string, string> = {};
+  async load(url: string, opts: { files?: Record<string, string>; onProgress?: (loaded: number, total: number) => void } = {}) {
+    this.files = opts.files ?? {};
+    const gltf = await loadAny(url, this.files, opts.onProgress);
     this.clear();
     const model = gltf.scene;
+    model.updateMatrixWorld(true);
     this.model = model;
     this.root.add(model);
     // measure and fit without touching the rig: scaling happens on the wrapper only
-    const box = new THREE.Box3().setFromObject(model);
+    const box = new THREE.Box3().setFromObject(model, gltf.fbx);   // FBX is often in centimetres with skinned parts: measure precisely
     const size = box.getSize(new THREE.Vector3());
     const scale = this.height / Math.max(size.y, 0.0001);
     this.root.scale.setScalar(scale);
@@ -108,7 +147,7 @@ export class Character3D {
   /** Extra animation files (GLB containing only clips); bones are matched by name. */
   async loadAnimation(a: Anim) {
     if (!a.url) return;
-    const gltf = await loader.loadAsync(a.url);
+    const gltf = await loadAny(a.url, this.files);
     const clip = gltf.animations[0];
     if (clip) { clip.name = a.name; this.clips.set(a.name, clip); }
   }

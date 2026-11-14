@@ -16,7 +16,8 @@
     "astro": "^7.4.5",
     "pdfjs-dist": "^6.5.438",
     "sucrase": "^3.35.1",
-    "three": "^0.185.0"
+    "three": "^0.185.0",
+    "tus-js-client": "^4.3.1"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.4",

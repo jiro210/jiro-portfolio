@@ -553,7 +553,7 @@ html.wc-open .scene-rail, html.wc-open .scene-rail__progress { opacity: 0; point
 .character-stage[data-character-mode="3d"][data-model3d="ready"] .character-stage__model { opacity: 1; }
 .character-stage[data-character-mode="3d"][data-model3d="ready"] .character-stage__portrait,
 .character-stage[data-character-mode="3d"][data-model3d="ready"] .character-stage__model-pending { opacity: 0 !important; }
-.character-stage[data-character-mode="3d"][data-model3d="loading"] .character-stage__model-pending::after { content: ' · loading'; }
+.character-stage[data-character-mode="3d"][data-model3d="loading"] .character-stage__model-pending::after { content: ' · loading ' attr(data-pct); }
 .character-stage[data-character-section="character"] .character-stage__model { right: 9%; width: min(36vw, 540px); height: 90svh; }
 @media (max-width: 899px) { .character-stage__model { right: -7%; width: 77vw; height: 78svh; top: 52%; } }
 
