@@ -38,7 +38,7 @@ export type Layout = {
   character3d: Record<string, Placement>;   // 3D model frame placement per page (independent of 2D)
   docs: { cv: string; portfolio: string };   // uploaded PDF / image URLs shown by the About buttons
   hero2d: { media: Record<string, MediaItem[]>; fx: Record<string, Fx>; auto: Record<string, number>; script: { ts: string; js: string } };
-  hero3d: { modelUrl: string; files: Record<string, string>; animations: Anim[]; bindings: Binding[]; lighting: Lighting; materials: Record<string, MatOverride>; render: string; lookAt: { enabled: boolean; strength: number }; script: { ts: string; js: string } };
+  hero3d: { modelUrl: string; files: Record<string, string>; parts: Record<string, string[]>; animations: Anim[]; bindings: Binding[]; lighting: Lighting; materials: Record<string, MatOverride>; render: string; lookAt: { enabled: boolean; strength: number }; script: { ts: string; js: string } };
 };
 
 export const SECTIONS: { id: string; label: string }[] = [
@@ -50,7 +50,7 @@ export const emptyLayout = (): Layout => ({
   motion: { mouse: false, scroll: true }, works: { items: null }, pricing: { items: null }, cosmos: { comets: defaultComets() },
   elements: {}, character: {}, character3d: {}, docs: { cv: '', portfolio: '' },
   hero2d: { media: {}, fx: {}, auto: {}, script: { ts: '', js: '' } },
-  hero3d: { modelUrl: '', files: {}, animations: [], bindings: [{ trigger: 'idle', animation: '', loop: 'repeat' }], lighting: defaultLighting(), materials: {}, render: 'lit', lookAt: { enabled: true, strength: 0.6 }, script: { ts: '', js: '' } },
+  hero3d: { modelUrl: '', files: {}, parts: {}, animations: [], bindings: [{ trigger: 'idle', animation: '', loop: 'repeat' }], lighting: defaultLighting(), materials: {}, render: 'lit', lookAt: { enabled: true, strength: 0.6 }, script: { ts: '', js: '' } },
 });
 /** Fills any gaps so older saved rows keep working. */
 export function normalizeLayout(raw: any): Layout {
@@ -69,6 +69,7 @@ export function normalizeLayout(raw: any): Layout {
       lookAt: { ...base.hero3d.lookAt, ...(l.hero3d?.lookAt ?? {}) },
       script: { ts: l.hero3d?.script?.ts ?? '', js: l.hero3d?.script?.js ?? '' },
       files: l.hero3d?.files && typeof l.hero3d.files === 'object' ? l.hero3d.files : {},
+      parts: l.hero3d?.parts && typeof l.hero3d.parts === 'object' ? l.hero3d.parts : {},
       animations: l.hero3d?.animations ?? [], bindings: l.hero3d?.bindings ?? base.hero3d.bindings, materials: l.hero3d?.materials ?? {},
     },
   };

@@ -194,7 +194,7 @@ function hero3d(ctx: Ctx) {
     try {
       const { importModelSet } = await import('./model-upload');
       const set = await importModelSet(files, ctx.upload, ctx.status);
-      ctx.commit((l) => { l.hero3d.modelUrl = set.modelUrl; l.hero3d.files = set.files; l.hero3d.materials = {}; });
+      ctx.commit((l) => { l.hero3d.modelUrl = set.modelUrl; l.hero3d.files = set.files; l.hero3d.parts = set.parts; l.hero3d.materials = {}; });
       ctx.status('Model imported ✓'); ctx.rerender();
     } catch (e) { ctx.status((e as Error).message, true); }
   };
@@ -205,14 +205,14 @@ function hero3d(ctx: Ctx) {
   const applyUrl = (raw: string) => {
     const u = normalizeUrl(raw);
     if (!u || !/\.(glb|gltf|fbx)(\?|#|$)/i.test(u)) { ctx.status('Paste a direct link ending in .glb, .gltf or .fbx', true); return; }
-    ctx.commit((l) => { l.hero3d.modelUrl = u; l.hero3d.files = {}; l.hero3d.materials = {}; });
+    ctx.commit((l) => { l.hero3d.modelUrl = u; l.hero3d.files = {}; l.hero3d.parts = {}; l.hero3d.materials = {}; });
     ctx.status('Model link set — loading…'); ctx.rerender();
   };
 
   return el('div', {},
     section('Character model (GLB · glTF · FBX)',
       h.modelUrl ? el('p', { class: 'ed-hint is-ok', text: `Model: ${h.modelUrl.split('/').pop()} · ${stageState === 'ready' ? 'loaded' : stageState === 'loading' ? 'loading…' : stageState === 'error' ? 'could not load' : 'not loaded'}` }) : hint('No model yet. The 2D picture stays until you import one.'),
-      hint('Drop a .glb, or a .gltf together with its .bin and textures, or an .fbx with its textures. You can drop a whole folder or a .zip. Textures are matched by file name. Draco / Meshopt compressed glTF works too.'),
+      hint('Drop a .glb, or a .gltf together with its .bin and textures, or an .fbx with its textures. You can drop a whole folder or a .zip. Textures are matched by file name. Draco / Meshopt compressed glTF works too. Files over 40 MB are split into parts automatically (the free storage plan allows 50 MB per file) and joined when the page loads — a ~300 MB model works.'),
       dropZone({
         accept: '.glb,.gltf,.fbx,.bin,.zip,image/*,.tga,.tif,.tiff,.dds', multiple: true, deep: true, title: 'Drop the model, its folder or a .zip', sub: 'GLB · glTF + bin + textures · FBX + textures · ZIP',
         onFiles: importFiles,
@@ -220,7 +220,7 @@ function hero3d(ctx: Ctx) {
       el('div', { class: 'ed-actions' }, button('Choose a folder…', () => folderInput.click())),
       el('div', { class: 'ed-row' }, urlInput, button('Use link', () => applyUrl(urlInput.value))),
       hint('Link: the model can live anywhere that allows cross-site loading (CORS), e.g. Cloudflare R2 or your own server. For .gltf/.fbx the textures must sit beside it. Needed for models larger than your storage limit.'),
-      h.modelUrl ? el('div', { class: 'ed-actions' }, button('Open shading & lighting window', () => ctx.openShading(), 'is-primary'), button('Remove model', () => { ctx.commit((l) => { l.hero3d.modelUrl = ''; l.hero3d.files = {}; }); ctx.rerender(); })) : null),
+      h.modelUrl ? el('div', { class: 'ed-actions' }, button('Open shading & lighting window', () => ctx.openShading(), 'is-primary'), button('Remove model', () => { ctx.commit((l) => { l.hero3d.modelUrl = ''; l.hero3d.files = {}; l.hero3d.parts = {}; }); ctx.rerender(); })) : null),
     section('Look at cursor',
       checkField('Head follows the mouse cursor', h.lookAt.enabled, (v) => ctx.commit((l) => { l.hero3d.lookAt.enabled = v; })),
       rangeField('Strength', h.lookAt.strength, (v) => ctx.commit((l) => { l.hero3d.lookAt.strength = v; }, { coalesce: 'look' }), { min: 0, max: 1.5, step: 0.05 }),

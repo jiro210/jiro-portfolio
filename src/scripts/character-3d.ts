@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
+import { fetchJoined } from '../lib/parts';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { Anim, Binding, Lighting, MatOverride } from '../lib/layout';
@@ -49,10 +50,10 @@ function fbxToStandard(root: THREE.Object3D) {
 }
 
 /** Loads .glb / .gltf (with external .bin + textures) / .fbx. `files` maps a file name to its hosted URL, so references resolve even when names were changed on upload. */
-async function loadAny(url: string, files: Record<string, string> = {}, onProgress?: (loaded: number, total: number) => void): Promise<Loaded> {
+async function loadAny(url: string, files: Record<string, string> = {}, onProgress?: (loaded: number, total: number) => void, extOverride?: string): Promise<Loaded> {
   const manager = new THREE.LoadingManager();
   if (Object.keys(files).length) manager.setURLModifier((u) => (/^(data|blob):/.test(u) ? u : files[baseName(u)] ?? u));
-  const ext = (url.split(/[?#]/)[0].split('.').pop() ?? '').toLowerCase();
+  const ext = extOverride ?? (url.split(/[?#]/)[0].split('.').pop() ?? '').toLowerCase();
   const progress = onProgress ? (e: ProgressEvent) => onProgress(e.loaded, e.lengthComputable ? e.total : 0) : undefined;
   if (ext === 'fbx') {
     const group = await new FBXLoader(manager).loadAsync(url, progress);
@@ -105,9 +106,27 @@ export class Character3D {
 
   /* ── loading ── */
   private files: Record<string, string> = {};
-  async load(url: string, opts: { files?: Record<string, string>; onProgress?: (loaded: number, total: number) => void } = {}) {
-    this.files = opts.files ?? {};
-    const gltf = await loadAny(url, this.files, opts.onProgress);
+  private blobs: string[] = [];
+  async load(url: string, opts: { files?: Record<string, string>; parts?: Record<string, string[]>; onProgress?: (loaded: number, total: number) => void } = {}) {
+    this.blobs.forEach((b) => URL.revokeObjectURL(b)); this.blobs = [];
+    const files = { ...(opts.files ?? {}) };
+    const ext = (url.split(/[?#]/)[0].split('.').pop() ?? '').toLowerCase();
+    // files stored as several parts (large models on the free storage plan) are joined here, in the browser
+    let loadUrl = url;
+    const parted = Object.entries(opts.parts ?? {}).filter(([, u]) => Array.isArray(u) && u.length);
+    if (parted.length) {
+      let done = 0;
+      const seen = new Map<string, number>();
+      const report = () => opts.onProgress?.(done + [...seen.values()].reduce((a, b) => a + b, 0), 0);
+      for (const [name, urls] of parted) {
+        const blob = await fetchJoined(urls, (n) => { seen.set(name, n); report(); });
+        done += blob.size; seen.delete(name);
+        const b = URL.createObjectURL(blob); this.blobs.push(b);
+        if (name === baseName(url)) loadUrl = b; else files[name] = b;
+      }
+    }
+    this.files = files;
+    const gltf = await loadAny(loadUrl, this.files, opts.onProgress, ext);
     this.clear();
     const model = gltf.scene;
     model.updateMatrixWorld(true);

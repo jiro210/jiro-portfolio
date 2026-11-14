@@ -18,7 +18,7 @@ export async function uploadMedia(file: File, folder = 'uploads', onProgress?: (
   if (file.size <= SMALL) {
     const response = await fetch(`${SUPABASE_URL}/storage/v1/object/media/${path}`, {
       method: 'POST',
-      headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${await accessToken()}`, 'Content-Type': type, 'x-upsert': 'false' },
+      headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${await accessToken()}`, 'Content-Type': type, 'x-upsert': 'false', 'cache-control': 'max-age=31536000' },
       body: file,
     });
     if (!response.ok) throw new Error(friendly(`Upload failed (${response.status}): ${(await response.text()).slice(0, 160)}`));
@@ -33,7 +33,7 @@ export async function uploadMedia(file: File, folder = 'uploads', onProgress?: (
       headers: { authorization: `Bearer ${token}`, apikey: SUPABASE_KEY, 'x-upsert': 'false' },
       uploadDataDuringCreation: true,
       removeFingerprintOnSuccess: true,
-      metadata: { bucketName: 'media', objectName: path, contentType: type, cacheControl: '3600' },
+      metadata: { bucketName: 'media', objectName: path, contentType: type, cacheControl: 'max-age=31536000' },
       chunkSize: SMALL,
       // long uploads can outlive the first access token
       onBeforeRequest: async (req) => { req.setHeader('authorization', `Bearer ${await accessToken()}`); },

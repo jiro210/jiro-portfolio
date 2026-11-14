@@ -74,7 +74,7 @@ export function startLayoutRuntime(): LayoutRuntime {
       try {
         const pending = st.querySelector<HTMLElement>('.character-stage__model-pending');
         const mb = (n: number) => `${Math.round(n / 1048576)} MB`;
-        await c.load(h3.modelUrl, { files: h3.files, onProgress: (l, t) => { if (pending) pending.dataset.pct = t ? `${Math.round((l / t) * 100)}%` : mb(l); } });
+        await c.load(h3.modelUrl, { files: h3.files, parts: h3.parts, onProgress: (l, t) => { if (pending) pending.dataset.pct = t ? `${Math.round((l / t) * 100)}%` : mb(l); } });
         if (pending) pending.dataset.pct = '';
         await Promise.all(h3.animations.map((a) => c.loadAnimation(a)));
         st.dataset.model3d = 'ready';

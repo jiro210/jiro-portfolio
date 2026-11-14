@@ -2,7 +2,9 @@
 // @ts-ignore — three ships this module without types
 import { unzip } from 'three/examples/jsm/libs/fflate.module.js';
 
-export type ModelSet = { modelUrl: string; files: Record<string, string> };
+import { PART_SIZE } from '../lib/parts';
+
+export type ModelSet = { modelUrl: string; files: Record<string, string>; parts: Record<string, string[]> };
 type Entry = { name: string; file: File };
 
 const base = (p: string) => p.split(/[\\/]/).pop() ?? p;
@@ -63,12 +65,28 @@ export async function importModelSet(
   const total = queue.reduce((s, e) => s + e.file.size, 0);
   let done = 0;
   const files: Record<string, string> = {};
+  const parts: Record<string, string[]> = {};
   let modelUrl = '';
   const mb = (n: number) => `${(n / 1048576).toFixed(n > 1e7 ? 0 : 1)} MB`;
+  const baseOf = (u: string) => decodeURIComponent(u.split(/[?#]/)[0].split('/').pop() ?? '').toLowerCase();
   for (const [i, e] of queue.entries()) {
-    const url = await upload(e.file, `models/${id}`, (frac) => status(`Uploading ${i + 1}/${queue.length} · ${e.name} · ${Math.round(frac * 100)}% (${mb(done + e.file.size * frac)} of ${mb(total)})`));
+    const label = (frac: number, extra = '') => status(`Uploading ${i + 1}/${queue.length} · ${e.name}${extra} · ${Math.round(frac * 100)}% (${mb(done + e.file.size * frac)} of ${mb(total)})`);
+    let url: string;
+    if (e.file.size > PART_SIZE) {
+      // too big for one storage object on the free plan: store as parts, joined again when the page loads the model
+      const n = Math.ceil(e.file.size / PART_SIZE);
+      const urls: string[] = [];
+      for (let p = 0; p < n; p++) {
+        const slice = new File([e.file.slice(p * PART_SIZE, (p + 1) * PART_SIZE)], `${e.name}.part${String(p).padStart(3, '0')}`);
+        urls.push(await upload(slice, `models/${id}`, (f) => label((p * PART_SIZE + slice.size * f) / e.file.size, ` (part ${p + 1}/${n})`)));
+      }
+      url = urls[0].replace(/\.part000$/, '');
+      parts[e === main ? baseOf(url) : e.name.toLowerCase()] = urls;
+    } else {
+      url = await upload(e.file, `models/${id}`, (frac) => label(frac));
+    }
     done += e.file.size;
-    if (e === main) modelUrl = url; else files[e.name.toLowerCase()] = url;
+    if (e === main) modelUrl = url; else if (!parts[e.name.toLowerCase()]) files[e.name.toLowerCase()] = url;
   }
-  return { modelUrl, files };
+  return { modelUrl, files, parts };
 }
