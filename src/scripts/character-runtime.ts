@@ -67,23 +67,23 @@ export function mountCharacterRuntime(stage: HTMLElement): () => void {
   let gazeActive = false;
   const fileName = (url: string) => url.replace(/^.*\//, '');
   const showFrame = (url: string) => {
-    if (!url || portraits.length < 2) {
+    if (!url) {
+      // nothing imported for this page: show no picture at all
+      for (const p of portraits) { for (const a of p.getAnimations()) { a.onfinish = null; a.oncancel = null; a.cancel(); } p.classList.add('is-hidden'); p.removeAttribute('src'); }
+      stage.dataset.has2d = 'false'; pendingDir = 0;
+      return;
+    }
+    stage.dataset.has2d = 'true';
+    if (portraits.length < 2) {
       if (portrait && url && !portrait.src.endsWith(fileName(url))) portrait.src = url;
       return;
     }
     const current = portraits[activePortrait];
     if (current.src.endsWith(fileName(url))) {
-      // Same pose across sections: use the editor's effect when one is set, otherwise a soft "breath".
+      // Same picture across pages: play the effect chosen for it in the editor (none by default).
       const fxSame = pendingDir !== 0 ? fxFor(section) : undefined;
-      if (fxSame && !reducedMotion) {
-        playTransition(current, fxSame, { sign: pendingDir > 0 ? 1 : -1 });
-      } else if (pendingDir !== 0 && !reducedMotion) {
-        const d = pendingDir * 46;
-        current.animate([
-          { opacity: 0.35, translate: `${d}px 8px`, filter: 'blur(8px) saturate(.75)' },
-          { opacity: 1, translate: '0px 0px', filter: 'blur(0px) saturate(.9)' },
-        ], { duration: 900, easing: 'cubic-bezier(.22,.8,.2,1)' });
-      }
+      current.classList.remove('is-hidden');
+      if (fxSame && !reducedMotion) playTransition(current, fxSame, { sign: pendingDir > 0 ? 1 : -1 });
       pendingDir = 0;
       return;
     }
@@ -105,7 +105,7 @@ export function mountCharacterRuntime(stage: HTMLElement): () => void {
       const ease = 'cubic-bezier(.22,.8,.2,1)';
       // Effects chosen in the visual editor (per section, or "all"); defaults reproduce the built-in glide.
       const fxAll = (window as unknown as { __heroFx?: Record<string, { enter: string; exit: string; duration: number; distance: number }> }).__heroFx;
-      const fx = dir !== 0 ? (fxAll?.[section] ?? fxAll?.all) : undefined;
+      const fx = dir !== 0 ? (fxAll?.[section] ?? fxAll?.all ?? { enter: 'none', exit: 'none', duration: 0, distance: 0 }) : undefined;
       const base = 'var(--ed-x, 0px)';
       const baseY = 'var(--ed-y, 0px)';
       const off = (x: number, y: number) => `calc(${base} + ${x}px) calc(${baseY} + ${y}px)`;
@@ -168,11 +168,14 @@ export function mountCharacterRuntime(stage: HTMLElement): () => void {
   const idlePortrait = stage.dataset.characterIdleSrc ?? '';
   const turnFrames = (stage.dataset.characterTurnFrames ?? '').split('|').filter(Boolean);
   let sectionImages: Record<string, string> = {};
+  let legacyImages: Record<string, string> = {};   // files in src/assets/character-2d + the old admin setting
+  let heroImages: Record<string, string> = {};     // slots imported in the visual editor (replaced as a whole on every change)
   try {
-    sectionImages = JSON.parse(stage.dataset.sectionImages ?? '{}');
+    legacyImages = JSON.parse(stage.dataset.sectionImages ?? '{}');
   } catch {
-    sectionImages = {};
+    legacyImages = {};
   }
+  sectionImages = { ...legacyImages };
   const preloadSectionImages = () => {
     for (const url of Object.values(sectionImages)) {
       const img = new Image();
@@ -183,8 +186,17 @@ export function mountCharacterRuntime(stage: HTMLElement): () => void {
   // Admin-saved images (loaded after page start) override the built-in ones.
   window.addEventListener('portfolio:section-images', (event) => {
     const extra = (event as CustomEvent<Record<string, string>>).detail ?? {};
-    sectionImages = { ...sectionImages, ...Object.fromEntries(Object.entries(extra).filter(([, v]) => typeof v === 'string' && v)) };
+    legacyImages = { ...legacyImages, ...Object.fromEntries(Object.entries(extra).filter(([, v]) => typeof v === 'string' && v)) };
+    sectionImages = { ...legacyImages, ...heroImages };
     preloadSectionImages();
+    refreshUI();
+  });
+  window.addEventListener('portfolio:hero-images', (event) => {
+    const d = (event as CustomEvent<{ urls: Record<string, string>; animate?: boolean }>).detail;
+    heroImages = d?.urls ?? {};
+    sectionImages = { ...legacyImages, ...heroImages };
+    preloadSectionImages();
+    if (d?.animate) pendingDir = 1;
     refreshUI();
   });
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;

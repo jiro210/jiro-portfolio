@@ -23,8 +23,8 @@ const serviceCopy: Record<string, { en: string; vi: string }> = {
   'mmd-video': { en: 'MMD dance and motion videos with stage and camera work.', vi: 'Video MMD vũ đạo, sân khấu và camera.' },
 };
 const characterStatus = locale === 'vi'
-  ? { threeD: 'Khe 3D đang chờ model Blender', twoD: 'Minh họa 2D từ storyboard · Có thể thay bằng bản đã duyệt' }
-  : { threeD: '3D character slot awaiting the Blender model', twoD: '2D storyboard illustration · Replaceable with an approved final' };
+  ? { threeD: 'Khe 3D đang chờ model Blender', twoD: 'Hình nhân vật 2D' }
+  : { threeD: '3D character slot awaiting the Blender model', twoD: '2D character artwork' };
 ---
 <BaseLayout title="@jiro — 3D Artist" description="He hears colors. Independent 3D artist accepting all 3D-related requests." currentPath="/">
   <CharacterStage locale={locale} />

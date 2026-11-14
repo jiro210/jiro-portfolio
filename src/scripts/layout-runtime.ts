@@ -141,5 +141,9 @@ export function startLayoutRuntime(): LayoutRuntime {
 
   window.addEventListener('resize', () => applyLayout(rt.layout));
   new MutationObserver(() => applyCharacterVars(rt.layout, document.documentElement.dataset.scene ?? 'hero')).observe(document.documentElement, { attributes: true, attributeFilter: ['data-scene'] });
+  // 2D and 3D keep separate placements: re-apply when the visitor switches mode
+  const stageEl = document.querySelector<HTMLElement>('[data-character-stage]');
+  let lastMode = stageEl?.dataset.characterMode;
+  if (stageEl) new MutationObserver(() => { if (stageEl.dataset.characterMode !== lastMode) { lastMode = stageEl.dataset.characterMode; applyCharacterVars(rt.layout, document.documentElement.dataset.scene ?? 'hero'); } }).observe(stageEl, { attributes: true, attributeFilter: ['data-character-mode'] });
   return rt;
 }

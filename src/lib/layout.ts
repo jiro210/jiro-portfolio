@@ -11,7 +11,11 @@ export type Fx = {
   duration: number;  // ms
   distance: number;  // px for slide effects
 };
-export type MediaItem = { url: string; type: 'image' | 'video'; label?: string };
+export type ItemFx = Pick<Fx, 'enter' | 'exit' | 'duration' | 'distance'>;
+/** One 2D slot: picture or video, with its own transition (how it appears / disappears). */
+export type MediaItem = { url: string; type: 'image' | 'video'; label?: string; fx?: Partial<ItemFx> };
+export type Crop = { t: number; r: number; b: number; l: number };   // percent cut from each edge of the frame
+export type Placement = { x?: number; y?: number; scale?: number; rot?: number; crop?: Partial<Crop> };
 export type Anim = { name: string; url?: string; loop: 'repeat' | 'once' | 'pingpong' };
 export type Binding = { trigger: string; animation: string; loop?: 'repeat' | 'once' | 'pingpong' };
 export type Lighting = {
@@ -30,21 +34,22 @@ export type Layout = {
   pricing: { items: PriceItem[] | null };   // null = built-in four service cards
   cosmos: { comets: CometCfg };
   elements: Record<string, ElOverride>;
-  character: Record<string, { x?: number; y?: number; scale?: number; rot?: number }>;
+  character: Record<string, Placement>;     // 2D picture / video placement per page
+  character3d: Record<string, Placement>;   // 3D model frame placement per page (independent of 2D)
   docs: { cv: string; portfolio: string };   // uploaded PDF / image URLs shown by the About buttons
-  hero2d: { media: Record<string, MediaItem[]>; fx: Record<string, Fx>; script: { ts: string; js: string } };
+  hero2d: { media: Record<string, MediaItem[]>; fx: Record<string, Fx>; auto: Record<string, number>; script: { ts: string; js: string } };
   hero3d: { modelUrl: string; animations: Anim[]; bindings: Binding[]; lighting: Lighting; materials: Record<string, MatOverride>; render: string; lookAt: { enabled: boolean; strength: number }; script: { ts: string; js: string } };
 };
 
 export const SECTIONS: { id: string; label: string }[] = [
   { id: 'hero', label: 'Home' }, { id: 'works', label: 'Works' }, { id: 'services', label: 'Pricing' }, { id: 'character', label: 'About' }, { id: 'contact', label: 'Contact' },
 ];
-export const defaultFx = (): Fx => ({ enter: 'fade', exit: 'fade', edge: 40, duration: 820, distance: 72 });
+export const defaultFx = (): Fx => ({ enter: 'none', exit: 'none', edge: 40, duration: 820, distance: 72 });
 export const defaultLighting = (): Lighting => ({ exposure: 1, ambient: 0.35, keyIntensity: 2.2, keyColor: '#ffffff', keyAngle: 35, rimIntensity: 1.6, rimColor: '#b9a5ff', fillIntensity: 0.6, envIntensity: 0.7, toneMapping: 'aces' });
 export const emptyLayout = (): Layout => ({
   motion: { mouse: false, scroll: true }, works: { items: null }, pricing: { items: null }, cosmos: { comets: defaultComets() },
-  elements: {}, character: {}, docs: { cv: '', portfolio: '' },
-  hero2d: { media: {}, fx: {}, script: { ts: '', js: '' } },
+  elements: {}, character: {}, character3d: {}, docs: { cv: '', portfolio: '' },
+  hero2d: { media: {}, fx: {}, auto: {}, script: { ts: '', js: '' } },
   hero3d: { modelUrl: '', animations: [], bindings: [{ trigger: 'idle', animation: '', loop: 'repeat' }], lighting: defaultLighting(), materials: {}, render: 'lit', lookAt: { enabled: true, strength: 0.6 }, script: { ts: '', js: '' } },
 });
 /** Fills any gaps so older saved rows keep working. */
@@ -55,9 +60,9 @@ export function normalizeLayout(raw: any): Layout {
     motion: { mouse: l.motion?.mouse === true, scroll: l.motion?.scroll !== false },
     works: { items: Array.isArray(l.works?.items) ? l.works.items : null }, pricing: { items: Array.isArray(l.pricing?.items) ? l.pricing.items : null },
     cosmos: { comets: { ...defaultComets(), ...(l.cosmos?.comets ?? {}) } },
-    elements: l.elements ?? {}, character: l.character ?? {},
+    elements: l.elements ?? {}, character: l.character ?? {}, character3d: l.character3d ?? {},
     docs: { cv: typeof l.docs?.cv === 'string' ? l.docs.cv : '', portfolio: typeof l.docs?.portfolio === 'string' ? l.docs.portfolio : '' },
-    hero2d: { media: l.hero2d?.media ?? {}, fx: l.hero2d?.fx ?? {}, script: { ts: l.hero2d?.script?.ts ?? '', js: l.hero2d?.script?.js ?? '' } },
+    hero2d: { media: l.hero2d?.media ?? {}, fx: l.hero2d?.fx ?? {}, auto: l.hero2d?.auto ?? {}, script: { ts: l.hero2d?.script?.ts ?? '', js: l.hero2d?.script?.js ?? '' } },
     hero3d: {
       ...base.hero3d, ...(l.hero3d ?? {}),
       lighting: { ...base.hero3d.lighting, ...(l.hero3d?.lighting ?? {}) },
@@ -67,3 +72,6 @@ export function normalizeLayout(raw: any): Layout {
     },
   };
 }
+
+/** Which placement map the editor / page is using right now: the 3D frame or the 2D picture. */
+export const placementKey = (): 'character' | 'character3d' => (document.querySelector<HTMLElement>('[data-character-stage]')?.dataset.characterMode === '3d' ? 'character3d' : 'character');

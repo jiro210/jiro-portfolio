@@ -3,7 +3,7 @@
  * Opened with /?edit=1 by a signed-in admin. Everything is saved as one `layout` row in site_settings (RLS: admin-only write).
  */
 import '../styles/editor.css';
-import { normalizeLayout, SECTIONS, type ElOverride, type Layout } from '../lib/layout';
+import { normalizeLayout, placementKey, SECTIONS, type ElOverride, type Layout, type Placement } from '../lib/layout';
 import { uploadMedia } from '../lib/media';
 import { accessToken, readSession, writeSession } from '../lib/session';
 import { rest } from '../lib/supabase-public';
@@ -103,12 +103,12 @@ export async function startEditor(rt: LayoutRuntime) {
   const stage = () => document.querySelector<HTMLElement>('[data-character-stage]')!;
   const charEl = (): HTMLElement | null => {
     const st = stage();
-    if (st.dataset.characterMode === '3d' && st.dataset.model3d === 'ready') return st.querySelector('.character-stage__model');
+    if (st.dataset.characterMode === '3d') return st.querySelector(st.dataset.model3d === 'ready' ? '.character-stage__model' : '.character-stage__model-pending');
     if (st.dataset.heroVideo === 'on') return st.querySelector('.character-stage__video');
     return [...st.querySelectorAll<HTMLElement>('[data-character-portrait]:not(.is-hidden)')].sort((a, b) => parseFloat(getComputedStyle(b).opacity) - parseFloat(getComputedStyle(a).opacity))[0] ?? null;
   };
   const rectOf = (t: Target) => (t.kind === 'el' ? t.el : t.kind === 'char' ? charEl() : null)?.getBoundingClientRect() ?? null;
-  const cur = (): ElOverride | { x?: number; y?: number; scale?: number; rot?: number } | null => (!sel || sel.kind === 'work' || sel.kind === 'price' || sel.kind === 'space' ? null : sel.kind === 'el' ? (layout.elements[sel.id] ??= {}) : (layout.character[scene()] ??= {}));
+  const cur = (): ElOverride | Placement | null => (!sel || sel.kind === 'work' || sel.kind === 'price' || sel.kind === 'space' ? null : sel.kind === 'el' ? (layout.elements[sel.id] ??= {}) : (layout[placementKey()][scene()] ??= {}));
   function select(t: Target | null) {
     sel = t; box.hidden = !t || t.kind === 'work' || t.kind === 'price' || t.kind === 'space'; document.querySelectorAll('.ed-selected').forEach((n) => n.classList.remove('ed-selected'));
     if (t?.kind === 'el') t.el.classList.add('ed-selected');
@@ -259,7 +259,8 @@ export async function startEditor(rt: LayoutRuntime) {
     side.scrollTop = keep;
   }
   // refresh the character panel when the model finishes loading
-  new MutationObserver(() => { if (sel?.kind === 'char' && !side.contains(document.activeElement)) renderSide(); }).observe(stage(), { attributes: true, attributeFilter: ['data-model3d'] });
+  let lastModel = '';
+  new MutationObserver(() => { const k = `${stage().dataset.model3d}|${stage().dataset.characterMode}`; if (k === lastModel) return; lastModel = k; if (sel?.kind === 'char' && !side.contains(document.activeElement)) renderSide(); }).observe(stage(), { attributes: true, attributeFilter: ['data-model3d', 'data-character-mode'] });
   // the "current page" in the character panel follows scrolling
   let lastScene = scene();
   new MutationObserver(() => { if (scene() !== lastScene) { lastScene = scene(); if (sel?.kind === 'char' && !side.contains(document.activeElement)) renderSide(); } }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-scene'] });

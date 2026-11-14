@@ -608,3 +608,10 @@ html.dv-open { overflow: hidden; }
 .dv__msg { padding: 60px 20px; text-align: center; opacity: .75; }
 .dv__msg a { text-decoration: underline; }
 @media (max-width: 640px) { .dv { padding: 0; } .dv__win { border-radius: 0; border: 0; } .dv__title { font-size: 13px; } .dv__btn { min-width: 34px; } }
+
+/* Frame crop (percent cut from each edge) shared by the 2D picture, video, 3D canvas and the empty 3D slot */
+.character-stage__portrait, .character-stage__model, .character-stage__model-pending {
+  clip-path: inset(var(--crop-t, 0%) var(--crop-r, 0%) var(--crop-b, 0%) var(--crop-l, 0%));
+}
+.character-stage__model-pending { translate: var(--ed-x, 0px) var(--ed-y, 0px); scale: var(--ed-s, 1); rotate: var(--ed-r, 0deg); }
+.character-stage[data-has2d="false"] .character-stage__portrait { display: none; }

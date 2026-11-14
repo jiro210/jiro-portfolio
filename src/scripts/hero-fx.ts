@@ -11,7 +11,7 @@
  *   hero.on(event, fn)      'section' | 'idle' | 'active' | 'scroll' | 'mouse' | 'click' | 'tick'
  *   hero.after(ms, fn) / hero.every(ms, fn)   timers that stop automatically when the script is replaced
  */
-import { defaultFx, type Layout, type MediaItem } from '../lib/layout';
+import { defaultFx, SECTIONS, type Layout, type MediaItem } from '../lib/layout';
 import { fxFor, playTransition, type FxCfg } from '../lib/fx-anim';
 
 type Handler = (...args: any[]) => void;
@@ -46,6 +46,7 @@ export function createHeroFx() {
   };
 
   /** Push the picture/video of every section to the 2D runtime; show the video layer when needed. */
+  let animateNext = false;
   const push = () => {
     if (!layout || !stage) return;
     const urls: Record<string, string> = {};
@@ -53,7 +54,8 @@ export function createHeroFx() {
       const m = current(id);
       if (m?.type === 'image' && m.url) urls[imgKey(id)] = m.url;
     }
-    window.dispatchEvent(new CustomEvent('portfolio:section-images', { detail: urls, }));
+    window.dispatchEvent(new CustomEvent('portfolio:hero-images', { detail: { urls, animate: animateNext } }));
+    animateNext = false;
     const m = current();
     if (m?.type === 'video' && m.url) {
       const v = ensureVideo()!;
@@ -70,6 +72,11 @@ export function createHeroFx() {
     if (!layout || !stage) return;
     const map: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(layout.hero2d.fx)) map[k] = { ...defaultFx(), ...v };
+    // every picture / video slot brings its own transition; it wins over the page-wide default
+    for (const s of SECTIONS) {
+      const own = current(s.id)?.fx;
+      if (own) map[s.id] = { ...defaultFx(), ...(layout.hero2d.fx[s.id] ?? layout.hero2d.fx.all ?? {}), ...own };
+    }
     (window as unknown as { __heroFx?: unknown }).__heroFx = map;
     const fx = { ...defaultFx(), ...(layout.hero2d.fx[state.section] ?? layout.hero2d.fx.all ?? {}) };
     // soft edge: the larger the value, the earlier the picture starts to fade out toward its border
@@ -78,12 +85,15 @@ export function createHeroFx() {
 
   const emit = (event: string, ...args: any[]) => { for (const fn of handlers[event] ?? []) { try { fn(...args); } catch (e) { console.warn('[hero script]', e); } } };
 
+  /** The visitor-visible picture changed inside the same page: use that slot's own transition. */
+  const change = () => { lastSwitch = performance.now(); animateNext = true; applyFx(); push(); };
+  let lastSwitch = performance.now();
   const api = {
     get section() { return state.section; }, get scroll() { return state.scroll; }, get mouse() { return state.mouse; }, get idle() { return state.idle; },
     media: (section?: string) => items(section).map((m) => ({ ...m })),
-    setMedia: (i: number | string) => { chosen[state.section] = i; push(); },
-    next: () => { chosen[state.section] = (typeof chosen[state.section] === 'number' ? (chosen[state.section] as number) : 0) + 1; push(); },
-    prev: () => { chosen[state.section] = (typeof chosen[state.section] === 'number' ? (chosen[state.section] as number) : 0) - 1; push(); },
+    setMedia: (i: number | string) => { chosen[state.section] = i; change(); },
+    next: () => { chosen[state.section] = (typeof chosen[state.section] === 'number' ? (chosen[state.section] as number) : 0) + 1; change(); },
+    prev: () => { chosen[state.section] = (typeof chosen[state.section] === 'number' ? (chosen[state.section] as number) : 0) - 1; change(); },
     on: (event: string, fn: Handler) => { (handlers[event] ??= []).push(fn); },
     after: (ms: number, fn: Handler) => { timers.push(window.setTimeout(fn, ms)); },
     every: (ms: number, fn: Handler) => { timers.push(window.setInterval(fn, ms)); },
@@ -115,6 +125,7 @@ export function createHeroFx() {
     const next = document.documentElement.dataset.scene ?? 'hero';
     if (next === state.section) return;
     state.section = next;
+    lastSwitch = performance.now();
     applyFx();
     push();
     const t = visible(false); const fx = fxFor(next);
@@ -129,6 +140,12 @@ export function createHeroFx() {
   window.addEventListener('keydown', touch, { passive: true });
   window.addEventListener('scroll', () => { touch(); state.scroll = scrollY / Math.max(1, document.documentElement.scrollHeight - innerHeight); emit('scroll', state.scroll); }, { passive: true });
   window.setInterval(() => { if (!state.idle && performance.now() - lastInput > 10000) { state.idle = true; emit('idle'); } emit('tick', performance.now()); }, 1000);
+
+  // slideshow: a page with several slots can advance by itself (seconds set in the editor)
+  window.setInterval(() => {
+    const secs = layout?.hero2d.auto?.[state.section] ?? 0;
+    if (secs > 0 && items().length > 1 && performance.now() - lastSwitch >= secs * 1000 && !document.hidden) api.next();
+  }, 500);
 
   return {
     set(next: Layout, restartScript = true) {

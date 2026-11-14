@@ -1,4 +1,4 @@
-import { defaultFx, SECTIONS, type Binding, type Fx, type MediaItem } from '../lib/layout';
+import { defaultFx, placementKey, SECTIONS, type Binding, type Fx, type ItemFx, type MediaItem } from '../lib/layout';
 import { kindOf } from '../lib/media';
 import type { Ctx } from './ctx';
 import { codeBox } from './code-box';
@@ -8,6 +8,7 @@ import { button, checkField, dropZone, hint, numField, rangeField, section, sele
 type Tab = '2d' | '3d';
 let tab: Tab = '2d';
 let mediaSection = '';
+const pickedItem: Record<string, number> = {};   // which slot of each page is open in the inspector
 
 const EFFECTS: { value: Fx['enter']; label: string }[] = [
   { value: 'none', label: 'None' }, { value: 'fade', label: 'Fade' }, { value: 'slide-up', label: 'Slide up' }, { value: 'slide-left', label: 'Slide from left' },
@@ -44,48 +45,65 @@ export function characterPanel(ctx: Ctx): HTMLElement {
 
 function placement(ctx: Ctx) {
   const scene = ctx.scene();
-  const c = ctx.layout.character[scene] ?? {};
+  const key = placementKey();                      // 2D picture and 3D frame are placed independently
+  const mode = key === 'character3d' ? '3D' : '2D';
+  const c = ctx.layout[key][scene] ?? {};
   const label = SECTIONS.find((s) => s.id === scene)?.label ?? scene;
-  const set = (k: 'x' | 'y' | 'scale' | 'rot') => (v: number) => ctx.commit((l) => { (l.character[scene] ??= {})[k] = v; }, { geo: true, coalesce: `char-${k}` });
-  return section(`Position on page “${label}”`,
-    hint('Drag the box on the character, or type values. Every page keeps its own placement.'),
-    numField('X', c.x ?? 0, set('x'), { unit: 'px' }), numField('Y', c.y ?? 0, set('y'), { unit: 'px' }),
-    numField('Scale', c.scale ?? 1, set('scale'), { step: 0.05, min: 0.1, max: 4 }), numField('Rotate', c.rot ?? 0, set('rot'), { unit: '°' }),
-    button('Reset position', () => { ctx.commit((l) => { delete l.character[scene]; }, { geo: true }); ctx.rerender(); }));
+  const set = (k: 'x' | 'y' | 'scale' | 'rot') => (v: number) => ctx.commit((l) => { (l[key][scene] ??= {})[k] = v; }, { geo: true, coalesce: `char-${k}` });
+  const setCrop = (k: 't' | 'r' | 'b' | 'l') => (v: number) => ctx.commit((l) => { const p = (l[key][scene] ??= {}); (p.crop ??= {})[k] = v; }, { geo: true, coalesce: `crop-${k}` });
+  const crop = (k: 't' | 'r' | 'b' | 'l', name: string) => rangeField(name, c.crop?.[k] ?? 0, setCrop(k), { min: 0, max: 90, step: 1 }, (n) => `${n}%`);
+  return el('div', {},
+    section(`${mode} position · page “${label}”`,
+      hint(`Drag the box on the ${mode === '3D' ? '3D frame' : 'picture'}, or type values. ${mode === '3D' ? 'The 3D frame is placed independently of the 2D picture. ' : ''}Every page keeps its own placement. Switch 2D/3D with the buttons above to place the other one.`),
+      numField('X', c.x ?? 0, set('x'), { unit: 'px' }), numField('Y', c.y ?? 0, set('y'), { unit: 'px' }),
+      numField('Scale', c.scale ?? 1, set('scale'), { step: 0.05, min: 0.1, max: 4 }), numField('Rotate', c.rot ?? 0, set('rot'), { unit: '°' }),
+      button('Reset position', () => { ctx.commit((l) => { const p = l[key][scene]; if (p) { delete p.x; delete p.y; delete p.scale; delete p.rot; } }, { geo: true }); ctx.rerender(); })),
+    section(`${mode} frame crop · page “${label}”`,
+      hint('Cuts the frame from each edge (percent of the frame). Everything outside is hidden, so you can trim the model or picture to fit the layout.'),
+      crop('t', 'Top'), crop('r', 'Right'), crop('b', 'Bottom'), crop('l', 'Left'),
+      button('Reset crop', () => { ctx.commit((l) => { const p = l[key][scene]; if (p) delete p.crop; }, { geo: true }); ctx.rerender(); })));
 }
 
 /* ───────────── 2D ───────────── */
+const ITEM_FX = (m?: MediaItem): ItemFx => ({ enter: 'none', exit: 'none', duration: 820, distance: 72, ...(m?.fx ?? {}) });
 function hero2d(ctx: Ctx) {
   const wrap = el('div');
   const sec = mediaSection;
   const list = ctx.layout.hero2d.media[sec] ?? [];
+  const idx = Math.min(pickedItem[sec] ?? 0, Math.max(0, list.length - 1));
   const fx: Fx = { ...defaultFx(), ...(ctx.layout.hero2d.fx[sec] ?? ctx.layout.hero2d.fx.all ?? {}) };
   let previewTimer = 0;
-  const setFx = (patch: Partial<Fx>) => {
-    ctx.commit((l) => { l.hero2d.fx[sec] = { ...defaultFx(), ...(l.hero2d.fx[sec] ?? l.hero2d.fx.all ?? {}), ...patch }; }, { coalesce: 'fx' });
-    // show the result right away: replay the transition with the values just chosen
+  const showSlot = (i: number) => { document.getElementById(sectionAnchor(sec))?.scrollIntoView({ behavior: 'smooth' }); ctx.rt.hero.api.setMedia(i); };
+  const setEdge = (edge: number) => ctx.commit((l) => { l.hero2d.fx[sec] = { ...defaultFx(), ...(l.hero2d.fx[sec] ?? l.hero2d.fx.all ?? {}), edge }; }, { coalesce: 'edge' });
+  // transition of ONE slot: show that slot, then replay its appear/disappear right away
+  const setItemFx = (patch: Partial<ItemFx>) => {
+    ctx.commit((l) => { const m = l.hero2d.media[sec][idx]; if (m) m.fx = { ...(m.fx ?? {}), ...patch }; }, { coalesce: `ifx-${sec}-${idx}` });
     clearTimeout(previewTimer);
-    previewTimer = window.setTimeout(() => ctx.rt.hero.preview({ ...fx, ...patch }), 140);
+    previewTimer = window.setTimeout(() => ctx.rt.hero.preview({ ...ITEM_FX(ctx.layout.hero2d.media[sec]?.[idx]), ...patch }), 140);
   };
 
   const items = el('div', { class: 'ed-media' });
   list.forEach((m, i) => {
     const thumb = m.type === 'video' ? el('video', { src: m.url, muted: true, preload: 'metadata' }) : el('img', { src: m.url, alt: '' });
-    items.append(el('div', { class: 'ed-media__item' }, thumb,
-      el('span', { class: 'ed-media__name', text: m.label || m.url.split('/').pop() || '' }),
+    const fxName = m.fx?.enter && m.fx.enter !== 'none' ? `in: ${m.fx.enter}` : '';
+    items.append(el('div', { class: `ed-media__item${i === idx ? ' is-picked' : ''}`, style: i === idx ? 'outline:1px solid rgb(185 165 255 / 80%);' : '' }, thumb,
+      el('span', { class: 'ed-media__name', text: `${i + 1}. ${m.label || m.url.split('/').pop() || ''}${fxName ? ` · ${fxName}` : ''}`, onClick: () => { pickedItem[sec] = i; ctx.rerender(); }, style: 'cursor:pointer' }),
       el('span', { class: 'ed-media__act' },
-        el('button', { type: 'button', title: 'Show on page', text: '👁', onClick: () => { const rt = ctx.rt; document.getElementById(sectionAnchor(sec))?.scrollIntoView({ behavior: 'smooth' }); rt.hero.api.setMedia(i); } }),
+        el('button', { type: 'button', title: 'Select slot (edit its transition)', text: '✎', onClick: () => { pickedItem[sec] = i; ctx.rerender(); } }),
+        el('button', { type: 'button', title: 'Show on page', text: '👁', onClick: () => showSlot(i) }),
         el('button', { type: 'button', title: 'Move up', text: '↑', disabled: i === 0, onClick: () => move(ctx, sec, i, -1) }),
         el('button', { type: 'button', title: 'Move down', text: '↓', disabled: i === list.length - 1, onClick: () => move(ctx, sec, i, 1) }),
         el('button', { type: 'button', title: 'Remove', text: '✕', onClick: () => { ctx.commit((l) => { l.hero2d.media[sec].splice(i, 1); }); ctx.rerender(); } }))));
   });
 
-  wrap.append(
-    section('Picture or video for this page',
+  const cur = list[idx];
+  const ifx = ITEM_FX(cur);
+  wrap.append(...[
+    section('Picture or video slots for this page',
       selectField('Page', sec, SECTIONS.map((s) => ({ value: s.id, label: s.label })), (v) => { mediaSection = v; ctx.rerender(); }),
-      list.length ? items : hint('Nothing imported here yet — the built-in 2D picture is used.'),
+      list.length ? items : hint('No slot yet — this page shows no 2D picture. Import one below.'),
       dropZone({
-        accept: 'image/*,video/mp4,video/webm', multiple: true, title: 'Drop images or videos here', sub: 'PNG · JPG · WEBP (transparent PNG works best) · MP4/WEBM ≤ 50 MB',
+        accept: 'image/*,video/mp4,video/webm', multiple: true, title: 'Drop images or videos into a new slot', sub: 'PNG · JPG · WEBP (transparent PNG works best) · MP4/WEBM ≤ 50 MB',
         onFiles: async (files) => {
           for (const f of files) {
             try {
@@ -93,21 +111,25 @@ function hero2d(ctx: Ctx) {
               const url = await ctx.upload(f, 'hero');
               const item: MediaItem = { url, type: f.type.startsWith('video') || kindOf(url) === 'video' ? 'video' : 'image', label: f.name };
               ctx.commit((l) => { (l.hero2d.media[sec] ??= []).push(item); });
+              pickedItem[sec] = (ctx.layout.hero2d.media[sec]?.length ?? 1) - 1;
             } catch (e) { ctx.status((e as Error).message, true); return; }
           }
           ctx.status('Imported ✓'); ctx.rerender();
         },
       }),
-      hint('The first item is shown. Use the code box below (or ↑ ↓) to switch to the next one.')),
-    section('Effects',
-      selectField('Appear', fx.enter, EFFECTS, (v) => setFx({ enter: v })),
-      selectField('Disappear', fx.exit, EFFECTS, (v) => setFx({ exit: v })),
-      rangeField('Soft edge', fx.edge, (v) => setFx({ edge: v }), { min: 0, max: 100, step: 1 }, (n) => `${n}%`),
-      rangeField('Duration', fx.duration, (v) => setFx({ duration: v }), { min: 200, max: 2400, step: 20 }, (n) => `${n} ms`),
-      rangeField('Slide distance', fx.distance, (v) => setFx({ distance: v }), { min: 0, max: 240, step: 4 }, (n) => `${n}px`),
-      checkField('Use these effects for every page', !!ctx.layout.hero2d.fx.all && !ctx.layout.hero2d.fx[sec], (on) => { ctx.commit((l) => { if (on) { l.hero2d.fx.all = { ...fx }; delete l.hero2d.fx[sec]; } else { l.hero2d.fx[sec] = { ...fx }; } }); }),
-      button('▶ Preview effect', () => ctx.rt.hero.preview(fx), 'is-primary'),
-      hint('“Appear / Disappear” play when the picture changes as you scroll between pages (appear-on-scroll). Soft edge fades the picture border into the dark background.')),
+      hint('The first slot is shown first. With several slots, pick one with 👁, set a slideshow below, or switch them with the code box.')),
+    cur ? section(`Transition of slot ${idx + 1}`,
+      hint('How THIS picture arrives and leaves — each slot has its own. It plays when the slot appears (scrolling to the page, slideshow or script) and when it is replaced.'),
+      selectField('Appear', ifx.enter, EFFECTS, (v) => setItemFx({ enter: v })),
+      selectField('Disappear', ifx.exit, EFFECTS, (v) => setItemFx({ exit: v })),
+      rangeField('Duration', ifx.duration, (v) => setItemFx({ duration: v }), { min: 200, max: 2400, step: 20 }, (n) => `${n} ms`),
+      rangeField('Slide distance', ifx.distance, (v) => setItemFx({ distance: v }), { min: 0, max: 240, step: 4 }, (n) => `${n}px`),
+      el('div', { class: 'ed-actions' }, button('▶ Show & preview', () => { showSlot(idx); setTimeout(() => ctx.rt.hero.preview(ITEM_FX(ctx.layout.hero2d.media[sec]?.[idx])), 450); }, 'is-primary'),
+        button('Same for all slots of this page', () => { ctx.commit((l) => { const f = ITEM_FX(l.hero2d.media[sec][idx]); l.hero2d.media[sec].forEach((m) => { m.fx = { ...f }; }); }); ctx.status('Applied to every slot of this page'); }))) : null,
+    section('Page options',
+      rangeField('Soft edge', fx.edge, setEdge, { min: 0, max: 100, step: 1 }, (n) => `${n}%`),
+      list.length > 1 ? rangeField('Slideshow', ctx.layout.hero2d.auto[sec] ?? 0, (v) => ctx.commit((l) => { l.hero2d.auto[sec] = v; }, { coalesce: 'auto' }), { min: 0, max: 30, step: 1 }, (n) => (n ? `every ${n} s` : 'off')) : null,
+      hint('Soft edge fades the picture border into the dark background. Slideshow changes to the next slot by itself while this page is on screen (0 = off).')),
     codeBox({
       title: 'Code (TypeScript) — switch pictures',
       intro: 'Runs on the public page. Use it to change to the next picture on the same page, on a timer, on scroll or when the visitor is idle.',
@@ -130,7 +152,7 @@ function hero2d(ctx: Ctx) {
       ts: ctx.layout.hero2d.script.ts, onStatus: ctx.status,
       onApply: (ts, js) => { ctx.commit((l) => { l.hero2d.script = { ts, js }; }); ctx.rt.set(ctx.layout, { script: true }); },
     }),
-  );
+  ].filter((n): n is HTMLElement => !!n));
   return wrap;
 }
 const sectionAnchor = (s: string) => ({ hero: 'hero', works: 'selected-work', services: 'services', character: 'character', contact: 'contact' }[s] ?? 'hero');

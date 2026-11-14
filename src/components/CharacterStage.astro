@@ -4,9 +4,6 @@ interface Props {
 }
 
 const { locale } = Astro.props;
-const portraitFiles = import.meta.glob('../assets/jiro-character-2d.png', { eager: true, query: '?url', import: 'default' });
-const idleFiles = import.meta.glob('../assets/jiro-character-idle.png', { eager: true, query: '?url', import: 'default' });
-const turnFiles = import.meta.glob('../assets/jiro-turn-*.png', { eager: true, query: '?url', import: 'default' });
 // Optional per-section 2D images: drop hero / works / services / about / contact
 // (.png .jpg .webp) into src/assets/character-2d/ and they replace the default pose.
 const sectionFiles = import.meta.glob('../assets/character-2d/*.{png,jpg,jpeg,webp}', { eager: true, query: '?url', import: 'default' });
@@ -15,23 +12,16 @@ for (const [path, url] of Object.entries(sectionFiles)) {
   const name = path.split('/').pop()!.replace(/\.[^.]+$/, '').toLowerCase();
   sectionImages[name] = url as string;
 }
-const portraitUrl = Object.values(portraitFiles)[0] as string;
-const idleUrl = Object.values(idleFiles)[0] as string;
-const sortedTurnFrameUrls = Object.entries(turnFiles)
-  .sort(([left], [right]) => left.localeCompare(right))
-  .map(([, url]) => url as string);
-const turnFrameUrls = sortedTurnFrameUrls.length === 5
-  ? [sortedTurnFrameUrls[3], sortedTurnFrameUrls[2], sortedTurnFrameUrls[0], sortedTurnFrameUrls[1], sortedTurnFrameUrls[4]]
-  : sortedTurnFrameUrls;
+// No built-in character pictures any more: the owner imports slots in the visual editor (Hero 2D tab).
 ---
 
 <div class="character-stage" data-character-stage data-character-scene data-character-mode="2d" data-illustration-ready="true"
-  data-character-base-src={portraitUrl} data-character-idle-src={idleUrl} data-character-turn-frames={turnFrameUrls.join('|')} data-section-images={JSON.stringify(sectionImages)}
+  data-character-base-src="" data-character-idle-src="" data-character-turn-frames="" data-section-images={JSON.stringify(sectionImages)}
   aria-hidden="true">
   <canvas class="character-stage__canvas" data-ambient-canvas aria-hidden="true"></canvas>
   <div class="character-stage__atmosphere" aria-hidden="true"></div>
-  <img class="character-stage__portrait" data-character-portrait src={portraitUrl} alt="" fetchpriority="high" decoding="async" />
-  <img class="character-stage__portrait is-hidden" data-character-portrait src={portraitUrl} alt="" decoding="async" />
+  <img class="character-stage__portrait is-hidden" data-character-portrait alt="" decoding="async" />
+  <img class="character-stage__portrait is-hidden" data-character-portrait alt="" decoding="async" />
   <div class="character-stage__model-pending" aria-hidden="true">
     <span>{locale === 'vi' ? 'KHE NHÂN VẬT 3D' : '3D CHARACTER SLOT'}</span>
     <small>{locale === 'vi' ? 'SẴN SÀNG NHẬN GLB / GLTF' : 'READY FOR GLB / GLTF'}</small>

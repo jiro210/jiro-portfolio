@@ -90,10 +90,12 @@ export function applyLayout(layout: Layout) {
 export function applyCharacterVars(layout: Layout, section: string) {
   const stage = document.querySelector<HTMLElement>('[data-character-stage]');
   if (!stage) return;
-  const c = layout.character[section] ?? {};
+  const c = (stage.dataset.characterMode === '3d' ? layout.character3d : layout.character)[section] ?? {};
   const d = isDesktop();
   stage.style.setProperty('--ed-x', d ? `${c.x ?? 0}px` : '0px');
   stage.style.setProperty('--ed-y', d ? `${c.y ?? 0}px` : '0px');
   stage.style.setProperty('--ed-s', String(d ? c.scale ?? 1 : 1));
   stage.style.setProperty('--ed-r', `${d ? c.rot ?? 0 : 0}deg`);
+  // frame crop (percent cut from each edge) — desktop only, like the rest of the placement
+  for (const k of ['t', 'r', 'b', 'l'] as const) stage.style.setProperty(`--crop-${k}`, `${d ? Math.min(90, Math.max(0, c.crop?.[k] ?? 0)) : 0}%`);
 }
