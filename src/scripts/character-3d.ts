@@ -29,6 +29,7 @@ export const TEXTURE_SLOTS: { slot: SlotName; label: string; srgb: boolean }[] =
 ];
 export type MatInfo = { name: string; mesh: string[]; color: string; roughness: number; metalness: number; emissive: string; emissiveIntensity: number; opacity: number; textures: Partial<Record<SlotName, string>> };
 
+const joinedCache = new Map<string, Blob>();
 const draco = new DRACOLoader().setDecoderPath('/draco/');
 type Loaded = { scene: THREE.Object3D; animations: THREE.AnimationClip[]; fbx: boolean };
 const baseName = (u: string) => { try { return decodeURIComponent(u.split(/[?#]/)[0].split(/[\\/]/).pop() ?? '').toLowerCase(); } catch { return ''; } };
@@ -119,7 +120,9 @@ export class Character3D {
       const seen = new Map<string, number>();
       const report = () => opts.onProgress?.(done + [...seen.values()].reduce((a, b) => a + b, 0), 0);
       for (const [name, urls] of parted) {
-        const blob = await fetchJoined(urls, (n) => { seen.set(name, n); report(); });
+        const key = urls.join('|');
+        const blob = joinedCache.get(key) ?? await fetchJoined(urls, (n) => { seen.set(name, n); report(); });
+        joinedCache.clear(); joinedCache.set(key, blob);   // keep only the latest joined file in memory
         done += blob.size; seen.delete(name);
         const b = URL.createObjectURL(blob); this.blobs.push(b);
         if (name === baseName(url)) loadUrl = b; else files[name] = b;

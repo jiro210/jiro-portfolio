@@ -41,7 +41,8 @@ export async function openShading(ctx: Ctx) {
   try { viewer = new Character3D(canvas, { orbit: true }); } catch { note.textContent = 'WebGL is not available in this browser.'; render(); return; }
   v = viewer;
   try {
-    const info = await v.load(url);
+    const mb = (n: number) => `${Math.round(n / 1048576)} MB`;
+    const info = await v.load(url, { files: ctx.layout.hero3d.files, parts: ctx.layout.hero3d.parts, onProgress: (l, t) => { note.textContent = t ? `Loading model… ${Math.round((l / t) * 100)}%` : `Loading model… ${mb(l)}`; } });
     await Promise.all(ctx.layout.hero3d.animations.map((a) => v.loadAnimation(a)));
     infos = v.listMaterials(); selected = infos[0]?.name ?? '';
     note.textContent = info.hasHead ? '' : 'No “Head” bone found — cursor follow will not work on this model.';
@@ -85,7 +86,7 @@ export async function openShading(ctx: Ctx) {
       el('div', { class: 'ed-actions' }, button('Reset this material', () => { ctx.commit((l) => { delete l.hero3d.materials[m.name]; }); void reload(); }, '')));
     return wrap;
   }
-  async function reload() { await v.load(url); await Promise.all(h3().animations.map((a) => v.loadAnimation(a))); infos = v.listMaterials(); sync(); ctx.rt.forceReload(); render(); }
+  async function reload() { await v.load(url, { files: h3().files, parts: h3().parts }); await Promise.all(h3().animations.map((a) => v.loadAnimation(a))); infos = v.listMaterials(); sync(); ctx.rt.forceReload(); render(); }
 
   function lighting() {
     const L = h3().lighting;
