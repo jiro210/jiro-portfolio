@@ -8,13 +8,14 @@ import { button, checkField, colorField, hint, rangeField, selectField } from '.
 let win: HTMLElement | null = null;
 let viewer: Character3D | null = null;
 
-export function closeShading() { viewer?.dispose(); viewer = null; win?.remove(); win = null; }
+export function closeShading() { viewer?.dispose(); viewer = null; win?.remove(); win = null; document.documentElement.classList.remove('ed-modal'); }
 
 export async function openShading(ctx: Ctx) {
   if (win) return;
   const url = ctx.layout.hero3d.modelUrl;
   if (!url) return;
-  let tab: 'materials' | 'lighting' | 'render' | 'motion' = 'materials';
+  let tab: 'materials' | 'parts' | 'lighting' | 'render' | 'motion' = 'materials';
+  let partFilter = '';
   let selected = '';
   let infos: MatInfo[] = [];
   const canvas = el('canvas', { class: 'ed-win__canvas' });
@@ -24,19 +25,31 @@ export async function openShading(ctx: Ctx) {
   win = el('div', { class: 'ed-ui ed-win', role: 'dialog', 'aria-label': 'Shading and lighting' }, header, el('div', { class: 'ed-win__main' }, el('div', { class: 'ed-win__view' }, canvas, note), body));
   document.body.append(win);
 
+  // Everything done inside this window (orbit, zoom, typing) stays inside it: nothing reaches the page behind
+  const isolate = (w: HTMLElement) => {
+    for (const t of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'mousedown', 'mousemove', 'mouseup', 'touchstart', 'touchmove', 'touchend', 'contextmenu', 'dblclick'] as const)
+      w.addEventListener(t, (e) => e.stopPropagation());
+    // typing / arrow keys stay here too, except shortcuts with Ctrl/Cmd (undo / redo)
+    for (const t of ['keydown', 'keyup'] as const) w.addEventListener(t, (e) => { if (!e.ctrlKey && !e.metaKey) e.stopPropagation(); });
+    w.addEventListener('wheel', (e) => { e.stopPropagation(); if (!(e.target as HTMLElement).closest('.ed-win__side')) e.preventDefault(); }, { passive: false });
+  };
+  isolate(win);
+  document.documentElement.classList.add('ed-modal');
+
   // drag the window by its header
   header.addEventListener('pointerdown', (e) => {
     if ((e.target as HTMLElement).closest('button')) return;
     const r = win!.getBoundingClientRect(); const ox = e.clientX - r.left, oy = e.clientY - r.top;
+    header.setPointerCapture(e.pointerId);
     const move = (m: PointerEvent) => { win!.style.left = `${Math.max(0, m.clientX - ox)}px`; win!.style.top = `${Math.max(0, m.clientY - oy)}px`; win!.style.right = 'auto'; win!.style.bottom = 'auto'; };
-    const up = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); };
-    addEventListener('pointermove', move); addEventListener('pointerup', up);
+    const up = () => { header.removeEventListener('pointermove', move); header.removeEventListener('pointerup', up); };
+    header.addEventListener('pointermove', move); header.addEventListener('pointerup', up);
   });
 
   const h3 = () => ctx.layout.hero3d;
   const edit = (fn: (l: ReturnType<typeof h3>) => void, key?: string) => { ctx.commit((l) => fn(l.hero3d), { coalesce: key }); sync(); };
   let v!: Character3D;
-  function sync() { v.setLighting(h3().lighting); v.look.enabled = false; void v.applyMaterials(h3().materials); v.setRender(h3().render as RenderMode); }
+  function sync() { v.setLighting(h3().lighting); v.look.enabled = false; void v.applyMaterials(h3().materials, h3().doubleSided); v.setHidden(h3().hidden); v.setRender(h3().render as RenderMode); }
 
   try { viewer = new Character3D(canvas, { orbit: true }); } catch { note.textContent = 'WebGL is not available in this browser.'; render(); return; }
   v = viewer;
@@ -52,8 +65,8 @@ export async function openShading(ctx: Ctx) {
 
   function render() {
     body.replaceChildren(
-      el('div', { class: 'ed-tabs' }, ...(['materials', 'lighting', 'render', 'motion'] as const).map((t) => el('button', { type: 'button', class: tab === t ? 'is-on' : '', text: { materials: 'Materials', lighting: 'Lighting', render: 'Render', motion: 'Motion' }[t], onClick: () => { tab = t; render(); } }))),
-      tab === 'materials' ? materials() : tab === 'lighting' ? lighting() : tab === 'render' ? renderTab() : motion());
+      el('div', { class: 'ed-tabs' }, ...(['materials', 'parts', 'lighting', 'render', 'motion'] as const).map((t) => el('button', { type: 'button', class: tab === t ? 'is-on' : '', text: { materials: 'Materials', parts: 'Parts', lighting: 'Lighting', render: 'Render', motion: 'Motion' }[t], onClick: () => { tab = t; render(); } }))),
+      tab === 'materials' ? materials() : tab === 'parts' ? partsTab() : tab === 'lighting' ? lighting() : tab === 'render' ? renderTab() : motion());
   }
 
   function materials() {
@@ -82,11 +95,39 @@ export async function openShading(ctx: Ctx) {
       colorField('Emissive', o.emissive ?? m.emissive, (v) => set({ emissive: v })),
       rangeField('Emissive power', o.emissiveIntensity ?? m.emissiveIntensity, (v) => set({ emissiveIntensity: v }), { min: 0, max: 5, step: 0.05 }),
       rangeField('Opacity', o.opacity ?? m.opacity, (v) => set({ opacity: v }), { min: 0, max: 1, step: 0.01 }),
+      checkField('Show both sides (fixes parts that vanish from behind)', (o.side ?? 'front') === 'double' || h3().doubleSided, (v) => set({ side: v ? 'double' : 'front' })),
+      selectField('Transparency', o.alpha ?? 'auto', [{ value: 'auto', label: 'As in the model' }, { value: 'opaque', label: 'Solid (ignore transparency)' }, { value: 'cutout', label: 'Cut-out (hard edge — hair, leaves, lashes)' }, { value: 'blend', label: 'Soft blend (glass, veils)' }], (v) => set({ alpha: v as MatOverride['alpha'] })),
       el('h4', { class: 'ed-sub', text: 'Textures' }), ...slots,
       el('div', { class: 'ed-actions' }, button('Reset this material', () => { ctx.commit((l) => { delete l.hero3d.materials[m.name]; }); void reload(); }, '')));
     return wrap;
   }
   async function reload() { await v.load(url, { files: h3().files, parts: h3().parts }); await Promise.all(h3().animations.map((a) => v.loadAnimation(a))); infos = v.listMaterials(); sync(); ctx.rt.forceReload(); render(); }
+
+  function partsTab() {
+    const hidden = new Set(h3().hidden);
+    const all = v.parts;
+    if (!all.length) return hint('No separate parts found in this model.');
+    const q = partFilter.trim().toLowerCase();
+    const shown = all.filter((p) => !q || p.label.toLowerCase().includes(q) || p.key.toLowerCase().includes(q));
+    const setHidden = (keys: string[]) => { edit((h) => { h.hidden = keys; }, 'parts'); };
+    const rows = el('div', { class: 'ed-parts' }, ...shown.map((p) => {
+      const off = hidden.has(p.key);
+      return el('label', { class: `ed-part${off ? ' is-off' : ''}`, title: p.key },
+        el('input', { type: 'checkbox', checked: !off, onChange: (e: Event) => { const next = new Set(h3().hidden); (e.target as HTMLInputElement).checked ? next.delete(p.key) : next.add(p.key); setHidden([...next]); render(); } }),
+        el('span', { text: p.label }));
+    }));
+    const search = el('input', { type: 'search', class: 'ed-input', placeholder: `Filter ${all.length} parts…`, value: partFilter });
+    search.addEventListener('input', () => { partFilter = search.value; const pos = search.selectionStart; render(); const again = body.querySelector<HTMLInputElement>('input[type=search]'); again?.focus(); again?.setSelectionRange(pos, pos); });
+    return el('div', {},
+      hint('Untick a part to hide it — on the website too. The model re-fits to what stays visible, so you can remove a floor, backdrop or prop. Parts are listed as folder / name · material.'),
+      search,
+      el('div', { class: 'ed-actions' },
+        button('Show all', () => { setHidden([]); render(); }),
+        button(q ? 'Hide listed' : 'Hide all', () => { const next = new Set(h3().hidden); shown.forEach((p) => next.add(p.key)); setHidden([...next]); render(); }),
+        button(q ? 'Show listed' : 'Show all again', () => { const next = new Set(h3().hidden); shown.forEach((p) => next.delete(p.key)); setHidden([...next]); render(); })),
+      el('p', { class: 'ed-hint', text: `${all.length - hidden.size} of ${all.length} parts visible` }),
+      rows);
+  }
 
   function lighting() {
     const L = h3().lighting;
@@ -107,7 +148,7 @@ export async function openShading(ctx: Ctx) {
 
   function renderTab() {
     const cur = h3().render;
-    return el('div', {}, hint('Preview only changes how the model is drawn while you inspect it. The public page always uses “Final render” unless you choose otherwise here.'),
+    return el('div', {}, checkField('Show both sides of every surface', h3().doubleSided, (val) => { edit((h) => { h.doubleSided = val; }); render(); }), hint('Turn on if some parts vanish when the model turns around (one-sided surfaces are invisible from behind).'), hint('Preview only changes how the model is drawn while you inspect it. The public page always uses “Final render” unless you choose otherwise here.'),
       ...RENDER_MODES.map((m) => el('button', { type: 'button', class: `ed-mode${cur === m.id ? ' is-on' : ''}`, onClick: () => { edit((h) => { h.render = m.id; }); render(); } }, el('b', { text: m.label }), el('small', { text: m.hint }))));
   }
 

@@ -70,8 +70,9 @@ const NAMES = (obj: THREE.Object3D) => obj.name || obj.type;
 export class Character3D {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
-  readonly camera = new THREE.PerspectiveCamera(30, 1, 0.05, 100);
+  readonly camera = new THREE.PerspectiveCamera(30, 1, 0.02, 500);
   readonly root = new THREE.Group();          // wrapper: scale/centre applied here, never on the rig
+  private readonly pivot = new THREE.Group(); // spins around the model's centre (the root is offset from the origin)
   model: THREE.Object3D | null = null;
   mixer: THREE.AnimationMixer | null = null;
   clips = new Map<string, THREE.AnimationClip>();
@@ -96,7 +97,8 @@ export class Character3D {
     this.renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, opts.pixelRatio ?? 2));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    this.scene.add(this.root, this.key, this.key.target, this.rim, this.rim.target, this.fill, this.fill.target, this.amb);
+    this.pivot.add(this.root);
+    this.scene.add(this.pivot, this.key, this.key.target, this.rim, this.rim.target, this.fill, this.fill.target, this.amb);
     const pm = new THREE.PMREMGenerator(this.renderer);
     this.env = pm.fromScene(new RoomEnvironment(), 0.04).texture;
     this.scene.environment = this.env;
@@ -135,12 +137,7 @@ export class Character3D {
     model.updateMatrixWorld(true);
     this.model = model;
     this.root.add(model);
-    // measure and fit without touching the rig: scaling happens on the wrapper only
-    const box = new THREE.Box3().setFromObject(model, gltf.fbx);   // FBX is often in centimetres with skinned parts: measure precisely
-    const size = box.getSize(new THREE.Vector3());
-    const scale = this.height / Math.max(size.y, 0.0001);
-    this.root.scale.setScalar(scale);
-    this.root.position.set(-((box.min.x + box.max.x) / 2) * scale, -box.min.y * scale, -((box.min.z + box.max.z) / 2) * scale);
+    this.preciseFit = gltf.fbx;   // FBX is often in centimetres with skinned parts: measure precisely
     model.traverse((o) => {
       const n = o.name.toLowerCase();
       if (!this.head && /(^|[_:.\s-])head$|^head|mixamorig.*head$/.test(n) && !/end|top|tip/.test(n)) this.head = o;
@@ -160,6 +157,9 @@ export class Character3D {
         this.materials.set(std.name, arr);
       });
     });
+    this.buildParts(model);
+    this.hiddenKeys = new Set();
+    this.fit();
     this.mixer = new THREE.AnimationMixer(model);
     this.mixer.addEventListener('finished', () => this.onFinished?.(this.currentAnim));
     for (const clip of gltf.animations) this.clips.set(clip.name || `clip_${this.clips.size + 1}`, clip);
@@ -174,10 +174,54 @@ export class Character3D {
     if (clip) { clip.name = a.name; this.clips.set(a.name, clip); }
   }
   clear() {
+    this.parts = [];
     this.active?.stop(); this.mixer?.stopAllAction(); this.active = null; this.currentAnim = '';
     if (this.model) { this.root.remove(this.model); this.model.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry?.dispose(); } }); }
     this.model = null; this.mixer = null; this.clips.clear(); this.materials.clear(); this.meshes = []; this.originals.clear(); this.head = null; this.neck = null;
     for (const m of this.modeMats.values()) m.dispose(); this.modeMats.clear();
+  }
+  /* ── parts: show / hide pieces of the model ── */
+  parts: { key: string; label: string; mesh: THREE.Mesh }[] = [];
+  private hiddenKeys = new Set<string>();
+  private preciseFit = false;
+  private buildParts(model: THREE.Object3D) {
+    this.parts = [];
+    const seen = new Map<string, number>();
+    const walk = (o: THREE.Object3D, path: string[]) => {
+      const p = o === model ? path : [...path, o.name || ((o as THREE.Mesh).isMesh ? 'mesh' : 'node')];
+      const mesh = o as THREE.Mesh;
+      if (mesh.isMesh) {
+        let key = p.join('/') || 'mesh';
+        const n = seen.get(key) ?? 0; seen.set(key, n + 1); if (n) key += `#${n}`;
+        const mat = (Array.isArray(mesh.material) ? mesh.material[0] : mesh.material)?.name;
+        this.parts.push({ key, label: `${p.slice(-2).join(' / ')}${mat ? ` · ${mat}` : ''}`, mesh });
+      }
+      o.children.forEach((c) => walk(c, p));
+    };
+    walk(model, []);
+  }
+  /** Hide the listed parts (keys from `parts`). The model is re-fitted to what stays visible, so a hidden floor or helper no longer shrinks the character. */
+  setHidden(keys: string[]) {
+    const next = new Set(keys);
+    if (next.size === this.hiddenKeys.size && [...next].every((k) => this.hiddenKeys.has(k))) return;
+    this.hiddenKeys = next;
+    for (const p of this.parts) p.mesh.visible = !next.has(p.key);
+    this.fit();
+  }
+  /** Measure the visible meshes and centre / scale the wrapper (never the rig). Spinning happens on the pivot, around this centre. */
+  fit() {
+    if (!this.model) return;
+    this.root.scale.setScalar(1); this.root.position.set(0, 0, 0); this.root.updateMatrixWorld(true);
+    const box = new THREE.Box3();
+    for (const p of this.parts) {
+      let shown = true; for (let o: THREE.Object3D | null = p.mesh; o && o !== this.root; o = o.parent) if (!o.visible) { shown = false; break; }
+      if (shown) box.union(new THREE.Box3().setFromObject(p.mesh, this.preciseFit));
+    }
+    if (box.isEmpty()) box.setFromObject(this.model, this.preciseFit);
+    const size = box.getSize(new THREE.Vector3());
+    const scale = this.height / Math.max(size.y, 0.0001);
+    this.root.scale.setScalar(scale);
+    this.root.position.set(-((box.min.x + box.max.x) / 2) * scale, -box.min.y * scale, -((box.min.z + box.max.z) / 2) * scale);
   }
   private frame() {
     const half = THREE.MathUtils.degToRad(this.camera.fov / 2);
@@ -193,7 +237,22 @@ export class Character3D {
       return { name, mesh: this.meshes.filter((x) => (Array.isArray(x.material) ? x.material : [x.material]).some((q) => mats.includes(q as any))).map((x) => x.name || 'mesh'), color: '#' + m.color.getHexString(), roughness: m.roughness, metalness: m.metalness, emissive: '#' + m.emissive.getHexString(), emissiveIntensity: m.emissiveIntensity, opacity: m.opacity, textures };
     });
   }
-  async applyMaterials(overrides: Record<string, MatOverride>) {
+  async applyMaterials(overrides: Record<string, MatOverride>, doubleSided = false) {
+    // both sides / transparency: remember the model's own settings so "auto" can restore them
+    for (const [name, mats] of this.materials) {
+      const o = overrides[name];
+      for (const m of mats) {
+        const ud = m.userData as Record<string, any>;
+        ud.orig ??= { side: m.side, transparent: m.transparent, alphaTest: m.alphaTest, depthWrite: m.depthWrite };
+        const side = doubleSided || o?.side === 'double' ? THREE.DoubleSide : o?.side === 'front' ? THREE.FrontSide : ud.orig.side;
+        const a = o?.alpha ?? 'auto';
+        const want = a === 'opaque' ? { transparent: false, alphaTest: 0, depthWrite: true }
+          : a === 'cutout' ? { transparent: false, alphaTest: 0.5, depthWrite: true }
+          : a === 'blend' ? { transparent: true, alphaTest: 0, depthWrite: false }
+          : { transparent: ud.orig.transparent, alphaTest: ud.orig.alphaTest, depthWrite: ud.orig.depthWrite };
+        if (m.side !== side || m.transparent !== want.transparent || m.alphaTest !== want.alphaTest || m.depthWrite !== want.depthWrite) { m.side = side; Object.assign(m, want); m.needsUpdate = true; }
+      }
+    }
     for (const [name, o] of Object.entries(overrides)) {
       for (const m of this.materials.get(name) ?? []) {
         if (o.color) m.color.set(o.color);
@@ -201,7 +260,7 @@ export class Character3D {
         if (o.metalness !== undefined) m.metalness = o.metalness;
         if (o.emissive) m.emissive.set(o.emissive);
         if (o.emissiveIntensity !== undefined) m.emissiveIntensity = o.emissiveIntensity;
-        if (o.opacity !== undefined) { m.opacity = o.opacity; m.transparent = o.opacity < 1 || !!m.alphaMap; }
+        if (o.opacity !== undefined) { m.opacity = o.opacity; if (!o.alpha || o.alpha === 'auto') m.transparent = o.opacity < 1 || !!m.alphaMap || m.transparent; }
         for (const { slot, srgb } of TEXTURE_SLOTS) {
           const url = o.textures?.[slot];
           if (url === undefined) continue;
@@ -282,6 +341,12 @@ export class Character3D {
     this.canvas.style.touchAction = 'none'; this.canvas.style.cursor = 'grab';
   }
   zoom = 1;
+  private frameT = { zoom: 1, focus: 0.5 }; private frameS = { zoom: 1, focus: 0.5 };
+  /** Per-page camera framing: zoom 1 = whole model, focus = % of the model's height the camera looks at. Eases between pages. */
+  setFrame(zoom: number, focusPct: number, instant = false) {
+    this.frameT = { zoom: Math.min(4, Math.max(0.3, zoom || 1)), focus: Math.min(1, Math.max(0, (focusPct ?? 50) / 100)) };
+    if (instant) this.frameS = { ...this.frameT };
+  }
   resize() {
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
     if (!w || !h || (w === this.sized.w && h === this.sized.h)) return;
@@ -301,10 +366,12 @@ export class Character3D {
       this.head.quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(this.lookS.y * 0.32 * s, this.lookS.x * 0.55 * s, 0)));
     }
     this.yawS += (this.yaw - this.yawS) * k;
-    this.root.rotation.y = this.yawS;
-    const d = this.dist * this.zoom;
-    this.camera.position.set(0, this.height * 0.5 + Math.sin(this.pitch) * d * 0.6, d * Math.cos(this.pitch));
-    this.camera.lookAt(0, this.height * 0.5, 0);
+    this.pivot.rotation.y = this.yawS;
+    this.frameS.zoom += (this.frameT.zoom - this.frameS.zoom) * k; this.frameS.focus += (this.frameT.focus - this.frameS.focus) * k;
+    const d = (this.dist * this.zoom) / Math.max(0.2, this.frameS.zoom);
+    const fy = this.height * this.frameS.focus;
+    this.camera.position.set(0, fy + Math.sin(this.pitch) * d * 0.6, d * Math.cos(this.pitch));
+    this.camera.lookAt(0, fy, 0);
     this.renderer.render(this.scene, this.camera);
   };
   start() { if (this.running) return; this.running = true; this.last = 0; const tick = () => { if (!this.running) return; this.raf = requestAnimationFrame(tick); this.render(); }; tick(); }

@@ -90,3 +90,12 @@ html.ed-collapsed .ed-toggle { right: 0; }
 .ed-msg header { display: flex; justify-content: space-between; gap: 8px; } .ed-msg header small, .ed-msg__via { color: #85799c; }
 .ed-msg p { margin: 6px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 @media (max-width: 899px) { .ed-toggle { right: 0; top: auto; bottom: calc(46vh + 8px); margin: 0; width: 64px; height: 22px; border-radius: 10px 10px 0 0; border: 1px solid #3a3050; border-bottom: 0; } html.ed-collapsed .ed-side { transform: translateY(110%); } }
+
+/* shading window: the page behind must not scroll or react while it is open */
+html.ed-modal { overscroll-behavior: none; }
+.ed-win, .ed-win__side { overscroll-behavior: contain; }
+.ed-parts { display: grid; gap: 2px; max-height: 46vh; overflow: auto; margin-top: 8px; }
+.ed-part { display: flex; gap: 8px; align-items: center; padding: 5px 6px; border-radius: 8px; font-size: 12px; cursor: pointer; }
+.ed-part:hover { background: rgb(255 255 255 / 7%); }
+.ed-part.is-off span { opacity: .45; text-decoration: line-through; }
+.ed-part span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -1,5 +1,5 @@
 import { normalizeUrl } from '../lib/url';
-import { defaultFx, placementKey, SECTIONS, type Binding, type Fx, type ItemFx, type MediaItem } from '../lib/layout';
+import { defaultFade, defaultFx, placementKey, SECTION_IDS, SECTIONS, type Binding, type Fade, type Fx, type ItemFx, type MediaItem } from '../lib/layout';
 import { kindOf } from '../lib/media';
 import type { Ctx } from './ctx';
 import { codeBox } from './code-box';
@@ -52,6 +52,9 @@ function placement(ctx: Ctx) {
   const label = SECTIONS.find((s) => s.id === scene)?.label ?? scene;
   const set = (k: 'x' | 'y' | 'scale' | 'rot') => (v: number) => ctx.commit((l) => { (l[key][scene] ??= {})[k] = v; }, { geo: true, coalesce: `char-${k}` });
   const setCrop = (k: 't' | 'r' | 'b' | 'l') => (v: number) => ctx.commit((l) => { const p = (l[key][scene] ??= {}); (p.crop ??= {})[k] = v; }, { geo: true, coalesce: `crop-${k}` });
+  const setCam = (k: 'zoom' | 'focus') => (v: number) => ctx.commit((l) => { (l.character3d[scene] ??= {})[k] = v; }, { geo: true, coalesce: `cam-${k}` });
+  const fade: Fade = { ...defaultFade(), ...(ctx.layout.fade[scene] ?? {}) };
+  const setFade = (patch: Partial<Fade>) => { ctx.commit((l) => { l.fade[scene] = { ...defaultFade(), ...(l.fade[scene] ?? {}), ...patch }; }, { coalesce: `fade-${Object.keys(patch)[0]}` }); if ('on' in patch) ctx.rerender(); };
   const crop = (k: 't' | 'r' | 'b' | 'l', name: string) => rangeField(name, c.crop?.[k] ?? 0, setCrop(k), { min: 0, max: 90, step: 1 }, (n) => `${n}%`);
   return el('div', {},
     section(`${mode} position · page “${label}”`,
@@ -62,7 +65,21 @@ function placement(ctx: Ctx) {
     section(`${mode} frame crop · page “${label}”`,
       hint('Cuts the frame from each edge (percent of the frame). Everything outside is hidden, so you can trim the model or picture to fit the layout.'),
       crop('t', 'Top'), crop('r', 'Right'), crop('b', 'Bottom'), crop('l', 'Left'),
-      button('Reset crop', () => { ctx.commit((l) => { const p = l[key][scene]; if (p) delete p.crop; }, { geo: true }); ctx.rerender(); })));
+      button('Reset crop', () => { ctx.commit((l) => { const p = l[key][scene]; if (p) delete p.crop; }, { geo: true }); ctx.rerender(); })),
+    mode === '3D' ? section(`3D camera · page “${label}”`,
+      hint('How close the camera is to the model on this page (the frame itself stays where you put it). Pages ease smoothly from one zoom to the next while scrolling.'),
+      rangeField('Zoom', c.zoom ?? 1, setCam('zoom'), { min: 0.4, max: 3, step: 0.05 }, (n) => `${n.toFixed(2)}×`),
+      rangeField('Look at height', c.focus ?? 50, setCam('focus'), { min: 0, max: 100, step: 1 }, (n) => `${n}% of the model (0 = feet, 100 = head top)`),
+      button('Reset camera', () => { ctx.commit((l) => { const p = l.character3d[scene]; if (p) { delete p.zoom; delete p.focus; } }, { geo: true }); ctx.rerender(); })) : null,
+    section(`Fade on scroll · page “${label}”`,
+      hint('The character slowly disappears while this page scrolls away. Percentages are how far the page has been scrolled. Scroll the page to preview.'),
+      checkField('Fade the character out while scrolling', fade.on, (v) => setFade({ on: v })),
+      fade.on ? el('div', {},
+        rangeField('Starts fading at', fade.from, (v) => setFade({ from: Math.min(v, fade.to - 1) }), { min: 0, max: 99, step: 1 }, (n) => `${n}%`),
+        rangeField('Fully faded at', fade.to, (v) => setFade({ to: Math.max(v, fade.from + 1) }), { min: 1, max: 100, step: 1 }, (n) => `${n}%`),
+        rangeField('Stays at least', fade.min, (v) => setFade({ min: v }), { min: 0, max: 100, step: 1 }, (n) => `${n}% visible`),
+        selectField('Speed curve', fade.ease, [{ value: 'smooth', label: 'Smooth (slow – fast – slow)' }, { value: 'linear', label: 'Even' }, { value: 'late', label: 'Late (starts slow, then drops)' }], (v) => setFade({ ease: v as Fade['ease'] })),
+        hint('Fast fade = a short gap between “starts” and “fully faded”; slow fade = a long gap.')) : null));
 }
 
 /* ───────────── 2D ───────────── */
@@ -156,7 +173,7 @@ function hero2d(ctx: Ctx) {
   ].filter((n): n is HTMLElement => !!n));
   return wrap;
 }
-const sectionAnchor = (s: string) => ({ hero: 'hero', works: 'selected-work', services: 'services', character: 'character', contact: 'contact' }[s] ?? 'hero');
+const sectionAnchor = (s: string) => SECTION_IDS[s] ?? 'hero';
 function move(ctx: Ctx, sec: string, i: number, d: number) {
   ctx.commit((l) => { const a = l.hero2d.media[sec]; [a[i], a[i + d]] = [a[i + d], a[i]]; });
   ctx.rerender();

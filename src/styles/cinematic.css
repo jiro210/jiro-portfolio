@@ -559,7 +559,7 @@ html.wc-open .scene-rail, html.wc-open .scene-rail__progress { opacity: 0; point
 
 /* ───── Phones & tablets: character sits below the text, no heavy paint while scrolling ───── */
 @media (max-width: 899px) {
-  .character-stage { opacity: 1; }
+  .character-stage { opacity: var(--ed-fade, 1); }
   .character-stage__portrait, .character-stage__model {
     top: auto; bottom: 1svh; right: -10vw; left: auto; width: 88vw; height: 50svh;
     filter: saturate(.92) contrast(1.04);           /* no big drop-shadow filters: they repaint on every scroll frame */

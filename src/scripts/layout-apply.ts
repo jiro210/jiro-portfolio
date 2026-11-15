@@ -84,6 +84,7 @@ export function applyLayout(layout: Layout) {
   renderWorks(layout.works.items);
   renderPricing(layout.pricing.items);
   applyCharacterVars(layout, document.documentElement.dataset.scene ?? 'hero');
+  window.dispatchEvent(new Event('portfolio:layout'));
 }
 
 /** Per-section placement of the character (2D picture, video or 3D model share these variables). */

@@ -15,14 +15,18 @@ export type ItemFx = Pick<Fx, 'enter' | 'exit' | 'duration' | 'distance'>;
 /** One 2D slot: picture or video, with its own transition (how it appears / disappears). */
 export type MediaItem = { url: string; type: 'image' | 'video'; label?: string; fx?: Partial<ItemFx> };
 export type Crop = { t: number; r: number; b: number; l: number };   // percent cut from each edge of the frame
-export type Placement = { x?: number; y?: number; scale?: number; rot?: number; crop?: Partial<Crop> };
+export type Placement = { x?: number; y?: number; scale?: number; rot?: number; crop?: Partial<Crop>; zoom?: number; focus?: number };   // zoom/focus: 3D camera framing (zoom 1 = fit, focus = % of model height to look at)
+/** Character fades out while this page scrolls away: percentages of the page scrolled. */
+export type Fade = { on: boolean; from: number; to: number; min: number; ease: 'smooth' | 'linear' | 'late' };
+export const defaultFade = (): Fade => ({ on: false, from: 20, to: 70, min: 0, ease: 'smooth' });
+export const SECTION_IDS: Record<string, string> = { hero: 'hero', works: 'selected-work', services: 'services', character: 'character', contact: 'contact' };
 export type Anim = { name: string; url?: string; loop: 'repeat' | 'once' | 'pingpong' };
 export type Binding = { trigger: string; animation: string; loop?: 'repeat' | 'once' | 'pingpong' };
 export type Lighting = {
   exposure: number; ambient: number; keyIntensity: number; keyColor: string; keyAngle: number;
   rimIntensity: number; rimColor: string; fillIntensity: number; envIntensity: number; toneMapping: 'aces' | 'neutral' | 'none';
 };
-export type MatOverride = { color?: string; roughness?: number; metalness?: number; emissive?: string; emissiveIntensity?: number; opacity?: number; textures?: Record<string, string> };
+export type MatOverride = { side?: 'front' | 'double'; alpha?: 'auto' | 'blend' | 'cutout' | 'opaque'; color?: string; roughness?: number; metalness?: number; emissive?: string; emissiveIntensity?: number; opacity?: number; textures?: Record<string, string> };
 export type WorkItem = { title: string; category: string; description: string; image: string; video: string; links: { label: string; url: string }[] };
 export type PriceItem = { id: string; name: string; nameVi: string; summary: string; summaryVi: string; price: string; priceVi: string; icon: number; href?: string };
 export type CometCfg = { enabled: boolean; lifeMin: number; lifeMax: number; gapMin: number; gapMax: number; speed: number; tail: number; brightness: number; max: number };
@@ -35,10 +39,11 @@ export type Layout = {
   cosmos: { comets: CometCfg };
   elements: Record<string, ElOverride>;
   character: Record<string, Placement>;     // 2D picture / video placement per page
+  fade: Record<string, Fade>;
   character3d: Record<string, Placement>;   // 3D model frame placement per page (independent of 2D)
   docs: { cv: string; portfolio: string };   // uploaded PDF / image URLs shown by the About buttons
   hero2d: { media: Record<string, MediaItem[]>; fx: Record<string, Fx>; auto: Record<string, number>; script: { ts: string; js: string } };
-  hero3d: { modelUrl: string; files: Record<string, string>; parts: Record<string, string[]>; animations: Anim[]; bindings: Binding[]; lighting: Lighting; materials: Record<string, MatOverride>; render: string; lookAt: { enabled: boolean; strength: number }; script: { ts: string; js: string } };
+  hero3d: { modelUrl: string; hidden: string[]; doubleSided: boolean; files: Record<string, string>; parts: Record<string, string[]>; animations: Anim[]; bindings: Binding[]; lighting: Lighting; materials: Record<string, MatOverride>; render: string; lookAt: { enabled: boolean; strength: number }; script: { ts: string; js: string } };
 };
 
 export const SECTIONS: { id: string; label: string }[] = [
@@ -48,9 +53,9 @@ export const defaultFx = (): Fx => ({ enter: 'none', exit: 'none', edge: 40, dur
 export const defaultLighting = (): Lighting => ({ exposure: 1, ambient: 0.35, keyIntensity: 2.2, keyColor: '#ffffff', keyAngle: 35, rimIntensity: 1.6, rimColor: '#b9a5ff', fillIntensity: 0.6, envIntensity: 0.7, toneMapping: 'aces' });
 export const emptyLayout = (): Layout => ({
   motion: { mouse: false, scroll: true }, works: { items: null }, pricing: { items: null }, cosmos: { comets: defaultComets() },
-  elements: {}, character: {}, character3d: {}, docs: { cv: '', portfolio: '' },
+  elements: {}, character: {}, character3d: {}, fade: {}, docs: { cv: '', portfolio: '' },
   hero2d: { media: {}, fx: {}, auto: {}, script: { ts: '', js: '' } },
-  hero3d: { modelUrl: '', files: {}, parts: {}, animations: [], bindings: [{ trigger: 'idle', animation: '', loop: 'repeat' }], lighting: defaultLighting(), materials: {}, render: 'lit', lookAt: { enabled: true, strength: 0.6 }, script: { ts: '', js: '' } },
+  hero3d: { modelUrl: '', hidden: [], doubleSided: false, files: {}, parts: {}, animations: [], bindings: [{ trigger: 'idle', animation: '', loop: 'repeat' }], lighting: defaultLighting(), materials: {}, render: 'lit', lookAt: { enabled: true, strength: 0.6 }, script: { ts: '', js: '' } },
 });
 /** Fills any gaps so older saved rows keep working. */
 export function normalizeLayout(raw: any): Layout {
@@ -60,7 +65,7 @@ export function normalizeLayout(raw: any): Layout {
     motion: { mouse: l.motion?.mouse === true, scroll: l.motion?.scroll !== false },
     works: { items: Array.isArray(l.works?.items) ? l.works.items : null }, pricing: { items: Array.isArray(l.pricing?.items) ? l.pricing.items : null },
     cosmos: { comets: { ...defaultComets(), ...(l.cosmos?.comets ?? {}) } },
-    elements: l.elements ?? {}, character: l.character ?? {}, character3d: l.character3d ?? {},
+    elements: l.elements ?? {}, character: l.character ?? {}, character3d: l.character3d ?? {}, fade: l.fade && typeof l.fade === 'object' ? l.fade : {},
     docs: { cv: typeof l.docs?.cv === 'string' ? l.docs.cv : '', portfolio: typeof l.docs?.portfolio === 'string' ? l.docs.portfolio : '' },
     hero2d: { media: l.hero2d?.media ?? {}, fx: l.hero2d?.fx ?? {}, auto: l.hero2d?.auto ?? {}, script: { ts: l.hero2d?.script?.ts ?? '', js: l.hero2d?.script?.js ?? '' } },
     hero3d: {
@@ -68,6 +73,7 @@ export function normalizeLayout(raw: any): Layout {
       lighting: { ...base.hero3d.lighting, ...(l.hero3d?.lighting ?? {}) },
       lookAt: { ...base.hero3d.lookAt, ...(l.hero3d?.lookAt ?? {}) },
       script: { ts: l.hero3d?.script?.ts ?? '', js: l.hero3d?.script?.js ?? '' },
+      hidden: Array.isArray(l.hero3d?.hidden) ? l.hero3d.hidden.filter((x: unknown) => typeof x === 'string') : [], doubleSided: l.hero3d?.doubleSided === true,
       files: l.hero3d?.files && typeof l.hero3d.files === 'object' ? l.hero3d.files : {},
       parts: l.hero3d?.parts && typeof l.hero3d.parts === 'object' ? l.hero3d.parts : {},
       animations: l.hero3d?.animations ?? [], bindings: l.hero3d?.bindings ?? base.hero3d.bindings, materials: l.hero3d?.materials ?? {},

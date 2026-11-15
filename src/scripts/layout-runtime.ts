@@ -4,7 +4,7 @@
  * The visual editor talks to this object through `window.__layoutRuntime`.
  */
 import { rest } from '../lib/supabase-public';
-import { emptyLayout, normalizeLayout, type Layout } from '../lib/layout';
+import { emptyLayout, normalizeLayout, SECTION_IDS, type Layout } from '../lib/layout';
 import { applyCharacterVars, applyLayout } from './layout-apply';
 import { createHeroFx } from './hero-fx';
 import { subscribeCharacterState } from './character-runtime';
@@ -78,6 +78,7 @@ export function startLayoutRuntime(): LayoutRuntime {
         if (pending) pending.dataset.pct = '';
         await Promise.all(h3.animations.map((a) => c.loadAnimation(a)));
         st.dataset.model3d = 'ready';
+        c.setHidden(h3.hidden); frame3d(true);
         c.start();
         (rt as any).runScript3d?.(); script3d = h3.script.js;
         fire('idle');
@@ -87,8 +88,15 @@ export function startLayoutRuntime(): LayoutRuntime {
     c.setLighting(h3.lighting);
     c.look.enabled = h3.lookAt.enabled; c.look.strength = h3.lookAt.strength;
     if (script3d !== h3.script.js && st.dataset.model3d === 'ready') { script3d = h3.script.js; (rt as any).runScript3d?.(); }
-    await c.applyMaterials(h3.materials);
+    await c.applyMaterials(h3.materials, h3.doubleSided);
+    c.setHidden(h3.hidden);
     c.setRender(h3.render as any);
+    frame3d();
+  }
+  /** 3D camera framing for the page being viewed (zoom + focus height), eased by the viewer */
+  function frame3d(instant = false) {
+    const p = rt.layout.character3d[document.documentElement.dataset.scene ?? 'hero'] ?? {};
+    rt.char3d?.setFrame(p.zoom ?? 1, p.focus ?? 50, instant);
   }
 
   /** trigger → animation table + owner's script handlers */
@@ -102,6 +110,7 @@ export function startLayoutRuntime(): LayoutRuntime {
     for (const fn of handlers[trigger] ?? []) { try { fn(); } catch (e) { console.warn('[3D script]', e); } }
   }
   (rt as any).fire = fire;
+  (rt as any).frame3d = frame3d;
 
   function wire3d(c: Character3D) {
     let last = { section: '', idle: false, mode: '' };
@@ -143,10 +152,37 @@ export function startLayoutRuntime(): LayoutRuntime {
   })();
 
   window.addEventListener('resize', () => applyLayout(rt.layout));
-  new MutationObserver(() => applyCharacterVars(rt.layout, document.documentElement.dataset.scene ?? 'hero')).observe(document.documentElement, { attributes: true, attributeFilter: ['data-scene'] });
+  new MutationObserver(() => { applyCharacterVars(rt.layout, document.documentElement.dataset.scene ?? 'hero'); (rt as any).frame3d?.(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-scene'] });
   // 2D and 3D keep separate placements: re-apply when the visitor switches mode
   const stageEl = document.querySelector<HTMLElement>('[data-character-stage]');
   let lastMode = stageEl?.dataset.characterMode;
   if (stageEl) new MutationObserver(() => { if (stageEl.dataset.characterMode !== lastMode) { lastMode = stageEl.dataset.characterMode; applyCharacterVars(rt.layout, document.documentElement.dataset.scene ?? 'hero'); } }).observe(stageEl, { attributes: true, attributeFilter: ['data-character-mode'] });
+
+  // the character fades out while a page scrolls away (start / end / strength set per page in the editor)
+  const CURVES = { smooth: (t: number) => t * t * (3 - 2 * t), linear: (t: number) => t, late: (t: number) => t * t * t };
+  let fadeNow = 1, fadeRaf = 0;
+  const fadeTarget = () => {
+    const scene = document.documentElement.dataset.scene ?? 'hero';
+    const f = rt.layout.fade?.[scene];
+    const el = f?.on ? document.getElementById(SECTION_IDS[scene] ?? scene) : null;
+    if (!f || !el) return 1;
+    const r = el.getBoundingClientRect();
+    const p = Math.min(1, Math.max(0, -r.top / Math.max(1, r.height)));
+    const from = f.from / 100, to = Math.max(from + 0.01, f.to / 100);
+    const t = Math.min(1, Math.max(0, (p - from) / (to - from)));
+    return 1 - (1 - f.min / 100) * (CURVES[f.ease] ?? CURVES.smooth)(t);
+  };
+  const fadeTick = () => {
+    fadeRaf = 0;
+    const target = fadeTarget();
+    fadeNow += (target - fadeNow) * 0.25;
+    if (Math.abs(target - fadeNow) < 0.003) fadeNow = target;
+    stageEl?.style.setProperty('--ed-fade', String(fadeNow));
+    if (fadeNow !== target) fadeRaf = requestAnimationFrame(fadeTick);
+  };
+  const kickFade = () => { if (!fadeRaf) fadeRaf = requestAnimationFrame(fadeTick); };
+  addEventListener('scroll', kickFade, { passive: true });
+  window.addEventListener('portfolio:layout', () => { kickFade(); frame3d(); });
+  new MutationObserver(kickFade).observe(document.documentElement, { attributes: true, attributeFilter: ['data-scene'] });
   return rt;
 }
