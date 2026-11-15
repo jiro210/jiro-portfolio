@@ -12,6 +12,8 @@ for (const [path, url] of Object.entries(sectionFiles)) {
   const name = path.split('/').pop()!.replace(/\.[^.]+$/, '').toLowerCase();
   sectionImages[name] = url as string;
 }
+// Deterministic scatter of the little lights around the stage set (no Math.random: same HTML every build).
+const sparks = Array.from({ length: 18 }, (_, i) => ({ x: (i * 37 + 11) % 100, y: (i * 53 + 7) % 92, d: ((i * 29) % 70) / 10, s: 0.6 + ((i * 17) % 10) / 10 }));
 // No built-in character pictures any more: the owner imports slots in the visual editor (Hero 2D tab).
 ---
 
@@ -20,6 +22,14 @@ for (const [path, url] of Object.entries(sectionFiles)) {
   aria-hidden="true">
   <canvas class="character-stage__canvas" data-ambient-canvas aria-hidden="true"></canvas>
   <div class="character-stage__atmosphere" aria-hidden="true"></div>
+  <div class="character-stage__set" aria-hidden="true">
+    <i class="set-arc set-arc--a"></i><i class="set-arc set-arc--b"></i>
+    <i class="set-beam"></i>
+    <i class="set-pool"></i>
+    <i class="set-ring set-ring--1"></i><i class="set-ring set-ring--2"></i><i class="set-ring set-ring--3"></i><i class="set-ring set-ring--4"></i>
+    <i class="set-shard set-shard--1"></i><i class="set-shard set-shard--2"></i><i class="set-shard set-shard--3"></i><i class="set-shard set-shard--4"></i><i class="set-shard set-shard--5"></i><i class="set-shard set-shard--6"></i>
+    {sparks.map((k) => <i class="set-spark" style={`left:${k.x}%;top:${k.y}%;--d:${k.d}s;--k:${k.s}`}></i>)}
+  </div>
   <img class="character-stage__portrait is-hidden" data-character-portrait alt="" decoding="async" />
   <img class="character-stage__portrait is-hidden" data-character-portrait alt="" decoding="async" />
   <div class="character-stage__model-pending" aria-hidden="true">

@@ -143,6 +143,10 @@ export async function openShading(ctx: Ctx) {
       rangeField('Fill light', L.fillIntensity, set('fillIntensity'), { min: 0, max: 3, step: 0.05 }),
       rangeField('Ambient', L.ambient, set('ambient'), { min: 0, max: 2, step: 0.01 }),
       rangeField('Reflections', L.envIntensity, set('envIntensity'), { min: 0, max: 2, step: 0.01 }),
+      selectField('Reflection look', L.envStyle, [{ value: 'studio', label: 'Studio softboxes (cinematic)' }, { value: 'room', label: 'Neutral room' }], set('envStyle')),
+      rangeField('Bloom (glow)', L.bloom ?? 0.35, set('bloom'), { min: 0, max: 1.5, step: 0.01 }),
+      rangeField('Glossy floor', L.floor ?? 0.7, set('floor'), { min: 0, max: 1, step: 0.01 }),
+      rangeField('Shadows', L.shadow, set('shadow'), { min: 0, max: 1, step: 0.01 }),
       button('Reset lighting', () => { edit((h) => { h.lighting = defaultLighting(); }); render(); }));
   }
 

@@ -7,6 +7,7 @@
  */
 import { rest } from '../lib/supabase-public';
 import { startLayoutRuntime } from './layout-runtime';
+import { initStageFlip } from './stage-flip';
 import { renderWorks } from './works-render';
 
 type Row = { key: string; value: any };
@@ -40,6 +41,7 @@ async function apply() {
   }
 }
 
+initStageFlip();   // must observe before the layout runtime so the glide class is on before the per-page offsets change
 const runtime = startLayoutRuntime();
 void apply();
 // The visual editor is only fetched when the owner opens the page with ?edit=1 and has a saved admin session.

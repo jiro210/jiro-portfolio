@@ -97,6 +97,10 @@ export function applyCharacterVars(layout: Layout, section: string) {
   stage.style.setProperty('--ed-y', d ? `${c.y ?? 0}px` : '0px');
   stage.style.setProperty('--ed-s', String(d ? c.scale ?? 1 : 1));
   stage.style.setProperty('--ed-r', `${d ? c.rot ?? 0 : 0}deg`);
+  // About's rings / readout / drag hint follow wherever the owner placed the character on that page
+  const a = (stage.dataset.characterMode === '3d' ? layout.character3d : layout.character).character ?? {};
+  document.documentElement.style.setProperty('--tt-x', d ? `${a.x ?? 0}px` : '0px');
+  document.documentElement.style.setProperty('--tt-y', d ? `${a.y ?? 0}px` : '0px');
   // frame crop (percent cut from each edge) — desktop only, like the rest of the placement
   for (const k of ['t', 'r', 'b', 'l'] as const) stage.style.setProperty(`--crop-${k}`, `${d ? Math.min(90, Math.max(0, c.crop?.[k] ?? 0)) : 0}%`);
 }

@@ -24,7 +24,7 @@ export type Anim = { name: string; url?: string; loop: 'repeat' | 'once' | 'ping
 export type Binding = { trigger: string; animation: string; loop?: 'repeat' | 'once' | 'pingpong' };
 export type Lighting = {
   exposure: number; ambient: number; keyIntensity: number; keyColor: string; keyAngle: number;
-  rimIntensity: number; rimColor: string; fillIntensity: number; envIntensity: number; toneMapping: 'aces' | 'neutral' | 'none';
+  rimIntensity: number; rimColor: string; fillIntensity: number; envIntensity: number; toneMapping: 'aces' | 'neutral' | 'none'; shadow: number; envStyle: 'studio' | 'room'; bloom: number; floor: number;
 };
 export type MatOverride = { side?: 'front' | 'double'; alpha?: 'auto' | 'blend' | 'cutout' | 'opaque'; color?: string; roughness?: number; metalness?: number; emissive?: string; emissiveIntensity?: number; opacity?: number; textures?: Record<string, string> };
 export type WorkItem = { title: string; category: string; description: string; image: string; video: string; links: { label: string; url: string }[] };
@@ -50,7 +50,7 @@ export const SECTIONS: { id: string; label: string }[] = [
   { id: 'hero', label: 'Home' }, { id: 'works', label: 'Works' }, { id: 'services', label: 'Pricing' }, { id: 'character', label: 'About' }, { id: 'contact', label: 'Contact' },
 ];
 export const defaultFx = (): Fx => ({ enter: 'none', exit: 'none', edge: 40, duration: 820, distance: 72 });
-export const defaultLighting = (): Lighting => ({ exposure: 1, ambient: 0.35, keyIntensity: 2.2, keyColor: '#ffffff', keyAngle: 35, rimIntensity: 1.6, rimColor: '#b9a5ff', fillIntensity: 0.6, envIntensity: 0.7, toneMapping: 'aces' });
+export const defaultLighting = (): Lighting => ({ exposure: 1, ambient: 0.35, keyIntensity: 2.2, keyColor: '#ffffff', keyAngle: 35, rimIntensity: 1.6, rimColor: '#b9a5ff', fillIntensity: 0.6, envIntensity: 0.7, toneMapping: 'aces', shadow: 0.6, envStyle: 'studio', bloom: 0.35, floor: 0.7 });
 export const emptyLayout = (): Layout => ({
   motion: { mouse: false, scroll: true }, works: { items: null }, pricing: { items: null }, cosmos: { comets: defaultComets() },
   elements: {}, character: {}, character3d: {}, fade: {}, docs: { cv: '', portfolio: '' },
