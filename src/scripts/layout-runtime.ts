@@ -3,6 +3,7 @@
  * text/geometry overrides, hero 2D media + effects + script, and the live 3D character.
  * The visual editor talks to this object through `window.__layoutRuntime`.
  */
+import { prefetchModel, saveModelHint } from '../lib/parts';
 import { rest } from '../lib/supabase-public';
 import { emptyLayout, normalizeLayout, SECTION_IDS, type Layout } from '../lib/layout';
 import { applyCharacterVars, applyLayout } from './layout-apply';
@@ -22,6 +23,7 @@ export type LayoutRuntime = {
 const stage = () => document.querySelector<HTMLElement>('[data-character-stage]');
 
 export function startLayoutRuntime(): LayoutRuntime {
+  if (prefetchModel()) void import('./character-3d');   // warm the 3D code + model while the settings are still loading
   const hero = createHeroFx();
   let scriptJs = '';
   let modelUrl = '';
@@ -55,7 +57,7 @@ export function startLayoutRuntime(): LayoutRuntime {
       canvas = document.createElement('canvas');
       canvas.className = 'character-stage__model';
       canvas.setAttribute('aria-hidden', 'true');
-      st.insertBefore(canvas, st.querySelector('.character-stage__model-pending'));
+      { const ref = st.querySelector('.character-stage__model-pending'); ref!.parentNode!.insertBefore(canvas, ref); }
     }
     if (!rt.char3d && !loading) {
       loading = true;
@@ -76,6 +78,7 @@ export function startLayoutRuntime(): LayoutRuntime {
         const mb = (n: number) => `${Math.round(n / 1048576)} MB`;
         await c.load(h3.modelUrl, { files: h3.files, parts: h3.parts, onProgress: (l, t) => { if (pending) pending.dataset.pct = t ? `${Math.round((l / t) * 100)}%` : mb(l); } });
         if (pending) pending.dataset.pct = '';
+        saveModelHint({ modelUrl: h3.modelUrl, files: h3.files, parts: h3.parts });
         await Promise.all(h3.animations.map((a) => c.loadAnimation(a)));
         st.dataset.model3d = 'ready';
         c.setHidden(h3.hidden); frame3d(true);

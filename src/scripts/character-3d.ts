@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
-import { fetchJoined } from '../lib/parts';
+import { fetchJoined, joinedCache } from '../lib/parts';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -33,7 +33,6 @@ export const TEXTURE_SLOTS: { slot: SlotName; label: string; srgb: boolean }[] =
 ];
 export type MatInfo = { name: string; mesh: string[]; color: string; roughness: number; metalness: number; emissive: string; emissiveIntensity: number; opacity: number; textures: Partial<Record<SlotName, string>> };
 
-const joinedCache = new Map<string, Blob>();
 const draco = new DRACOLoader().setDecoderPath('/draco/');
 type Loaded = { scene: THREE.Object3D; animations: THREE.AnimationClip[]; fbx: boolean };
 const baseName = (u: string) => { try { return decodeURIComponent(u.split(/[?#]/)[0].split(/[\\/]/).pop() ?? '').toLowerCase(); } catch { return ''; } };
@@ -186,12 +185,13 @@ export class Character3D {
       for (const [name, urls] of parted) {
         const key = urls.join('|');
         const blob = joinedCache.get(key) ?? await fetchJoined(urls, (n) => { seen.set(name, n); report(); });
-        joinedCache.clear(); joinedCache.set(key, blob);   // keep only the latest joined file in memory
+        joinedCache.set(key, blob);
         done += blob.size; seen.delete(name);
         const b = URL.createObjectURL(blob); this.blobs.push(b);
         if (name === baseName(url)) loadUrl = b; else files[name] = b;
       }
     }
+    for (const k of [...joinedCache.keys()]) if (!parted.some(([, u]) => u.join('|') === k)) joinedCache.delete(k);   // keep only this model's joined files in memory
     this.files = files;
     const gltf = await loadAny(loadUrl, this.files, opts.onProgress, ext);
     this.clear();

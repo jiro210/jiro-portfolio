@@ -13,6 +13,9 @@ for (const [path, url] of Object.entries(sectionFiles)) {
   sectionImages[name] = url as string;
 }
 // Deterministic scatter of the little lights around the stage set (no Math.random: same HTML every build).
+// Glass shards and light dust that travel along the existing orbit rings (each ring has its own speed and starting phase).
+const bits = (n: number, shards: number, t: number, seed: number) => Array.from({ length: n }, (_, i) => ({ shard: i < shards, d: -((i * t) / n) - seed, t: t * (0.9 + ((i * 7 + seed) % 5) / 20), w: i < shards ? 16 + ((i * 5 + seed) % 3) * 6 : 2 + ((i * 3 + seed) % 3) }));
+const orbitBits = { one: bits(8, 2, 70, 3), two: bits(10, 3, 96, 11), three: bits(12, 3, 130, 17) };
 const sparks = Array.from({ length: 18 }, (_, i) => ({ x: (i * 37 + 11) % 100, y: (i * 53 + 7) % 92, d: ((i * 29) % 70) / 10, s: 0.6 + ((i * 17) % 10) / 10 }));
 // No built-in character pictures any more: the owner imports slots in the visual editor (Hero 2D tab).
 ---
@@ -22,12 +25,12 @@ const sparks = Array.from({ length: 18 }, (_, i) => ({ x: (i * 37 + 11) % 100, y
   aria-hidden="true">
   <canvas class="character-stage__canvas" data-ambient-canvas aria-hidden="true"></canvas>
   <div class="character-stage__atmosphere" aria-hidden="true"></div>
+  <div class="character-stage__scroll" data-stage-scroll>
   <div class="character-stage__set" aria-hidden="true">
     <i class="set-arc set-arc--a"></i><i class="set-arc set-arc--b"></i>
     <i class="set-beam"></i>
     <i class="set-pool"></i>
     <i class="set-ring set-ring--1"></i><i class="set-ring set-ring--2"></i><i class="set-ring set-ring--3"></i><i class="set-ring set-ring--4"></i>
-    <i class="set-shard set-shard--1"></i><i class="set-shard set-shard--2"></i><i class="set-shard set-shard--3"></i><i class="set-shard set-shard--4"></i><i class="set-shard set-shard--5"></i><i class="set-shard set-shard--6"></i>
     {sparks.map((k) => <i class="set-spark" style={`left:${k.x}%;top:${k.y}%;--d:${k.d}s;--k:${k.s}`}></i>)}
   </div>
   <img class="character-stage__portrait is-hidden" data-character-portrait alt="" decoding="async" />
@@ -36,9 +39,9 @@ const sparks = Array.from({ length: 18 }, (_, i) => ({ x: (i * 37 + 11) % 100, y
     <span>{locale === 'vi' ? 'KHE NHÂN VẬT 3D' : '3D CHARACTER SLOT'}</span>
     <small>{locale === 'vi' ? 'SẴN SÀNG NHẬN GLB / GLTF' : 'READY FOR GLB / GLTF'}</small>
   </div>
-  <div class="character-stage__orbit character-stage__orbit--one" aria-hidden="true"></div>
-  <div class="character-stage__orbit character-stage__orbit--two" aria-hidden="true"></div>
-  <div class="character-stage__orbit character-stage__orbit--three" aria-hidden="true"></div>
+  <div class="character-stage__orbit character-stage__orbit--one" aria-hidden="true">{orbitBits.one.map((b) => <i class={b.shard ? "orbit-bit orbit-bit--shard" : "orbit-bit"} style={`--d:${b.d}s;--t:${b.t}s;--w:${b.w}px`}></i>)}</div>
+  <div class="character-stage__orbit character-stage__orbit--two" aria-hidden="true">{orbitBits.two.map((b) => <i class={b.shard ? "orbit-bit orbit-bit--shard" : "orbit-bit"} style={`--d:${b.d}s;--t:${b.t}s;--w:${b.w}px`}></i>)}</div>
+  <div class="character-stage__orbit character-stage__orbit--three" aria-hidden="true">{orbitBits.three.map((b) => <i class={b.shard ? "orbit-bit orbit-bit--shard" : "orbit-bit"} style={`--d:${b.d}s;--t:${b.t}s;--w:${b.w}px`}></i>)}</div>
   <div class="character-stage__moon" aria-hidden="true"></div>
   <div class="character-stage__halo" aria-hidden="true"></div>
   {[1, 2, 3, 4, 5].map((n) => (
@@ -56,5 +59,6 @@ const sparks = Array.from({ length: 18 }, (_, i) => ({ x: (i * 37 + 11) % 100, y
   <div class="character-stage__anchor" data-character-anchor aria-hidden="true"
     data-anchor-x="0.72" data-anchor-y="0.50" data-anchor-z="0"></div>
   <div class="character-stage__floor" aria-hidden="true"></div>
+  </div>
   <span class="character-stage__coordinate" aria-hidden="true">J / 01 <i></i> 3D · MOTION · FORM</span>
 </div>

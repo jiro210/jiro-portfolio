@@ -41,7 +41,7 @@ export function createHeroFx() {
     video.className = 'character-stage__portrait character-stage__video is-hidden';
     video.muted = true; video.loop = true; video.playsInline = true; video.autoplay = true; video.preload = 'auto';
     video.setAttribute('aria-hidden', 'true');
-    stage.insertBefore(video, stage.querySelector('.character-stage__model-pending'));
+    { const ref = stage.querySelector('.character-stage__model-pending'); ref!.parentNode!.insertBefore(video, ref); }
     return video;
   };
 
