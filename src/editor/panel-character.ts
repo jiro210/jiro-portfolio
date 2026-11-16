@@ -1,5 +1,5 @@
 import { normalizeUrl } from '../lib/url';
-import { defaultFade, defaultFx, placementKey, SECTION_IDS, SECTIONS, type Binding, type Fade, type Fx, type ItemFx, type MediaItem } from '../lib/layout';
+import { geoOf, isDesktop, defaultFade, defaultFx, placementKey, SECTION_IDS, SECTIONS, type Binding, type Fade, type Fx, type ItemFx, type MediaItem } from '../lib/layout';
 import { kindOf } from '../lib/media';
 import type { Ctx } from './ctx';
 import { codeBox } from './code-box';
@@ -48,29 +48,29 @@ function placement(ctx: Ctx) {
   const scene = ctx.scene();
   const key = placementKey();                      // 2D picture and 3D frame are placed independently
   const mode = key === 'character3d' ? '3D' : '2D';
-  const c = ctx.layout[key][scene] ?? {};
+  const c = geoOf(ctx.layout)[key][scene] ?? {};
   const label = SECTIONS.find((s) => s.id === scene)?.label ?? scene;
-  const set = (k: 'x' | 'y' | 'scale' | 'rot') => (v: number) => ctx.commit((l) => { (l[key][scene] ??= {})[k] = v; }, { geo: true, coalesce: `char-${k}` });
-  const setCrop = (k: 't' | 'r' | 'b' | 'l') => (v: number) => ctx.commit((l) => { const p = (l[key][scene] ??= {}); (p.crop ??= {})[k] = v; }, { geo: true, coalesce: `crop-${k}` });
-  const setCam = (k: 'zoom' | 'focus') => (v: number) => ctx.commit((l) => { (l.character3d[scene] ??= {})[k] = v; }, { geo: true, coalesce: `cam-${k}` });
-  const fade: Fade = { ...defaultFade(), ...(ctx.layout.fade[scene] ?? {}) };
-  const setFade = (patch: Partial<Fade>) => { ctx.commit((l) => { l.fade[scene] = { ...defaultFade(), ...(l.fade[scene] ?? {}), ...patch }; }, { coalesce: `fade-${Object.keys(patch)[0]}` }); if ('on' in patch) ctx.rerender(); };
+  const set = (k: 'x' | 'y' | 'scale' | 'rot') => (v: number) => ctx.commit((l) => { (geoOf(l)[key][scene] ??= {})[k] = v; }, { geo: true, coalesce: `char-${k}` });
+  const setCrop = (k: 't' | 'r' | 'b' | 'l') => (v: number) => ctx.commit((l) => { const p = (geoOf(l)[key][scene] ??= {}); (p.crop ??= {})[k] = v; }, { geo: true, coalesce: `crop-${k}` });
+  const setCam = (k: 'zoom' | 'focus') => (v: number) => ctx.commit((l) => { (geoOf(l).character3d[scene] ??= {})[k] = v; }, { geo: true, coalesce: `cam-${k}` });
+  const fade: Fade = { ...defaultFade(), ...(geoOf(ctx.layout).fade[scene] ?? {}) };
+  const setFade = (patch: Partial<Fade>) => { ctx.commit((l) => { const f = geoOf(l).fade; f[scene] = { ...defaultFade(), ...(f[scene] ?? {}), ...patch }; }, { coalesce: `fade-${Object.keys(patch)[0]}` }); if ('on' in patch) ctx.rerender(); };
   const crop = (k: 't' | 'r' | 'b' | 'l', name: string) => rangeField(name, c.crop?.[k] ?? 0, setCrop(k), { min: 0, max: 90, step: 1 }, (n) => `${n}%`);
   return el('div', {},
-    section(`${mode} position · page “${label}”`,
-      hint(`Drag the box on the ${mode === '3D' ? '3D frame' : 'picture'}, or type values. ${mode === '3D' ? 'The 3D frame is placed independently of the 2D picture. ' : ''}Every page keeps its own placement. Switch 2D/3D with the buttons above to place the other one.`),
+    section(`${mode} position · page “${label}”${isDesktop() ? '' : ' · phone'}`,
+      hint(`${isDesktop() ? 'Desktop layout. ' : 'Phone layout — the desktop layout is not affected. '}Drag the box on the ${mode === '3D' ? '3D frame' : 'picture'}, or type values. ${mode === '3D' ? 'The 3D frame is placed independently of the 2D picture. ' : ''}Every page keeps its own placement. Switch 2D/3D with the buttons above to place the other one.`),
       numField('X', c.x ?? 0, set('x'), { unit: 'px' }), numField('Y', c.y ?? 0, set('y'), { unit: 'px' }),
       numField('Scale', c.scale ?? 1, set('scale'), { step: 0.05, min: 0.1, max: 4 }), numField('Rotate', c.rot ?? 0, set('rot'), { unit: '°' }),
-      button('Reset position', () => { ctx.commit((l) => { const p = l[key][scene]; if (p) { delete p.x; delete p.y; delete p.scale; delete p.rot; } }, { geo: true }); ctx.rerender(); })),
+      button('Reset position', () => { ctx.commit((l) => { const p = geoOf(l)[key][scene]; if (p) { delete p.x; delete p.y; delete p.scale; delete p.rot; } }, { geo: true }); ctx.rerender(); })),
     section(`${mode} frame crop · page “${label}”`,
       hint('Cuts the frame from each edge (percent of the frame). Everything outside is hidden, so you can trim the model or picture to fit the layout.'),
       crop('t', 'Top'), crop('r', 'Right'), crop('b', 'Bottom'), crop('l', 'Left'),
-      button('Reset crop', () => { ctx.commit((l) => { const p = l[key][scene]; if (p) delete p.crop; }, { geo: true }); ctx.rerender(); })),
+      button('Reset crop', () => { ctx.commit((l) => { const p = geoOf(l)[key][scene]; if (p) delete p.crop; }, { geo: true }); ctx.rerender(); })),
     mode === '3D' ? section(`3D camera · page “${label}”`,
       hint('How close the camera is to the model on this page (the frame itself stays where you put it). Pages ease smoothly from one zoom to the next while scrolling.'),
       rangeField('Zoom', c.zoom ?? 1, setCam('zoom'), { min: 0.4, max: 3, step: 0.05 }, (n) => `${n.toFixed(2)}×`),
       rangeField('Look at height', c.focus ?? 50, setCam('focus'), { min: 0, max: 100, step: 1 }, (n) => `${n}% of the model (0 = feet, 100 = head top)`),
-      button('Reset camera', () => { ctx.commit((l) => { const p = l.character3d[scene]; if (p) { delete p.zoom; delete p.focus; } }, { geo: true }); ctx.rerender(); })) : null,
+      button('Reset camera', () => { ctx.commit((l) => { const p = geoOf(l).character3d[scene]; if (p) { delete p.zoom; delete p.focus; } }, { geo: true }); ctx.rerender(); })) : null,
     section(`Fade on scroll · page “${label}”`,
       hint('The character slowly disappears while this page scrolls away. Percentages are how far the page has been scrolled. Scroll the page to preview.'),
       checkField('Fade the character out while scrolling', fade.on, (v) => setFade({ on: v })),

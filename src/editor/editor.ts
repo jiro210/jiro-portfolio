@@ -3,7 +3,7 @@
  * Opened with /?edit=1 by a signed-in admin. Everything is saved as one `layout` row in site_settings (RLS: admin-only write).
  */
 import '../styles/editor.css';
-import { normalizeLayout, placementKey, SECTIONS, type ElOverride, type Layout, type Placement } from '../lib/layout';
+import { geoOf, isDesktop, normalizeLayout, placementKey, SECTIONS, type ElOverride, type Layout, type Placement } from '../lib/layout';
 import { uploadMedia } from '../lib/media';
 import { accessToken, readSession, writeSession } from '../lib/session';
 import { rest } from '../lib/supabase-public';
@@ -53,6 +53,9 @@ export async function startEditor(rt: LayoutRuntime) {
     el('span', { class: 'ed-bar__pages' }, ...SECTIONS.map((s) => el('button', { type: 'button', class: 'ed-chip', text: s.label, onClick: () => document.getElementById({ hero: 'hero', works: 'selected-work', services: 'services', character: 'character', contact: 'contact' }[s.id]!)?.scrollIntoView({ behavior: 'smooth' }) }))),
     el('span', { class: 'ed-bar__spacer' }),
     statusEl,
+    isDesktop()
+      ? el('a', { class: 'ed-chip', href: `/edit-mobile?lang=${locale()}`, target: '_blank', rel: 'noopener', text: '📱 Mobile', title: 'Edit the phone layout in a phone-sized preview (does not change the desktop layout)' })
+      : el('b', { class: 'ed-chip is-on', text: '📱 Phone layout', title: 'You are editing the phone layout' }),
     el('a', { class: 'ed-chip', href: `/?edit=1&lang=${locale() === 'vi' ? 'en' : 'vi'}`, text: locale() === 'vi' ? 'Editing: VI → EN' : 'Editing: EN → VI', title: 'Text is stored per language' }),
     undoBtn, redoBtn, saveBtn,
     el('button', { type: 'button', class: 'ed-chip', text: '☄ Space', title: 'Comets and background', onClick: () => select({ kind: 'space' }) }),
@@ -93,7 +96,15 @@ export async function startEditor(rt: LayoutRuntime) {
   async function save() {
     saveBtn.disabled = true; status('Saving…');
     try {
-      await rest('site_settings?on_conflict=key', { method: 'POST', token: await accessToken(), body: { key: 'layout', value: layout, updated_at: new Date().toISOString() }, prefer: 'resolution=merge-duplicates,return=minimal' });
+      // The phone editor and the desktop editor can be open at the same time: only the sections THIS window changed are written,
+      // everything else is taken from what is stored now, so one window never wipes the other's work.
+      const token = await accessToken();
+      const latest = normalizeLayout((await rest<{ value: unknown }[]>('site_settings?select=value&key=eq.layout', { token }))[0]?.value);
+      const base = JSON.parse(saved) as Record<string, unknown>;
+      const merged: Record<string, unknown> = { ...latest };
+      for (const k of Object.keys(layout) as (keyof Layout)[]) if (JSON.stringify(layout[k]) !== JSON.stringify(base[k])) merged[k] = layout[k];
+      await rest('site_settings?on_conflict=key', { method: 'POST', token, body: { key: 'layout', value: merged, updated_at: new Date().toISOString() }, prefer: 'resolution=merge-duplicates,return=minimal' });
+      if (JSON.stringify(merged) !== JSON.stringify(layout)) { layout = normalizeLayout(merged); rt.set(layout); renderSide(); }   // pick up the other window's changes
       saved = JSON.stringify(layout); status('Saved ✓ — live for visitors');
     } catch (e) { status(`Could not save: ${(e as Error).message}`, true); } finally { saveBtn.disabled = false; refreshBar(); }
   }
@@ -108,7 +119,7 @@ export async function startEditor(rt: LayoutRuntime) {
     return [...st.querySelectorAll<HTMLElement>('[data-character-portrait]:not(.is-hidden)')].sort((a, b) => parseFloat(getComputedStyle(b).opacity) - parseFloat(getComputedStyle(a).opacity))[0] ?? null;
   };
   const rectOf = (t: Target) => (t.kind === 'el' ? t.el : t.kind === 'char' ? charEl() : null)?.getBoundingClientRect() ?? null;
-  const cur = (): ElOverride | Placement | null => (!sel || sel.kind === 'work' || sel.kind === 'price' || sel.kind === 'space' ? null : sel.kind === 'el' ? (layout.elements[sel.id] ??= {}) : (layout[placementKey()][scene()] ??= {}));
+  const cur = (): ElOverride | Placement | null => (!sel || sel.kind === 'work' || sel.kind === 'price' || sel.kind === 'space' ? null : sel.kind === 'el' ? (geoOf(layout).elements[sel.id] ??= {}) : (geoOf(layout)[placementKey()][scene()] ??= {}));
   function select(t: Target | null) {
     sel = t; box.hidden = !t || t.kind === 'work' || t.kind === 'price' || t.kind === 'space'; document.querySelectorAll('.ed-selected').forEach((n) => n.classList.remove('ed-selected'));
     if (t?.kind === 'el') t.el.classList.add('ed-selected');
@@ -207,26 +218,28 @@ export async function startEditor(rt: LayoutRuntime) {
     const set = (k: string) => (v: number) => ctx.commit(() => { (cur() as any)[k] = v; }, { geo: true, coalesce: `geo-${k}` });
     const rows = [numField('X', o.x ?? 0, set('x'), { unit: 'px' }), numField('Y', o.y ?? 0, set('y'), { unit: 'px' }), numField('Scale', o.scale ?? 1, set('scale'), { step: 0.05, min: 0.1, max: 5 }), numField('Rotate', o.rot ?? 0, set('rot'), { unit: '°' })];
     geoInputs = Object.fromEntries(['x', 'y', 'scale', 'rot'].map((k, i) => [k, rows[i].querySelector('input')!]));
-    return section('Move · scale · rotate', hint('Drag the box on the page: body = move, corners = scale, top dot = rotate. Arrow keys nudge. Desktop layout only; phones keep their own layout.'), ...rows,
-      button('Reset', () => { ctx.commit(() => { if (sel?.kind === 'el') delete layout.elements[sel.id]; }, { geo: true }); renderSide(); }));
+    return section('Move · scale · rotate', hint('Drag the box on the page: body = move, corners = scale, top dot = rotate. Arrow keys nudge. ' + (isDesktop() ? 'This is the desktop layout — phones have their own (open “📱 Mobile” in the top bar).' : 'This is the phone layout — the desktop layout is not affected.')), ...rows,
+      button('Reset', () => { ctx.commit(() => { if (sel?.kind === 'el') delete geoOf(layout).elements[sel.id]; }, { geo: true }); renderSide(); }));
   }
   function textInspector(t: Extract<Target, { kind: 'el' }>) {
     const o = (layout.elements[t.id] ??= {});
+    const dev = geoOf(layout).elements[t.id] ?? {};   // size + visibility belong to the current screen (desktop or phone)
     const loc = locale();
     const original = t.el.dataset.editOrig ?? '';
     const area = textArea(o.text?.[loc] ?? original, (v) => ctx.commit(() => { ((layout.elements[t.id] ??= {}).text ??= {})[loc] = v; }, { coalesce: `txt-${t.id}` }), { rows: 4 });
     const fonts = [{ value: '', label: 'Default' }, ...Object.keys(FONT_STACKS).map((f) => ({ value: f, label: f }))];
     const set = (patch: Partial<ElOverride>) => ctx.commit(() => { Object.assign((layout.elements[t.id] ??= {}), patch); }, { coalesce: `st-${t.id}-${Object.keys(patch)[0]}` });
+    const setDev = (patch: Partial<ElOverride>) => ctx.commit(() => { Object.assign((geoOf(layout).elements[t.id] ??= {}), patch); }, { coalesce: `dv-${t.id}-${Object.keys(patch)[0]}` });
     const cs = getComputedStyle(t.el);
     return el('div', { class: 'ed-panel' },
-      section(`Text (${loc.toUpperCase()})`, hint('Enter = new line. Put *asterisks* around words to make them italic. This text is saved for the current language only.'), area,
+      section(`Text (${loc.toUpperCase()})`, hint('Text, font, weight and colour are shared by desktop and phone. Enter = new line. Put *asterisks* around words to make them italic. This text is saved for the current language only.'), area,
         button('Back to original text', () => { ctx.commit(() => { delete (layout.elements[t.id] ??= {}).text; }); renderSide(); })),
       section('Style',
         selectField('Font', (o.font ?? '') as string, fonts, (v) => set({ font: v || undefined })),
-        numField('Size', o.size ?? Math.round(parseFloat(cs.fontSize)), (v) => set({ size: v }), { unit: 'px', min: 8, max: 240 }),
+        numField(isDesktop() ? 'Size' : 'Size (phone)', dev.size ?? (isDesktop() ? undefined : o.size) ?? Math.round(parseFloat(cs.fontSize)), (v) => setDev({ size: v }), { unit: 'px', min: 8, max: 240 }),
         selectField('Weight', String(o.weight ?? ''), [{ value: '', label: 'Default' }, ...['300', '400', '500', '600', '700'].map((w) => ({ value: w, label: w }))], (v) => set({ weight: v ? Number(v) : undefined })),
         colorField('Colour', o.color ?? '#ffffff', (v) => set({ color: v }), () => set({ color: undefined })),
-        checkField('Hide this element', !!o.hidden, (v) => set({ hidden: v || undefined }))),
+        checkField(isDesktop() ? 'Hide this element' : 'Hide on phone', !!(dev.hidden ?? (isDesktop() ? undefined : o.hidden)), (v) => setDev({ hidden: isDesktop() ? (v || undefined) : v }))),
       docImport(t), transform());
   }
   function docImport(t: Extract<Target, { kind: 'el' }>) {

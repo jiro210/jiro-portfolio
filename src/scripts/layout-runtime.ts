@@ -5,7 +5,7 @@
  */
 import { prefetchModel, saveModelHint } from '../lib/parts';
 import { rest } from '../lib/supabase-public';
-import { emptyLayout, normalizeLayout, SECTION_IDS, type Layout } from '../lib/layout';
+import { emptyLayout, geoOf, isDesktop, normalizeLayout, SECTION_IDS, type Layout } from '../lib/layout';
 import { applyCharacterVars, applyLayout } from './layout-apply';
 import { createHeroFx } from './hero-fx';
 import { subscribeCharacterState } from './character-runtime';
@@ -98,8 +98,9 @@ export function startLayoutRuntime(): LayoutRuntime {
   }
   /** 3D camera framing for the page being viewed (zoom + focus height), eased by the viewer */
   function frame3d(instant = false) {
-    const p = rt.layout.character3d[document.documentElement.dataset.scene ?? 'hero'] ?? {};
-    rt.char3d?.setFrame(p.zoom ?? 1, p.focus ?? 50, instant);
+    const scene = document.documentElement.dataset.scene ?? 'hero';
+    const p = geoOf(rt.layout).character3d[scene] ?? {}, d = isDesktop() ? {} : (rt.layout.character3d[scene] ?? {});   // phones fall back to the desktop camera until set
+    rt.char3d?.setFrame(p.zoom ?? d.zoom ?? 1, p.focus ?? d.focus ?? 50, instant);
   }
 
   /** trigger → animation table + owner's script handlers */
@@ -166,7 +167,7 @@ export function startLayoutRuntime(): LayoutRuntime {
   let fadeNow = 1, fadeRaf = 0;
   const fadeTarget = () => {
     const scene = document.documentElement.dataset.scene ?? 'hero';
-    const f = rt.layout.fade?.[scene];
+    const f = geoOf(rt.layout).fade?.[scene] ?? (isDesktop() ? undefined : rt.layout.fade?.[scene]);
     const el = f?.on ? document.getElementById(SECTION_IDS[scene] ?? scene) : null;
     if (!f || !el) return 1;
     const r = el.getBoundingClientRect();
@@ -187,5 +188,7 @@ export function startLayoutRuntime(): LayoutRuntime {
   addEventListener('scroll', kickFade, { passive: true });
   window.addEventListener('portfolio:layout', () => { kickFade(); frame3d(); });
   new MutationObserver(kickFade).observe(document.documentElement, { attributes: true, attributeFilter: ['data-scene'] });
+  let wasDesktop = isDesktop();   // crossing 900 px switches between the desktop and the phone layout
+  addEventListener('resize', () => { if (isDesktop() !== wasDesktop) { wasDesktop = isDesktop(); applyLayout(rt.layout); } });
   return rt;
 }

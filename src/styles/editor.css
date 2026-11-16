@@ -99,3 +99,4 @@ html.ed-modal { overscroll-behavior: none; }
 .ed-part:hover { background: rgb(255 255 255 / 7%); }
 .ed-part.is-off span { opacity: .45; text-decoration: line-through; }
 .ed-part span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ed-chip.is-on { background: #3a2c63; border-color: #8a72d6; cursor: default; }

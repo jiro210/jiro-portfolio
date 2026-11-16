@@ -1,0 +1,67 @@
+---
+// Phone-sized preview of the visual editor. The page inside the frame is the real site in edit mode; because the frame is narrower
+// than 900 px it uses the phone layout, so everything edited here is saved to the phone layout only (desktop is untouched).
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Phone layout editor</title>
+    <style>
+      :root { color-scheme: dark; }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; height: 100%; background: #08060d; color: #e8e2f0; font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+      body { display: grid; grid-template-rows: auto 1fr; overflow: hidden; }
+      header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 16px; border-bottom: 1px solid #261f38; background: #100c1a; }
+      header b { letter-spacing: .04em; }
+      header .sp { flex: 1; }
+      a, select, button { font: inherit; color: #e8e2f0; background: #1d1729; border: 1px solid #3a3050; border-radius: 8px; padding: 6px 10px; text-decoration: none; cursor: pointer; }
+      a:hover, select:hover, button:hover { background: #2a2140; border-color: #6c58a8; }
+      small { color: #9a90b3; }
+      main { display: grid; place-items: center; overflow: hidden; padding: 12px; }
+      .phone { position: relative; border-radius: 34px; padding: 10px; background: #1a1428; box-shadow: 0 0 0 2px #3a3050, 0 30px 80px #000a; transform-origin: center center; }
+      iframe { display: block; border: 0; border-radius: 26px; background: #000; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <b>📱 Phone layout</b>
+      <small>Everything you move, resize or hide here is saved for phones only. Press “Save” inside the phone.</small>
+      <span class="sp"></span>
+      <label>Device
+        <select id="dev">
+          <option value="390x844">iPhone 14 · 390×844</option>
+          <option value="375x667">iPhone SE · 375×667</option>
+          <option value="430x932">iPhone 14 Pro Max · 430×932</option>
+          <option value="360x800">Android · 360×800</option>
+          <option value="412x915">Pixel · 412×915</option>
+        </select>
+      </label>
+      <a id="back" href="/?edit=1">← Desktop editor</a>
+    </header>
+    <main><div class="phone" id="phone"><iframe id="frame" title="Phone preview of the site editor"></iframe></div></main>
+    <script>
+      const q = new URLSearchParams(location.search);
+      const lang = q.get('lang') === 'vi' ? 'vi' : 'en';
+      const frame = document.getElementById('frame') as HTMLIFrameElement;
+      const phone = document.getElementById('phone') as HTMLElement;
+      const dev = document.getElementById('dev') as HTMLSelectElement;
+      (document.getElementById('back') as HTMLAnchorElement).href = `/?edit=1&lang=${lang}`;
+      frame.src = `/?edit=1&lang=${lang}`;
+      let saved = ''; try { saved = localStorage.getItem('jiro-phone-device') ?? ''; } catch { /* storage blocked */ }
+      if (saved && [...dev.options].some((o) => o.value === saved)) dev.value = saved;
+      const fit = () => {
+        const [w, h] = dev.value.split('x').map(Number);
+        frame.style.width = `${w}px`; frame.style.height = `${h}px`;
+        const room = (document.querySelector('main') as HTMLElement).getBoundingClientRect();
+        const k = Math.min(1, (room.height - 24) / (h + 20), (room.width - 24) / (w + 20));
+        phone.style.transform = `scale(${k})`;
+        phone.style.margin = `${-(h + 20) * (1 - k) / 2}px ${-(w + 20) * (1 - k) / 2}px`;
+      };
+      dev.addEventListener('change', () => { try { localStorage.setItem('jiro-phone-device', dev.value); } catch { /* storage blocked */ } fit(); });
+      addEventListener('resize', fit); fit();
+    </script>
+  </body>
+</html>

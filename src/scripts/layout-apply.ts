@@ -2,7 +2,7 @@
  * Applies the visual-editor layout to the live page. Used by the public site and by the editor itself.
  * Geometry (move / scale / rotate) only applies on wide screens so phones keep their own responsive layout.
  */
-import type { ElOverride, Layout } from '../lib/layout';
+import { geoOf, isDesktop, type ElOverride, type Layout } from '../lib/layout';
 import { renderPricing } from './pricing-render';
 import { renderWorks } from './works-render';
 
@@ -13,7 +13,7 @@ export const FONT_STACKS: Record<string, string> = {
   Georgia: 'Georgia, "Times New Roman", serif',
   System: 'system-ui, -apple-system, "Segoe UI", sans-serif',
 };
-export const isDesktop = () => window.innerWidth >= 900;
+export { isDesktop };
 export const locale = () => (document.documentElement.lang === 'vi' ? 'vi' : 'en');
 
 /** Element → editable plain text. <br> becomes a new line, <em> becomes *italic*. */
@@ -52,7 +52,7 @@ export function setRich(el: HTMLElement, text: string) {
   if (arrow) { el.append(' '); el.append(arrow); }
 }
 
-export function applyEl(el: HTMLElement, o: ElOverride | undefined) {
+export function applyEl(el: HTMLElement, o: ElOverride | undefined, m?: ElOverride) {
   const t = (el.querySelector(':scope > .fragment') as HTMLElement | null) ?? el;
   if (el.dataset.editOrig === undefined) el.dataset.editOrig = toRich(t);
   const loc = locale();
@@ -62,19 +62,23 @@ export function applyEl(el: HTMLElement, o: ElOverride | undefined) {
     if (el.dataset.editType === 'text' || el.dataset.editType === 'button') setRich(t, wanted ?? '');
     el.dataset.editText = wanted ?? '';
   }
-  const geo = isDesktop() && o && (o.x || o.y);
-  el.style.translate = geo ? `${o!.x ?? 0}px ${o!.y ?? 0}px` : '';
-  el.style.scale = isDesktop() && o?.scale && o.scale !== 1 ? String(o.scale) : '';
-  el.style.rotate = isDesktop() && o?.rot ? `${o.rot}deg` : '';
+  // position / scale / rotation / size / visibility come from the layout of the current screen (desktop or phone); text, font and colour are shared
+  const g = isDesktop() ? o : m;
+  const geo = g && (g.x || g.y);
+  el.style.translate = geo ? `${g!.x ?? 0}px ${g!.y ?? 0}px` : '';
+  el.style.scale = g?.scale && g.scale !== 1 ? String(g.scale) : '';
+  el.style.rotate = g?.rot ? `${g.rot}deg` : '';
+  const size = isDesktop() ? o?.size : (m?.size ?? o?.size);
+  const hidden = isDesktop() ? o?.hidden : (m?.hidden ?? o?.hidden);
   el.style.fontFamily = o?.font ? (FONT_STACKS[o.font] ?? o.font) : '';
-  el.style.fontSize = o?.size ? `${o.size}px` : '';
+  el.style.fontSize = size ? `${size}px` : '';
   el.style.color = o?.color ?? '';
   el.style.fontWeight = o?.weight ? String(o.weight) : '';
-  el.style.display = o?.hidden ? 'none' : '';
+  el.style.display = hidden ? 'none' : '';
 }
 
 export function applyLayout(layout: Layout) {
-  document.querySelectorAll<HTMLElement>('[data-edit]').forEach((el) => applyEl(el, layout.elements[el.dataset.edit!]));
+  document.querySelectorAll<HTMLElement>('[data-edit]').forEach((el) => applyEl(el, layout.elements[el.dataset.edit!], layout.mobile.elements[el.dataset.edit!]));
   document.querySelectorAll<HTMLElement>('.about-doc').forEach((b) => {
     const url = layout.docs[b.dataset.doc as 'cv' | 'portfolio'] ?? '';
     b.dataset.docUrl = url;
@@ -91,14 +95,16 @@ export function applyLayout(layout: Layout) {
 export function applyCharacterVars(layout: Layout, section: string) {
   const stage = document.querySelector<HTMLElement>('[data-character-stage]');
   if (!stage) return;
-  const c = (stage.dataset.characterMode === '3d' ? layout.character3d : layout.character)[section] ?? {};
-  const d = isDesktop();
+  const g = geoOf(layout);
+  const place = stage.dataset.characterMode === '3d' ? g.character3d : g.character;
+  const c = place[section] ?? {};
+  const d = true;   // every screen has its own placement now (phones read layout.mobile)
   stage.style.setProperty('--ed-x', d ? `${c.x ?? 0}px` : '0px');
   stage.style.setProperty('--ed-y', d ? `${c.y ?? 0}px` : '0px');
   stage.style.setProperty('--ed-s', String(d ? c.scale ?? 1 : 1));
   stage.style.setProperty('--ed-r', `${d ? c.rot ?? 0 : 0}deg`);
   // About's rings / readout / drag hint follow wherever the owner placed the character on that page
-  const a = (stage.dataset.characterMode === '3d' ? layout.character3d : layout.character).character ?? {};
+  const a = place.character ?? {};
   document.documentElement.style.setProperty('--tt-x', d ? `${a.x ?? 0}px` : '0px');
   document.documentElement.style.setProperty('--tt-y', d ? `${a.y ?? 0}px` : '0px');
   // frame crop (percent cut from each edge) — desktop only, like the rest of the placement

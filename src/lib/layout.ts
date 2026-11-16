@@ -32,7 +32,11 @@ export type PriceItem = { id: string; name: string; nameVi: string; summary: str
 export type CometCfg = { enabled: boolean; lifeMin: number; lifeMax: number; gapMin: number; gapMax: number; speed: number; tail: number; brightness: number; max: number };
 export const defaultComets = (): CometCfg => ({ enabled: true, lifeMin: 7, lifeMax: 15, gapMin: 1, gapMax: 4, speed: 1, tail: 1.2, brightness: 1, max: 6 });
 export type CharMotion = { mouse: boolean; scroll: boolean };
+/** Everything that depends on the screen: position / size / visibility of elements, the character's placement, camera and fade. */
+export type Geo = { elements: Record<string, ElOverride>; character: Record<string, Placement>; character3d: Record<string, Placement>; fade: Record<string, Fade> };
+export const emptyGeo = (): Geo => ({ elements: {}, character: {}, character3d: {}, fade: {} });
 export type Layout = {
+  mobile: Geo;                     // the phone layout (screens < 900 px wide); the fields below are the desktop layout
   motion: CharMotion;              // does the character react to the mouse / wave while scrolling? (default: stands still)
   works: { items: WorkItem[] | null };      // null = not customised yet (legacy `works` setting / samples are used)
   pricing: { items: PriceItem[] | null };   // null = built-in four service cards
@@ -46,13 +50,16 @@ export type Layout = {
   hero3d: { modelUrl: string; hidden: string[]; doubleSided: boolean; files: Record<string, string>; parts: Record<string, string[]>; animations: Anim[]; bindings: Binding[]; lighting: Lighting; materials: Record<string, MatOverride>; render: string; lookAt: { enabled: boolean; strength: number }; script: { ts: string; js: string } };
 };
 
+export const isDesktop = () => window.innerWidth >= 900;
+/** The part of the layout that applies to this screen: the main fields on desktop, `mobile` on phones. */
+export const geoOf = (l: Layout): Geo => (isDesktop() ? l : l.mobile);
 export const SECTIONS: { id: string; label: string }[] = [
   { id: 'hero', label: 'Home' }, { id: 'works', label: 'Works' }, { id: 'services', label: 'Pricing' }, { id: 'character', label: 'About' }, { id: 'contact', label: 'Contact' },
 ];
 export const defaultFx = (): Fx => ({ enter: 'none', exit: 'none', edge: 40, duration: 820, distance: 72 });
 export const defaultLighting = (): Lighting => ({ exposure: 1, ambient: 0.35, keyIntensity: 2.2, keyColor: '#ffffff', keyAngle: 35, rimIntensity: 1.6, rimColor: '#b9a5ff', fillIntensity: 0.6, envIntensity: 0.7, toneMapping: 'aces', shadow: 0.6, envStyle: 'studio', bloom: 0.35, floor: 0.7 });
 export const emptyLayout = (): Layout => ({
-  motion: { mouse: false, scroll: true }, works: { items: null }, pricing: { items: null }, cosmos: { comets: defaultComets() },
+  mobile: emptyGeo(), motion: { mouse: false, scroll: true }, works: { items: null }, pricing: { items: null }, cosmos: { comets: defaultComets() },
   elements: {}, character: {}, character3d: {}, fade: {}, docs: { cv: '', portfolio: '' },
   hero2d: { media: {}, fx: {}, auto: {}, script: { ts: '', js: '' } },
   hero3d: { modelUrl: '', hidden: [], doubleSided: false, files: {}, parts: {}, animations: [], bindings: [{ trigger: 'idle', animation: '', loop: 'repeat' }], lighting: defaultLighting(), materials: {}, render: 'lit', lookAt: { enabled: true, strength: 0.6 }, script: { ts: '', js: '' } },
@@ -61,7 +68,9 @@ export const emptyLayout = (): Layout => ({
 export function normalizeLayout(raw: any): Layout {
   const base = emptyLayout();
   const l = raw && typeof raw === 'object' ? raw : {};
+  const m = l.mobile && typeof l.mobile === 'object' ? l.mobile : {};
   return {
+    mobile: { elements: m.elements ?? {}, character: m.character ?? {}, character3d: m.character3d ?? {}, fade: m.fade && typeof m.fade === 'object' ? m.fade : {} },
     motion: { mouse: l.motion?.mouse === true, scroll: l.motion?.scroll !== false },
     works: { items: Array.isArray(l.works?.items) ? l.works.items : null }, pricing: { items: Array.isArray(l.pricing?.items) ? l.pricing.items : null },
     cosmos: { comets: { ...defaultComets(), ...(l.cosmos?.comets ?? {}) } },
