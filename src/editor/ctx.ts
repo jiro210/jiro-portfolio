@@ -9,7 +9,6 @@ export type Ctx = {
   rerender(): void;
   status(message: string, error?: boolean): void;
   scene(): string;
-  openShading(): void;
   seedWorks(): import('../lib/layout').WorkItem[];
   seedPricing(): import('../lib/layout').PriceItem[];
   select(target: { kind: 'work' | 'price' | 'space' | 'char'; index?: number }): void;

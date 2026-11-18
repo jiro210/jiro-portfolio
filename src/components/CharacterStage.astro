@@ -20,7 +20,7 @@ const sparks = Array.from({ length: 18 }, (_, i) => ({ x: (i * 37 + 11) % 100, y
 // No built-in character pictures any more: the owner imports slots in the visual editor (Hero 2D tab).
 ---
 
-<div class="character-stage" data-character-stage data-character-scene data-character-mode="2d" data-illustration-ready="true"
+<div class="character-stage" data-character-stage data-character-scene data-illustration-ready="true"
   data-character-base-src="" data-character-idle-src="" data-character-turn-frames="" data-section-images={JSON.stringify(sectionImages)}
   aria-hidden="true">
   <canvas class="character-stage__canvas" data-ambient-canvas aria-hidden="true"></canvas>
@@ -32,12 +32,6 @@ const sparks = Array.from({ length: 18 }, (_, i) => ({ x: (i * 37 + 11) % 100, y
     <i class="set-pool"></i>
     <i class="set-ring set-ring--1"></i><i class="set-ring set-ring--2"></i><i class="set-ring set-ring--3"></i><i class="set-ring set-ring--4"></i>
     {sparks.map((k) => <i class="set-spark" style={`left:${k.x}%;top:${k.y}%;--d:${k.d}s;--k:${k.s}`}></i>)}
-  </div>
-  <img class="character-stage__portrait is-hidden" data-character-portrait alt="" decoding="async" />
-  <img class="character-stage__portrait is-hidden" data-character-portrait alt="" decoding="async" />
-  <div class="character-stage__model-pending" aria-hidden="true">
-    <span>{locale === 'vi' ? 'KHE NHÂN VẬT 3D' : '3D CHARACTER SLOT'}</span>
-    <small>{locale === 'vi' ? 'SẴN SÀNG NHẬN GLB / GLTF' : 'READY FOR GLB / GLTF'}</small>
   </div>
   <div class="character-stage__orbit character-stage__orbit--one" aria-hidden="true">{orbitBits.one.map((b) => <i class={b.shard ? "orbit-bit orbit-bit--shard" : "orbit-bit"} style={`--d:${b.d}s;--t:${b.t}s;--w:${b.w}px`}></i>)}</div>
   <div class="character-stage__orbit character-stage__orbit--two" aria-hidden="true">{orbitBits.two.map((b) => <i class={b.shard ? "orbit-bit orbit-bit--shard" : "orbit-bit"} style={`--d:${b.d}s;--t:${b.t}s;--w:${b.w}px`}></i>)}</div>
@@ -60,5 +54,6 @@ const sparks = Array.from({ length: 18 }, (_, i) => ({ x: (i * 37 + 11) % 100, y
     data-anchor-x="0.72" data-anchor-y="0.50" data-anchor-z="0"></div>
   <div class="character-stage__floor" aria-hidden="true"></div>
   </div>
+  <div class="char-layers" data-char-layers aria-hidden="true"></div>
   <span class="character-stage__coordinate" aria-hidden="true">J / 01 <i></i> 3D · MOTION · FORM</span>
 </div>

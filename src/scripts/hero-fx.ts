@@ -13,14 +13,13 @@
  */
 import { defaultFx, SECTIONS, type Layout, type MediaItem } from '../lib/layout';
 import { fxFor, playTransition, type FxCfg } from '../lib/fx-anim';
+import { currentBody, setLayerMedia } from './character-layers';
 
 type Handler = (...args: any[]) => void;
-const imgKey = (section: string) => (section === 'character' ? 'about' : section);
 
 export function createHeroFx() {
   const stage = document.querySelector<HTMLElement>('[data-character-stage]');
   let layout: Layout | null = null;
-  let video: HTMLVideoElement | null = null;
   const chosen: Record<string, number | string> = {};
   const handlers: Record<string, Handler[]> = {};
   let timers: number[] = [];
@@ -35,37 +34,12 @@ export function createHeroFx() {
     return list[typeof pick === 'number' ? ((pick % list.length) + list.length) % list.length : 0];
   };
 
-  const ensureVideo = () => {
-    if (video || !stage) return video;
-    video = document.createElement('video');
-    video.className = 'character-stage__portrait character-stage__video is-hidden';
-    video.muted = true; video.loop = true; video.playsInline = true; video.autoplay = true; video.preload = 'auto';
-    video.setAttribute('aria-hidden', 'true');
-    { const ref = stage.querySelector('.character-stage__model-pending'); ref!.parentNode!.insertBefore(video, ref); }
-    return video;
-  };
-
   /** Push the picture/video of every section to the 2D runtime; show the video layer when needed. */
   let animateNext = false;
   const push = () => {
     if (!layout || !stage) return;
-    const urls: Record<string, string> = {};
-    for (const id of Object.keys(layout.hero2d.media)) {
-      const m = current(id);
-      if (m?.type === 'image' && m.url) urls[imgKey(id)] = m.url;
-    }
-    window.dispatchEvent(new CustomEvent('portfolio:hero-images', { detail: { urls, animate: animateNext } }));
+    for (const sec of SECTIONS) setLayerMedia(sec.id, current(sec.id), animateNext && sec.id === state.section);
     animateNext = false;
-    const m = current();
-    if (m?.type === 'video' && m.url) {
-      const v = ensureVideo()!;
-      if (!v.src.endsWith(m.url.replace(/^.*\//, ''))) { v.src = m.url; void v.play().catch(() => {}); }
-      v.classList.remove('is-hidden');
-      stage.dataset.heroVideo = 'on';
-    } else {
-      video?.classList.add('is-hidden');
-      delete stage.dataset.heroVideo;
-    }
   };
 
   const applyFx = () => {
@@ -108,14 +82,7 @@ export function createHeroFx() {
     try { new Function('hero', js)(api); } catch (e) { console.warn('[hero script] failed to start:', e); }
   };
 
-  /** The element that currently shows the character. The 2D pictures animate themselves in the character runtime. */
-  const visible = (includePortrait: boolean): { el: HTMLElement; yBase: string } | null => {
-    if (!stage) return null;
-    if (stage.dataset.characterMode === '3d' && stage.dataset.model3d === 'ready') { const c = stage.querySelector<HTMLElement>('.character-stage__model'); if (c) return { el: c, yBase: '-50%' }; }
-    if (stage.dataset.heroVideo === 'on' && video) return { el: video, yBase: '0px' };
-    if (includePortrait) { const p = stage.querySelector<HTMLElement>('[data-character-portrait]:not(.is-hidden)'); if (p) return { el: p, yBase: '0px' }; }
-    return null;
-  };
+  const visible = (_includePortrait: boolean): { el: HTMLElement; yBase: string } | null => { const el = currentBody(); return el ? { el, yBase: '0px' } : null; };
   const preview = (fx?: Partial<FxCfg>) => {
     const t = visible(true); if (!t) return;
     playTransition(t.el, { ...defaultFx(), ...(fxFor(state.section) ?? {}), ...(fx ?? {}) }, { yBase: t.yBase });
@@ -128,8 +95,6 @@ export function createHeroFx() {
     lastSwitch = performance.now();
     applyFx();
     push();
-    const t = visible(false); const fx = fxFor(next);
-    if (t && fx) playTransition(t.el, fx, { yBase: t.yBase });
     emit('section', next);
   };
   new MutationObserver(onScene).observe(document.documentElement, { attributes: true, attributeFilter: ['data-scene'] });

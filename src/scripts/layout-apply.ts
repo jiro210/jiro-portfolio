@@ -2,9 +2,10 @@
  * Applies the visual-editor layout to the live page. Used by the public site and by the editor itself.
  * Geometry (move / scale / rotate) only applies on wide screens so phones keep their own responsive layout.
  */
-import { geoOf, isDesktop, type ElOverride, type Layout } from '../lib/layout';
+import { isDesktop, type ElOverride, type Layout } from '../lib/layout';
 import { renderPricing } from './pricing-render';
 import { renderWorks } from './works-render';
+import { applyLayerVars } from './character-layers';
 
 export const FONT_STACKS: Record<string, string> = {
   'Instrument Serif': '"Instrument Serif", "Cormorant Garamond", Georgia, serif',
@@ -87,26 +88,6 @@ export function applyLayout(layout: Layout) {
   });
   renderWorks(layout.works.items);
   renderPricing(layout.pricing.items);
-  applyCharacterVars(layout, document.documentElement.dataset.scene ?? 'hero');
+  applyLayerVars(layout);
   window.dispatchEvent(new Event('portfolio:layout'));
-}
-
-/** Per-section placement of the character (2D picture, video or 3D model share these variables). */
-export function applyCharacterVars(layout: Layout, section: string) {
-  const stage = document.querySelector<HTMLElement>('[data-character-stage]');
-  if (!stage) return;
-  const g = geoOf(layout);
-  const place = stage.dataset.characterMode === '3d' ? g.character3d : g.character;
-  const c = place[section] ?? {};
-  const d = true;   // every screen has its own placement now (phones read layout.mobile)
-  stage.style.setProperty('--ed-x', d ? `${c.x ?? 0}px` : '0px');
-  stage.style.setProperty('--ed-y', d ? `${c.y ?? 0}px` : '0px');
-  stage.style.setProperty('--ed-s', String(d ? c.scale ?? 1 : 1));
-  stage.style.setProperty('--ed-r', `${d ? c.rot ?? 0 : 0}deg`);
-  // About's rings / readout / drag hint follow wherever the owner placed the character on that page
-  const a = place.character ?? {};
-  document.documentElement.style.setProperty('--tt-x', d ? `${a.x ?? 0}px` : '0px');
-  document.documentElement.style.setProperty('--tt-y', d ? `${a.y ?? 0}px` : '0px');
-  // frame crop (percent cut from each edge) — desktop only, like the rest of the placement
-  for (const k of ['t', 'r', 'b', 'l'] as const) stage.style.setProperty(`--crop-${k}`, `${d ? Math.min(90, Math.max(0, c.crop?.[k] ?? 0)) : 0}%`);
 }

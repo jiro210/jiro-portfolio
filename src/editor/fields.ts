@@ -59,8 +59,7 @@ export function dropZone(o: { accept: string; multiple?: boolean; deep?: boolean
   zone.addEventListener('drop', (e) => {
     e.preventDefault(); zone.classList.remove('is-over');
     // folders are only readable from the drop event itself, so start walking them right away
-    if (o.deep && e.dataTransfer) void import('./model-upload').then((m) => m.collectDropped(e.dataTransfer!)).then((files) => { if (files.length) o.onFiles(files); });
-    else take(e.dataTransfer?.files ?? null);
+    take(e.dataTransfer?.files ?? null);
   });
   return zone;
 }

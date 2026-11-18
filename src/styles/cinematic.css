@@ -665,3 +665,48 @@ html.dv-open { overflow: hidden; }
 .set-spark { translate: 0 0; animation: set-twinkle 5.5s ease-in-out infinite, set-drift 17s ease-in-out infinite alternate; animation-delay: var(--d, 0s), calc(var(--d, 0s) * -1); }
 @keyframes set-drift { from { translate: -10px 6px; } to { translate: 12px -14px; } }
 @media (prefers-reduced-motion: reduce) { .set-ring, .set-spark, .orbit-bit { animation: none; } .set-spark { opacity: .6; } }
+
+/* ═════════ 2D character layers (Vtuber style): one layer per page, riding with its page ═════════ */
+.character-stage { opacity: 1 !important; }
+.char-layers { position: fixed; inset: 0; z-index: 1; pointer-events: none; }
+.char-layer { position: absolute; inset: 0; will-change: translate, opacity; }
+.char-layer[hidden] { display: none; }
+.char-layer__body {
+  position: absolute; top: 52%; right: 2vw; width: min(47vw, 690px); height: min(93svh, 1050px);
+  translate: var(--ed-x, 0px) calc(-50% + var(--ed-y, 0px)); scale: var(--ed-s, 1); rotate: var(--ed-r, 0deg);
+  clip-path: inset(var(--crop-t, 0%) var(--crop-r, 0%) var(--crop-b, 0%) var(--crop-l, 0%));
+  -webkit-mask-image: radial-gradient(ellipse 54% 56% at 50% 46%, #000 var(--mask-in, 52%), rgb(0 0 0 / 55%) calc(var(--mask-in, 52%) + 20%), transparent 100%);
+  mask-image: radial-gradient(ellipse 54% 56% at 50% 46%, #000 var(--mask-in, 52%), rgb(0 0 0 / 55%) calc(var(--mask-in, 52%) + 20%), transparent 100%);
+}
+.char-layer[data-layer="works"] .char-layer__body { top: 55%; right: -1vw; width: min(44vw, 620px); height: 88svh; }
+.char-layer[data-layer="services"] .char-layer__body { top: 56%; right: 1vw; width: min(42vw, 590px); height: 82svh; }
+.char-layer[data-layer="character"] .char-layer__body { top: 51%; left: auto; right: 9vw; width: min(43vw, 610px); height: 91svh; }
+.char-layer[data-layer="contact"] .char-layer__body { top: 53%; right: auto; left: 4vw; width: min(43vw, 600px); height: 91svh; }
+.char-layer__idle {
+  position: absolute; inset: 0; transform-origin: 50% 92%;
+  translate: calc(var(--look-x, 0) * 10px) calc(var(--look-y, 0) * 6px); transition: translate .9s cubic-bezier(.2, .7, .2, 1);
+  animation: vt-breathe 6.4s ease-in-out infinite;
+}
+.char-layer__media {
+  display: block; width: 100%; height: 100%; object-fit: contain; object-position: center bottom; position: absolute; inset: 0;
+  transform-origin: 50% 100%; animation: vt-sway 9.1s ease-in-out infinite;
+  filter: drop-shadow(0 0 38px rgb(146 124 159 / 22%)) drop-shadow(10px 0 26px rgb(182 154 130 / 14%)) saturate(.94) contrast(1.04);
+  -webkit-user-drag: none; user-select: none;
+}
+@keyframes vt-breathe {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1, 1); }
+  50% { transform: translate3d(0, calc(-4px * var(--vt, 1)), 0) scale(calc(1 + .003 * var(--vt, 1)), calc(1 + .011 * var(--vt, 1))); }
+}
+@keyframes vt-sway {
+  0%, 100% { transform: rotate(calc(-.35deg * var(--vt, 1))); }
+  50% { transform: rotate(calc(.4deg * var(--vt, 1))); }
+}
+html[data-vtuber="off"] .char-layer__idle, html[data-vtuber="off"] .char-layer__media { animation: none; }
+@media (prefers-reduced-motion: reduce) { .char-layer__idle, .char-layer__media { animation: none; } }
+@media (max-width: 899px) {
+  .char-layer__body { top: 52%; right: -7vw; width: 77vw; height: 78svh;
+    -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 10%, #000 89%, transparent 100%); mask-image: linear-gradient(180deg, transparent 0%, #000 10%, #000 89%, transparent 100%); }
+  .char-layer[data-layer="character"] .char-layer__body { top: auto; bottom: 4svh; right: -8vw; left: auto; width: 84vw; height: 56svh; translate: var(--ed-x, 0px) var(--ed-y, 0px); }
+  .char-layer[data-layer="works"], .char-layer[data-layer="services"], .char-layer[data-layer="contact"] { display: none; }
+  .char-layer__media { filter: saturate(.94); }
+}

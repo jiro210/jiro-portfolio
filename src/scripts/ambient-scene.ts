@@ -1,11 +1,12 @@
-import { mountCharacterRuntime } from './character-runtime';
+import { mountCharacterLayers } from './character-layers';
 
 type ThreeModule = typeof import('three');
 
 /** A restrained procedural atmosphere. It intentionally contains no model. */
 export async function mountAmbientScene(root: HTMLElement): Promise<() => void> {
   const canvas = root.querySelector<HTMLCanvasElement>('[data-ambient-canvas]');
-  const disposeRuntime = mountCharacterRuntime(root);
+  mountCharacterLayers(root);
+  const disposeRuntime = () => {};
   if (!canvas || !('WebGLRenderingContext' in window)) return disposeRuntime;
   let renderer: import('three').WebGLRenderer | undefined;
   let raf = 0;

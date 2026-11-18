@@ -1,7 +1,6 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import CharacterStage from '../components/CharacterStage.astro';
-import CharacterModeSwitch from '../components/CharacterModeSwitch.astro';
 import WorksCarousel from '../components/WorksCarousel.astro';
 import { localizedPath } from '../lib/localized-path';
 import { getPublishedProjects, services } from '../data/catalog';
@@ -22,9 +21,6 @@ const serviceCopy: Record<string, { en: string; vi: string }> = {
   'cinematic-commercial': { en: 'Cinematic visuals and commercial presentations.', vi: 'Hình ảnh điện ảnh và phần trình bày quảng cáo.' },
   'mmd-video': { en: 'MMD dance and motion videos with stage and camera work.', vi: 'Video MMD vũ đạo, sân khấu và camera.' },
 };
-const characterStatus = locale === 'vi'
-  ? { threeD: 'Khe 3D đang chờ model Blender', twoD: 'Hình nhân vật 2D' }
-  : { threeD: '3D character slot awaiting the Blender model', twoD: '2D character artwork' };
 ---
 <BaseLayout title="@jiro — 3D Artist" description="He hears colors. Independent 3D artist accepting all 3D-related requests." currentPath="/">
   <CharacterStage locale={locale} />
@@ -46,10 +42,6 @@ const characterStatus = locale === 'vi'
       <p class="hero-intro" data-edit="hero.intro" data-edit-type="text" data-edit-label="Hero intro" data-reveal data-reveal-delay="2">{locale === 'vi' ? <span class="fragment">“He hears colors.” <strong>@jiro</strong> hiện nhận các yêu cầu liên quan đến 3D.</span> : <span class="fragment">“He hears colors.” <strong>@jiro</strong> is open to 3D-related requests.</span>}</p>
     </div>
 
-    <div class="hero-character-controls" data-reveal="fade">
-      <CharacterModeSwitch locale={locale} />
-      <p class="character-state-note" data-character-status data-status-3d={characterStatus.threeD} data-status-2d-ready={characterStatus.twoD} aria-live="polite">{characterStatus.twoD}</p>
-    </div>
     <div class="hero-caption" aria-hidden="true"><b>{locale === 'vi' ? 'KHÔNG GIAN NHÂN VẬT · 01' : 'CHARACTER SPACE · 01'}</b><span>{locale === 'vi' ? 'Ánh sáng · Chuyển động · Hình khối' : 'Light · Motion · Form'}</span></div>
     <a class="scroll-cue" href="#selected-work"><span class="scroll-cue__orb" aria-hidden="true">↓</span>{locale === 'vi' ? 'Cuộn để khám phá' : 'Scroll to explore'}</a>
   </section>
@@ -79,7 +71,6 @@ const characterStatus = locale === 'vi'
     <div class="full-body-section__frame frame">
       <div class="full-body-section__heading" data-reveal>
         <span class="eyebrow">06 / {locale === 'vi' ? 'GIỚI THIỆU' : 'ABOUT THE ARTIST'}</span>
-        <p>{locale === 'vi' ? 'Kéo ngang để chuyển giữa các góc 2D. Khi có model, vùng này sẽ xoay nhân vật 3D trực tiếp.' : 'Drag through the supplied 2D angles. Once connected, this space will rotate the 3D character directly.'}</p>
       </div>
       <div class="full-body-section__copy" data-reveal>
         <span class="eyebrow">@JIRO · VIETNAM</span>
@@ -89,16 +80,8 @@ const characterStatus = locale === 'vi'
           <button type="button" class="button button--bright about-doc" data-doc="cv" data-edit="about.cv" data-edit-type="button" data-edit-label="CV button" hidden>{locale === 'vi' ? 'Xem CV' : 'View CV'} <span class="arrow" aria-hidden="true">↗</span></button>
           <button type="button" class="button about-doc" data-doc="portfolio" data-edit="about.portfolio" data-edit-type="button" data-edit-label="Portfolio button" hidden>{locale === 'vi' ? 'Xem Portfolio' : 'View Portfolio'} <span class="arrow" aria-hidden="true">↗</span></button>
         </div>
-        <CharacterModeSwitch locale={locale} compact />
-        <p class="character-state-note" data-character-status data-status-3d={characterStatus.threeD} data-status-2d-ready={characterStatus.twoD} aria-live="polite">{characterStatus.twoD}</p>
         
       </div>
-      <div class="full-body-section__turntable" data-character-turntable role="group" tabindex="0" aria-label={locale === 'vi' ? 'Vùng tương tác xoay nhân vật' : 'Character turntable interaction area'}>
-        <span class="turntable-ring turntable-ring--outer" aria-hidden="true"></span><span class="turntable-ring turntable-ring--inner" aria-hidden="true"></span><span class="turntable-axis" aria-hidden="true"></span>
-        <span class="turntable-readout"><i aria-hidden="true"></i><span data-character-angle>0°</span></span>
-        <span class="turntable-hint"><span aria-hidden="true">↔</span>{locale === 'vi' ? 'KÉO ĐỂ XOAY' : 'DRAG TO ROTATE'}</span>
-      </div>
-      <span class="full-body-section__index" aria-hidden="true">J / 06 <i></i> REST · LOOK · TURN</span>
     </div>
   </section>
 
