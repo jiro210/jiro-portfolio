@@ -1,20 +1,48 @@
 /** Builds the Works carousel cards from a list of items (never injects HTML: all text via textContent). */
-import type { WorkItem } from '../lib/layout';
+import { defaultCollections, type Collection, type WorkItem } from '../lib/layout';
 import { normalizeUrl } from '../lib/url';
 
 let last = '';
-export function renderWorks(items: WorkItem[] | null) {
+let all: WorkItem[] = [];
+let cols: Collection[] = defaultCollections();
+let active = 'all';
+
+/** Tabs (All + collections) above the carousel; picking one shows only the works ticked into it. */
+function buildTabs(root: HTMLElement) {
+  const tabs = root.querySelector<HTMLElement>('[data-wc-tabs]');
+  if (!tabs) return;
+  const real = all.filter(Boolean);
+  const list = [{ id: 'all', name: document.documentElement.lang === 'vi' ? 'Tất cả' : 'All' }, ...cols];
+  if (!real.length || !cols.length) { tabs.hidden = true; tabs.replaceChildren(); return; }
+  tabs.hidden = false;
+  tabs.replaceChildren(...list.map((c) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'wc__tab'; b.textContent = c.name; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(c.id === active));
+    b.addEventListener('click', () => { active = c.id; last = ''; buildTabs(root); renderWorks(all, cols); });
+    return b;
+  }));
+}
+
+export function renderWorks(items: WorkItem[] | null, collections?: Collection[]) {
   if (items === null) return;
-  const key = JSON.stringify(items);
+  if (collections) cols = collections;
+  all = items;
+  if (active !== 'all' && !cols.some((c) => c.id === active)) active = 'all';
+  const key = JSON.stringify([items, cols, active]);
   if (key === last) return;
   last = key;
   const root = document.querySelector<HTMLElement>('[data-works-carousel]');
   const stage = root?.querySelector<HTMLElement>('[data-wc-stage]');
   if (!root || !stage) return;
   const real = items.filter(Boolean);
+  buildTabs(root);
   if (!real.length) return;                      // nothing yet: keep the explanatory sample frames
+  const shown = real.map((item, index) => ({ item, index })).slice(0, 24).filter(({ item }) => active === 'all' || (item.collections ?? []).includes(active));
+  const empty = root.querySelector<HTMLElement>('[data-wc-empty]');
+  if (empty) empty.hidden = shown.length > 0;
+  stage.hidden = !shown.length;
   stage.replaceChildren(
-    ...real.slice(0, 24).map((item, index) => {
+    ...shown.map(({ item, index }) => {
       const card = document.createElement('button');
       card.type = 'button';
       card.className = 'wc__card';
@@ -26,6 +54,7 @@ export function renderWorks(items: WorkItem[] | null) {
       card.dataset.image = String(item.image ?? '');
       card.dataset.video = String(item.video ?? '');
       card.dataset.links = JSON.stringify((Array.isArray(item.links) ? item.links : []).map((l) => ({ label: String(l?.label ?? ''), url: normalizeUrl(String(l?.url ?? '')) })).filter((l) => l.url).slice(0, 8));
+      card.dataset.collections = (item.collections ?? []).join(',');
       card.dataset.sample = 'false';
       const media = document.createElement('span');
       media.className = 'wc__media';
@@ -55,6 +84,6 @@ export function readWorksFromDom(): WorkItem[] {
   return [...document.querySelectorAll<HTMLElement>('[data-wc-card]')].filter((c) => c.dataset.sample !== 'true').map((c) => {
     let links: WorkItem['links'] = [];
     try { links = JSON.parse(c.dataset.links ?? '[]'); } catch { /* ignore */ }
-    return { title: c.dataset.title ?? '', category: c.dataset.category ?? '', description: c.dataset.description ?? '', image: c.dataset.image ?? '', video: c.dataset.video ?? '', links };
+    return { title: c.dataset.title ?? '', category: c.dataset.category ?? '', description: c.dataset.description ?? '', image: c.dataset.image ?? '', video: c.dataset.video ?? '', links, collections: (c.dataset.collections ?? '').split(',').filter(Boolean) };
   });
 }

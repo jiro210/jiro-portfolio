@@ -20,7 +20,9 @@ export type Placement = { x?: number; y?: number; scale?: number; rot?: number; 
 export type Fade = { on: boolean; from: number; to: number; min: number; ease: 'smooth' | 'linear' | 'late' };
 export const defaultFade = (): Fade => ({ on: false, from: 20, to: 70, min: 0, ease: 'smooth' });
 export const SECTION_IDS: Record<string, string> = { hero: 'hero', works: 'selected-work', services: 'services', character: 'character', contact: 'contact' };
-export type WorkItem = { title: string; category: string; description: string; image: string; video: string; links: { label: string; url: string }[] };
+export type WorkItem = { title: string; category: string; description: string; image: string; video: string; links: { label: string; url: string }[]; collections?: string[] };
+export type Collection = { id: string; name: string };
+export const defaultCollections = (): Collection[] => [{ id: 'video', name: 'Video' }, { id: 'addon', name: 'Addon' }, { id: 'illustration', name: 'Illustration' }];
 export type PriceItem = { id: string; name: string; nameVi: string; summary: string; summaryVi: string; price: string; priceVi: string; icon: number; href?: string };
 export type CometCfg = { enabled: boolean; lifeMin: number; lifeMax: number; gapMin: number; gapMax: number; speed: number; tail: number; brightness: number; max: number };
 export const defaultComets = (): CometCfg => ({ enabled: true, lifeMin: 7, lifeMax: 15, gapMin: 1, gapMax: 4, speed: 1, tail: 1.2, brightness: 1, max: 6 });
@@ -31,7 +33,7 @@ export const emptyGeo = (): Geo => ({ elements: {}, character: {}, fade: {} });
 export type Layout = {
   mobile: Geo;                     // the phone layout (screens < 900 px wide); the fields below are the desktop layout
   motion: CharMotion;              // does the character react to the mouse / wave while scrolling? (default: stands still)
-  works: { items: WorkItem[] | null };      // null = not customised yet (legacy `works` setting / samples are used)
+  works: { items: WorkItem[] | null; collections: Collection[] };      // null = not customised yet (legacy `works` setting / samples are used)
   pricing: { items: PriceItem[] | null };   // null = built-in four service cards
   cosmos: { comets: CometCfg };
   elements: Record<string, ElOverride>;
@@ -49,7 +51,7 @@ export const SECTIONS: { id: string; label: string }[] = [
 ];
 export const defaultFx = (): Fx => ({ enter: 'none', exit: 'none', edge: 40, duration: 820, distance: 72 });
 export const emptyLayout = (): Layout => ({
-  mobile: emptyGeo(), motion: { mouse: false, scroll: true, breathe: true, strength: 1 }, works: { items: null }, pricing: { items: null }, cosmos: { comets: defaultComets() },
+  mobile: emptyGeo(), motion: { mouse: false, scroll: true, breathe: true, strength: 1 }, works: { items: null, collections: defaultCollections() }, pricing: { items: null }, cosmos: { comets: defaultComets() },
   elements: {}, character: {}, fade: {}, docs: { cv: '', portfolio: '' },
   hero2d: { media: {}, fx: {}, auto: {}, script: { ts: '', js: '' } },
 });
@@ -60,7 +62,7 @@ export function normalizeLayout(raw: any): Layout {
   return {
     mobile: { elements: m.elements ?? {}, character: m.character ?? {}, fade: m.fade && typeof m.fade === 'object' ? m.fade : {} },
     motion: { mouse: l.motion?.mouse === true, scroll: l.motion?.scroll !== false, breathe: l.motion?.breathe !== false, strength: typeof l.motion?.strength === 'number' ? l.motion.strength : 1 },
-    works: { items: Array.isArray(l.works?.items) ? l.works.items : null }, pricing: { items: Array.isArray(l.pricing?.items) ? l.pricing.items : null },
+    works: { items: Array.isArray(l.works?.items) ? l.works.items : null, collections: Array.isArray(l.works?.collections) ? l.works.collections.filter((c: any) => c && typeof c.id === 'string' && typeof c.name === 'string') : defaultCollections() }, pricing: { items: Array.isArray(l.pricing?.items) ? l.pricing.items : null },
     cosmos: { comets: { ...defaultComets(), ...(l.cosmos?.comets ?? {}) } },
     elements: l.elements ?? {}, character: l.character ?? {}, fade: l.fade && typeof l.fade === 'object' ? l.fade : {},
     docs: { cv: typeof l.docs?.cv === 'string' ? l.docs.cv : '', portfolio: typeof l.docs?.portfolio === 'string' ? l.docs.portfolio : '' },

@@ -86,7 +86,7 @@ export function applyLayout(layout: Layout) {
     const hide = !url && !document.documentElement.classList.contains('is-editing');
     if (b.hidden !== hide) b.hidden = hide;
   });
-  renderWorks(layout.works.items);
+  renderWorks(layout.works.items, layout.works.collections);
   renderPricing(layout.pricing.items);
   applyLayerVars(layout);
   window.dispatchEvent(new Event('portfolio:layout'));

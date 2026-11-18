@@ -710,3 +710,12 @@ html[data-vtuber="off"] .char-layer__idle, html[data-vtuber="off"] .char-layer__
   .char-layer[data-layer="works"], .char-layer[data-layer="services"], .char-layer[data-layer="contact"] { display: none; }
   .char-layer__media { filter: saturate(.94); }
 }
+
+/* ═════════ Works: collection tabs ═════════ */
+.wc__tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 22px; margin: 0 0 18px; position: relative; z-index: 3; }
+.wc__tab { background: none; border: 0; padding: 6px 2px; color: #8f8996; font: inherit; font-size: 13px; letter-spacing: .06em; cursor: pointer; position: relative; transition: color .25s; }
+.wc__tab::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: #e6dff2; transform: scaleX(0); transition: transform .35s cubic-bezier(.2, .8, .2, 1); }
+.wc__tab:hover, .wc__tab[aria-selected="true"] { color: #f2eefa; }
+.wc__tab[aria-selected="true"]::after { transform: scaleX(1); }
+.wc__empty { text-align: center; color: #9a93a6; font-size: 14px; padding: 90px 0 70px; margin: 0; }
+.wc__stage[hidden] { display: none; }

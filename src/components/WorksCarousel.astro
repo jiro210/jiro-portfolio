@@ -11,6 +11,8 @@ const label = (key: 'prev' | 'next' | 'close' | 'drag' | 'sample') => ({
 })[key];
 ---
 <div class="wc" data-works-carousel data-sample-label={label('sample')}>
+  <div class="wc__tabs" data-wc-tabs role="tablist" hidden></div>
+  <p class="wc__empty" data-wc-empty hidden>{locale === 'vi' ? 'Bộ sưu tập này chưa có tác phẩm.' : 'No works in this collection yet.'}</p>
   <div class="wc__stage" data-wc-stage tabindex="0" aria-roledescription="carousel" aria-label={locale === 'vi' ? 'Tác phẩm nổi bật' : 'Selected works'}>
     {items.map((item, index) => (
       <button type="button" class="wc__card" data-wc-card data-index={index} data-title={item.title} data-category={item.category ?? ''} data-description={item.description ?? ''} data-image={item.image ?? ''} data-video={item.video ?? ''} data-links={JSON.stringify(item.links ?? [])} data-sample={item.sample ? 'true' : 'false'}>

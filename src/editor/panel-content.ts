@@ -45,6 +45,22 @@ export function worksPanel(ctx: Ctx): HTMLElement {
       mut((l) => { l.push({ title: 'New work', category: '', description: '', image: '', video: '', links: [] }); });
       workIdx = (ctx.layout.works.items?.length ?? 1) - 1; ctx.rerender(); document.getElementById('selected-work')?.scrollIntoView({ behavior: 'smooth' });
     }, 'is-primary')));
+  // collections: the tabs above the carousel (shared by all works)
+  const cols = ctx.layout.works.collections;
+  const setCols = (fn: (c: typeof cols) => void, coalesce?: string) => ctx.commit((l) => { fn(l.works.collections); }, { coalesce });
+  let newName = '';
+  root.append(section('Collections (tabs above the carousel)',
+    hint('Visitors pick a tab and the carousel shows only the works ticked into it. “All” is always there. Rename or delete here; tick works into them below.'),
+    ...cols.map((c, i) => el('div', { class: 'ed-listrow' },
+      textField('', c.name, (v) => setCols((l) => { l[i].name = v; }, `col${i}`), { max: 24 }),
+      el('button', { type: 'button', class: 'ed-mini', text: '✕', title: 'Delete collection', onClick: () => { ctx.commit((l) => { const id = l.works.collections[i].id; l.works.collections.splice(i, 1); l.works.items?.forEach((w) => { w.collections = (w.collections ?? []).filter((x) => x !== id); }); }); ctx.rerender(); } }))),
+    textField('New collection', '', (v) => { newName = v; }, { placeholder: 'e.g. Animation', max: 24 }),
+    button('＋ Create collection', () => {
+      const name = newName.trim(); if (!name) { ctx.status('Type a name first.', true); return; }
+      const id = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || `c${Date.now()}`;
+      if (cols.some((c) => c.id === id)) { ctx.status('That collection already exists.', true); return; }
+      setCols((l) => { l.push({ id, name }); }); ctx.rerender();
+    })));
   const w = items[workIdx];
   if (!w) return root;
   const set = <K extends keyof WorkItem>(k: K) => (v: WorkItem[K]) => mut((l) => { l[workIdx][k] = v; }, `w${workIdx}-${k}`);
@@ -53,6 +69,9 @@ export function worksPanel(ctx: Ctx): HTMLElement {
       textField('Title', w.title, set('title'), { placeholder: 'Shown on the card' }),
       textField('Category', w.category, set('category'), { placeholder: 'e.g. Anime Character' }),
       el('div', { class: 'ed-row' }, el('span', { class: 'ed-row__label', text: 'Description' }), textArea(w.description, set('description'), { rows: 5, placeholder: 'Shown when the work is opened — several lines allowed.' }))),
+    section('Collections for this work',
+      cols.length ? hint('Tick the tabs this work should appear under.') : hint('No collections yet — create one above.'),
+      ...cols.map((c) => checkField(c.name, (w.collections ?? []).includes(c.id), (v) => mut((l) => { const cur = new Set(l[workIdx].collections ?? []); if (v) cur.add(c.id); else cur.delete(c.id); l[workIdx].collections = [...cur]; })))),
     section('Cover image',
       w.image ? el('img', { class: 'ed-thumb', src: w.image, alt: '' }) : null,
       dropZone({ accept: 'image/*', title: 'Drop the cover image', sub: 'PNG · JPG · WEBP · it is also the video poster',
