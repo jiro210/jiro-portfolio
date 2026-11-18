@@ -113,6 +113,9 @@ export function pricingPanel(ctx: Ctx): HTMLElement {
   root.append(
     section('English', textField('Name', p.name, set('name')), el('div', { class: 'ed-row' }, el('span', { class: 'ed-row__label', text: 'Description' }), textArea(p.summary, set('summary'), { rows: 3 })), textField('Price', p.price, set('price'), { placeholder: 'e.g. From $120' })),
     section('Tiếng Việt', textField('Tên', p.nameVi, set('nameVi')), el('div', { class: 'ed-row' }, el('span', { class: 'ed-row__label', text: 'Mô tả' }), textArea(p.summaryVi, set('summaryVi'), { rows: 3 })), textField('Giá', p.priceVi, set('priceVi'), { placeholder: 'vd. Từ 3.000.000đ' })),
+    section('Details panel (opens when a visitor clicks the card)', hint('Longer text shown in the panel that slides out beside the card: what is included, process, delivery… Empty = the short description is used.'),
+      el('div', { class: 'ed-row' }, el('span', { class: 'ed-row__label', text: 'English' }), textArea(p.detail ?? '', (v) => set('detail')(v), { rows: 6 })),
+      el('div', { class: 'ed-row' }, el('span', { class: 'ed-row__label', text: 'Tiếng Việt' }), textArea(p.detailVi ?? '', (v) => set('detailVi')(v), { rows: 6 }))),
     section('Look', selectField('Icon', String(p.icon % 4), ICON_NAMES.map((n, i) => ({ value: String(i), label: n })), (v) => set('icon')(Number(v)))));
   return root;
 }

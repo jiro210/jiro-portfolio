@@ -266,7 +266,7 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
     transparent: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
-    uniforms: { uMap: { value: mwTexture }, uOpacity: { value: 0.3 }, uRes: { value: new THREE.Vector2(1, 1) }, uTime: { value: 0 } },
+    uniforms: { uMap: { value: mwTexture }, uOpacity: { value: 0.17 }, uRes: { value: new THREE.Vector2(1, 1) }, uTime: { value: 0 } },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: `uniform sampler2D uMap; uniform float uOpacity; uniform vec2 uRes; uniform float uTime; varying vec2 vUv;
       void main(){
@@ -285,7 +285,7 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
   scene.add(milkyWay);
   // a second, slightly larger band drifting the other way gives the Milky Way a slow, living shimmer
   const mwMat2 = mwMat.clone();
-  mwMat2.uniforms = { uMap: { value: mwTexture }, uOpacity: { value: 0.2 }, uRes: mwMat.uniforms.uRes, uTime: mwMat.uniforms.uTime };
+  mwMat2.uniforms = { uMap: { value: mwTexture }, uOpacity: { value: 0.11 }, uRes: mwMat.uniforms.uRes, uTime: mwMat.uniforms.uTime };
   const milkyWay2 = new THREE.Mesh(new THREE.PlaneGeometry(720, 200), mwMat2);
   milkyWay2.position.set(0, 18, -176);
   milkyWay2.rotation.z = 0.5;
@@ -689,11 +689,11 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
     milkyWay.rotation.z = 0.42 + Math.sin(t * 0.07) * 0.03 + scrollP * 0.12;
     milkyWay.position.x += Math.sin(t * 0.09) * 5;
     mwMat.uniforms.uTime.value = t;
-    mwMat.uniforms.uOpacity.value = 0.3 + Math.sin(t * 0.35) * 0.05;
+    mwMat.uniforms.uOpacity.value = 0.17 + Math.sin(t * 0.35) * 0.04;
     milkyWay2.position.x = pos.x * 1.6 + Math.cos(t * 0.06) * 9;
     milkyWay2.position.y = 18 + scrollP * 9 + Math.sin(t * 0.08) * 3;
     milkyWay2.rotation.z = 0.5 - Math.sin(t * 0.05) * 0.035;
-    mwMat2.uniforms.uOpacity.value = 0.2 + Math.sin(t * 0.27 + 1.7) * 0.05;
+    mwMat2.uniforms.uOpacity.value = 0.11 + Math.sin(t * 0.27 + 1.7) * 0.03;
     for (const p of planets) {
       const base = p.holder.userData.base as [number, number] | undefined;
       if (!base) continue;

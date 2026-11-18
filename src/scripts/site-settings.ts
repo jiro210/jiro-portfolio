@@ -9,6 +9,7 @@ import { rest } from '../lib/supabase-public';
 import { startLayoutRuntime } from './layout-runtime';
 import { initStageScroll } from './stage-scroll';
 import { renderWorks } from './works-render';
+import { initPricingDetail } from './pricing-detail';
 
 type Row = { key: string; value: any };
 
@@ -42,6 +43,7 @@ async function apply() {
 }
 
 initStageScroll();
+initPricingDetail();
 const runtime = startLayoutRuntime();
 void apply();
 // The visual editor is only fetched when the owner opens the page with ?edit=1 and has a saved admin session.

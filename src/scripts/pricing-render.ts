@@ -19,10 +19,14 @@ export function renderPricing(items: PriceItem[] | null) {
   const grid = document.querySelector<HTMLElement>('.pricing-grid');
   if (!grid) return;
   const quote = vi ? 'Báo giá theo brief' : 'Quote after brief';
+  window.dispatchEvent(new Event('portfolio:pricing'));
   grid.replaceChildren(...items.slice(0, 12).map((it, i) => {
     const a = document.createElement('a');
     a.className = 'pricing-card';
     a.dataset.service = it.id || `service-${i + 1}`;
+    if (it.detail) a.dataset.detailEn = it.detail;
+    if (it.detailVi) a.dataset.detailVi = it.detailVi;
+    a.setAttribute('aria-expanded', 'false');
     a.href = it.href && /^(\/|https?:\/\/|mailto:)/i.test(it.href) ? it.href : (vi ? '/vi/contact' : '/contact');
     const idx = document.createElement('span');
     idx.className = 'pricing-card__index';
