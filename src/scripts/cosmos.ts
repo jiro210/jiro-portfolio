@@ -11,6 +11,8 @@
  */
 type Layer = { count: number; depth: [number, number]; size: [number, number]; opacity: number; color: string };
 
+import { createSolar } from './solar';
+
 export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void> {
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const weak = window.matchMedia('(max-width: 720px)').matches || /Android|iPhone|iPad/i.test(navigator.userAgent);
@@ -31,6 +33,7 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
     return () => {};
   }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, weak ? 1 : 1.5));
+  renderer.autoClear = false;
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 260);
   camera.position.set(0, 0, 10);
@@ -400,10 +403,25 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
   };
   // [screen x, y in -1..1], depth, size as a fraction of the half-screen height
   // Muted, monochrome planets like the UI design: one large cratered moon at the top right, a few quiet ones at the edges.
-  if (!weak) addPlanet([0.9, 0.9], -150, 0.62, planetMat(2, '#8a8696', '#58546a', '#c4c0cf', '#8f86b8', [-0.75, -0.25, 0.6], 2.4), 0.45, false, '#8c80c8', [-0.75, -0.25, 0.6]);
-  addPlanet([-1.02, -0.72], -165, 0.3, planetMat(0, '#6e6880', '#3b3647', '#a39cb4', '#b9aee0', [0.85, 0.35, 0.5], 1.2), 0.35, !weak, '#8f84c0', [0.85, 0.35, 0.5]);
-  addPlanet([-0.6, 0.92], -125, 0.06, planetMat(1, '#3a3d52', '#6c7390', '#98a0bd', '#a9b6e8', [0.8, 0.6, 0.5], 3.1), 1.0, false, '#7f90d8', [0.8, 0.6, 0.5]);
-  if (!weak) addPlanet([1.0, -0.9], -135, 0.34, planetMat(0, '#3f4a5c', '#6f7f93', '#b4a493', '#9cb4d6', [-0.8, 0.45, 0.5], 5.3), 0.6, false, '#7f9ac8', [-0.8, 0.45, 0.5]);
+
+  /* ── Moon, Earth and Mars (own pass, orthographic): they swing around as the page changes ── */
+  const solar = createSolar(THREE, { weak, reduced });
+  {
+    const sections = [...document.querySelectorAll<HTMLElement>('[data-motion-section]')];
+    const pick = () => {
+      const mid = window.innerHeight * 0.5;
+      let best = sections[0]; let bestD = Infinity;
+      for (const el of sections) {
+        const r = el.getBoundingClientRect();
+        const d = mid < r.top ? r.top - mid : mid > r.bottom ? mid - r.bottom : 0;
+        if (d < bestD) { bestD = d; best = el; }
+      }
+      solar.setScene(best?.dataset.motionSection ?? 'hero');
+    };
+    pick();
+    window.addEventListener('scroll', pick, { passive: true });
+    window.addEventListener('resize', pick, { passive: true });
+  }
 
   /* ── 4b. Far-away rocks drifting across the sky at random (slow, dim, tumbling) ── */
   type Rock = { mesh: import('three').Mesh; on: boolean; t: number; dur: number; from: import('three').Vector3; to: import('three').Vector3; axis: import('three').Vector3; spin: number };
@@ -616,6 +634,7 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
     cometMat.uniforms.uScale.value = scale;
     mwMat.uniforms.uRes.value.set(w * renderer.getPixelRatio(), h * renderer.getPixelRatio());
     placePlanets();
+    solar.resize(camera.aspect);
   };
   resize();
   window.addEventListener('resize', resize, { passive: true });
@@ -727,6 +746,10 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
       }
     }
 
+    solar.update(dt, t, pos, scrollP);
+    renderer.clear();
+    solar.render(renderer);
+    renderer.clearDepth();
     renderer.render(scene, camera);
     raf = requestAnimationFrame(frame);
   };

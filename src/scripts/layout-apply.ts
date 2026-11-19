@@ -5,6 +5,8 @@
 import { isDesktop, type ElOverride, type Layout } from '../lib/layout';
 import { renderPricing } from './pricing-render';
 import { renderWorks } from './works-render';
+import { renderSkills } from './skills-render';
+import { renderIllustrations } from './illustration-render';
 import { applyLayerVars } from './character-layers';
 
 export const FONT_STACKS: Record<string, string> = {
@@ -87,6 +89,8 @@ export function applyLayout(layout: Layout) {
     if (b.hidden !== hide) b.hidden = hide;
   });
   renderWorks(layout.works.items, layout.works.collections);
+  renderIllustrations(layout.works.items);
+  renderSkills(layout.skills.items);
   renderPricing(layout.pricing.items);
   applyLayerVars(layout);
   window.dispatchEvent(new Event('portfolio:layout'));

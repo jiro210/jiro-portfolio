@@ -10,7 +10,7 @@ import { rest } from '../lib/supabase-public';
 import { applyLayout, FONT_STACKS, locale } from '../scripts/layout-apply';
 import type { LayoutRuntime } from '../scripts/layout-runtime';
 import { characterPanel } from './panel-character';
-import { pickPrice, pickWork, pricingPanel, spacePanel, worksPanel } from './panel-content';
+import { pickPrice, pickWork, pricingPanel, skillsPanel, spacePanel, worksPanel } from './panel-content';
 import { mountInbox } from './inbox';
 import { readPricingFromDom } from '../scripts/pricing-render';
 import { readWorksFromDom } from '../scripts/works-render';
@@ -19,7 +19,7 @@ import { clamp, clone, el } from './dom';
 import { button, checkField, colorField, dropZone, hint, numField, section, selectField, textArea, textField } from './fields';
 import { currentBody } from '../scripts/character-layers';
 
-type Target = { kind: 'el'; id: string; el: HTMLElement } | { kind: 'char' } | { kind: 'work'; index: number } | { kind: 'price'; index: number } | { kind: 'space' };
+type Target = { kind: 'el'; id: string; el: HTMLElement } | { kind: 'char' } | { kind: 'work'; index: number } | { kind: 'price'; index: number } | { kind: 'space' } | { kind: 'skills' };
 
 export async function startEditor(rt: LayoutRuntime) {
   const session = readSession();
@@ -113,9 +113,9 @@ export async function startEditor(rt: LayoutRuntime) {
   const stage = () => document.querySelector<HTMLElement>('[data-character-stage]')!;
   const charEl = (): HTMLElement | null => currentBody();
   const rectOf = (t: Target) => (t.kind === 'el' ? t.el : t.kind === 'char' ? charEl() : null)?.getBoundingClientRect() ?? null;
-  const cur = (): ElOverride | Placement | null => (!sel || sel.kind === 'work' || sel.kind === 'price' || sel.kind === 'space' ? null : sel.kind === 'el' ? (geoOf(layout).elements[sel.id] ??= {}) : (geoOf(layout).character[scene()] ??= {}));
+  const cur = (): ElOverride | Placement | null => (!sel || sel.kind === 'work' || sel.kind === 'price' || sel.kind === 'space' || sel.kind === 'skills' ? null : sel.kind === 'el' ? (geoOf(layout).elements[sel.id] ??= {}) : (geoOf(layout).character[scene()] ??= {}));
   function select(t: Target | null) {
-    sel = t; box.hidden = !t || t.kind === 'work' || t.kind === 'price' || t.kind === 'space'; document.querySelectorAll('.ed-selected').forEach((n) => n.classList.remove('ed-selected'));
+    sel = t; box.hidden = !t || t.kind === 'work' || t.kind === 'price' || t.kind === 'space' || t.kind === 'skills'; document.querySelectorAll('.ed-selected').forEach((n) => n.classList.remove('ed-selected'));
     if (t?.kind === 'el') t.el.classList.add('ed-selected');
     if (t?.kind === 'work') pickWork(t.index);
     if (t?.kind === 'price') pickPrice(t.index);
@@ -125,7 +125,7 @@ export async function startEditor(rt: LayoutRuntime) {
   function positionBox() {
     if (!sel) return;
     if (sel.kind === 'work' || sel.kind === 'price') { document.querySelectorAll('.ed-selected').forEach((n) => n.classList.remove('ed-selected')); cardOf(sel)?.classList.add('ed-selected'); box.hidden = true; return; }
-    if (sel.kind === 'space') { box.hidden = true; return; }
+    if (sel.kind === 'space' || sel.kind === 'skills') { box.hidden = true; return; }
     const r = rectOf(sel); if (!r || (!r.width && !r.height)) { box.hidden = true; return; }
     box.hidden = false;
     Object.assign(box.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
@@ -139,6 +139,7 @@ export async function startEditor(rt: LayoutRuntime) {
     if (wc) return { kind: 'work', index: wc.dataset.sample === 'true' ? 0 : Number(wc.dataset.index ?? 0) };
     const pc = (target as HTMLElement | null)?.closest?.('.pricing-card') as HTMLElement | null;
     if (pc) return { kind: 'price', index: [...document.querySelectorAll('.pricing-card')].indexOf(pc) };
+    if ((target as HTMLElement | null)?.closest?.('.skill-card')) return { kind: 'skills' };
     if (e) return { kind: 'el', id: e.dataset.edit!, el: e };
     const c = charEl()?.getBoundingClientRect();
     if (c && x >= c.left + c.width * 0.18 && x <= c.right - c.width * 0.18 && y >= c.top && y <= c.bottom) return { kind: 'char' };
@@ -256,11 +257,11 @@ export async function startEditor(rt: LayoutRuntime) {
       const all = [...document.querySelectorAll<HTMLElement>('[data-edit]')];
       side.append(el('div', { class: 'ed-panel' },
         section('Select something', hint('Click any text or the character on the page. Then drag it, or use the options that appear here.'),
-          el('div', { class: 'ed-list' }, button('◈ Character (2D)', () => select({ kind: 'char' })), button('▦ Works — add / edit', () => { document.getElementById('selected-work')?.scrollIntoView({ behavior: 'smooth' }); select({ kind: 'work', index: 0 }); }), button('＄ Services & pricing', () => { document.getElementById('services')?.scrollIntoView({ behavior: 'smooth' }); select({ kind: 'price', index: 0 }); }), button('☄ Space / comets', () => select({ kind: 'space' })), ...all.map((n) => button(n.dataset.editLabel ?? n.dataset.edit!, () => { n.scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => select({ kind: 'el', id: n.dataset.edit!, el: n }), 350); }))))));
+          el('div', { class: 'ed-list' }, button('◈ Character (2D)', () => select({ kind: 'char' })), button('▦ Works — add / edit', () => { document.getElementById('selected-work')?.scrollIntoView({ behavior: 'smooth' }); select({ kind: 'work', index: 0 }); }), button('＄ Services & pricing', () => { document.getElementById('services')?.scrollIntoView({ behavior: 'smooth' }); select({ kind: 'price', index: 0 }); }), button('✦ Skills — tools & levels', () => { document.getElementById('skills')?.scrollIntoView({ behavior: 'smooth' }); select({ kind: 'skills' }); }), button('☄ Space / comets', () => select({ kind: 'space' })), ...all.map((n) => button(n.dataset.editLabel ?? n.dataset.edit!, () => { n.scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => select({ kind: 'el', id: n.dataset.edit!, el: n }), 350); }))))));
     } else {
-      const title = sel.kind === 'el' ? (sel.el.dataset.editLabel ?? sel.id) : { char: 'Character', work: 'Works', price: 'Services & pricing', space: 'Space background' }[sel.kind];
+      const title = sel.kind === 'el' ? (sel.el.dataset.editLabel ?? sel.id) : { char: 'Character', work: 'Works', price: 'Services & pricing', space: 'Space background', skills: 'Skills' }[sel.kind];
       side.append(el('div', { class: 'ed-side__head' }, el('b', { text: title }), button('✕', () => select(null), 'ed-mini')));
-      side.append(sel.kind === 'el' ? textInspector(sel) : sel.kind === 'char' ? characterPanel(ctx) : sel.kind === 'work' ? worksPanel(ctx) : sel.kind === 'price' ? pricingPanel(ctx) : spacePanel(ctx));
+      side.append(sel.kind === 'el' ? textInspector(sel) : sel.kind === 'char' ? characterPanel(ctx) : sel.kind === 'work' ? worksPanel(ctx) : sel.kind === 'price' ? pricingPanel(ctx) : sel.kind === 'skills' ? skillsPanel(ctx) : spacePanel(ctx));
     }
     side.scrollTop = keep;
   }

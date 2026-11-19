@@ -1,5 +1,5 @@
 /** Inspector panels for the Works cards, the Pricing cards and the space background. */
-import { defaultComets, type PriceItem, type WorkItem } from '../lib/layout';
+import { defaultComets, defaultSkills, type PriceItem, type SkillItem, type WorkItem } from '../lib/layout';
 import { ICON_NAMES } from '../scripts/pricing-render';
 import { normalizeUrl } from '../lib/url';
 import type { Ctx } from './ctx';
@@ -49,7 +49,7 @@ export function worksPanel(ctx: Ctx): HTMLElement {
   const cols = ctx.layout.works.collections;
   const setCols = (fn: (c: typeof cols) => void, coalesce?: string) => ctx.commit((l) => { fn(l.works.collections); }, { coalesce });
   let newName = '';
-  root.append(section('Collections (tabs above the carousel)',
+  root.append(section('Collections (tabs above the carousel; “illustration” feeds the Illustration gallery)',
     hint('Visitors pick a tab and the carousel shows only the works ticked into it. “All” is always there. Rename or delete here; tick works into them below.'),
     ...cols.map((c, i) => el('div', { class: 'ed-listrow' },
       textField('', c.name, (v) => setCols((l) => { l[i].name = v; }, `col${i}`), { max: 24 }),
@@ -139,4 +139,37 @@ export function spacePanel(ctx: Ctx): HTMLElement {
       numField('Max at once', c.max, (v) => set('max')(Math.max(1, Math.min(10, Math.round(v)))), { min: 1, max: 10 }),
       hint('Speed = how far the head travels during its life (higher = faster). Tail life = how long each dust particle glows (longer tail).'),
       el('div', { class: 'ed-actions' }, button('☄ Spawn one now', () => (window as any).__cosmosSpawn?.(), 'is-primary'), button('Reset', () => { ctx.commit((l) => { l.cosmos.comets = defaultComets(); }); ctx.rerender(); }))));
+}
+
+/* ───────── Skills ───────── */
+let skillIdx = 0;
+export function skillsPanel(ctx: Ctx): HTMLElement {
+  const items = ctx.layout.skills.items ?? defaultSkills();
+  if (skillIdx >= items.length) skillIdx = Math.max(0, items.length - 1);
+  const mut = (fn: (list: SkillItem[]) => void, coalesce?: string) => ctx.commit((l) => { l.skills.items ??= defaultSkills(); fn(l.skills.items); }, { coalesce });
+  const root = el('div', { class: 'ed-panel' });
+  root.append(section('Skills — tools & apps',
+    hint('Each tool is a card in the Skills section. The bar only appears when you set a level; leave it off and nothing about your level is shown.'),
+    ...items.map((s, i) => listRow(s.name || 'Untitled', i === skillIdx, {
+      onPick: () => { skillIdx = i; ctx.rerender(); },
+      onUp: i > 0 ? () => { mut((l) => { [l[i - 1], l[i]] = [l[i], l[i - 1]]; }); skillIdx = i - 1; ctx.rerender(); } : undefined,
+      onDown: i < items.length - 1 ? () => { mut((l) => { [l[i + 1], l[i]] = [l[i], l[i + 1]]; }); skillIdx = i + 1; ctx.rerender(); } : undefined,
+      onDel: () => { mut((l) => { l.splice(i, 1); }); skillIdx = Math.max(0, i - 1); ctx.rerender(); },
+    })),
+    button('＋ Add tool', () => {
+      if (items.length >= 24) { ctx.status('Up to 24 tools.', true); return; }
+      mut((l) => { l.push({ id: `skill-${Date.now().toString(36)}`, name: 'New tool', category: '', level: null }); });
+      skillIdx = (ctx.layout.skills.items?.length ?? 1) - 1; ctx.rerender(); document.getElementById('skills')?.scrollIntoView({ behavior: 'smooth' });
+    }, 'is-primary')));
+  const s = items[skillIdx];
+  if (!s) return root;
+  const set = <K extends keyof SkillItem>(k: K) => (v: SkillItem[K]) => mut((l) => { l[skillIdx][k] = v; }, `s${skillIdx}-${k}`);
+  root.append(
+    section('Tool', textField('Name', s.name, set('name')), textField('Category (English)', s.category, set('category'), { placeholder: 'e.g. Texturing' }), textField('Danh mục (Tiếng Việt)', s.categoryVi ?? '', (v) => set('categoryVi')(v)),
+      el('div', { class: 'ed-row' }, el('span', { class: 'ed-row__label', text: 'Note (EN)' }), textArea(s.note ?? '', (v) => set('note')(v), { rows: 3 })),
+      el('div', { class: 'ed-row' }, el('span', { class: 'ed-row__label', text: 'Ghi chú (VI)' }), textArea(s.noteVi ?? '', (v) => set('noteVi')(v), { rows: 3 }))),
+    section('Proficiency',
+      checkField('Show a level bar', s.level !== null, (v) => { set('level')(v ? (s.level ?? 70) : null); ctx.rerender(); }),
+      ...(s.level !== null ? [rangeField('Level', s.level, (v) => set('level')(v), { min: 0, max: 100, step: 1 }, (n) => `${Math.round(n)}%`)] : [])));
+  return root;
 }

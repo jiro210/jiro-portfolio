@@ -21,6 +21,12 @@ export type Fade = { on: boolean; from: number; to: number; min: number; ease: '
 export const defaultFade = (): Fade => ({ on: false, from: 20, to: 70, min: 0, ease: 'smooth' });
 export const SECTION_IDS: Record<string, string> = { hero: 'hero', works: 'selected-work', services: 'services', character: 'character', contact: 'contact' };
 export type WorkItem = { title: string; category: string; description: string; image: string; video: string; links: { label: string; url: string }[]; collections?: string[] };
+/** A tool / app in the Skills section. `level` 0–100 draws the proficiency bar; empty = no bar (nothing is claimed). */
+export type SkillItem = { id: string; name: string; category: string; categoryVi?: string; level: number | null; note?: string; noteVi?: string };
+export const defaultSkills = (): SkillItem[] => [
+  { id: 'blender', name: 'Blender', category: '3D modeling · animation · rendering', categoryVi: 'Dựng hình · animation · render', level: null },
+  { id: 'mmd', name: 'MMD', category: 'Dance & motion video', categoryVi: 'Video vũ đạo & chuyển động', level: null },
+];
 export type Collection = { id: string; name: string };
 export const defaultCollections = (): Collection[] => [{ id: 'video', name: 'Video' }, { id: 'addon', name: 'Addon' }, { id: 'illustration', name: 'Illustration' }];
 export type PriceItem = { id: string; name: string; nameVi: string; summary: string; summaryVi: string; price: string; priceVi: string; icon: number; href?: string; detail?: string; detailVi?: string };
@@ -33,6 +39,7 @@ export const emptyGeo = (): Geo => ({ elements: {}, character: {}, fade: {} });
 export type Layout = {
   mobile: Geo;                     // the phone layout (screens < 900 px wide); the fields below are the desktop layout
   motion: CharMotion;              // does the character react to the mouse / wave while scrolling? (default: stands still)
+  skills: { items: SkillItem[] | null };   // null = built-in starter list
   works: { items: WorkItem[] | null; collections: Collection[] };      // null = not customised yet (legacy `works` setting / samples are used)
   pricing: { items: PriceItem[] | null };   // null = built-in four service cards
   cosmos: { comets: CometCfg };
@@ -51,7 +58,7 @@ export const SECTIONS: { id: string; label: string }[] = [
 ];
 export const defaultFx = (): Fx => ({ enter: 'none', exit: 'none', edge: 40, duration: 820, distance: 72 });
 export const emptyLayout = (): Layout => ({
-  mobile: emptyGeo(), motion: { mouse: false, scroll: true, breathe: true, strength: 1 }, works: { items: null, collections: defaultCollections() }, pricing: { items: null }, cosmos: { comets: defaultComets() },
+  mobile: emptyGeo(), motion: { mouse: false, scroll: true, breathe: true, strength: 1 }, skills: { items: null }, works: { items: null, collections: defaultCollections() }, pricing: { items: null }, cosmos: { comets: defaultComets() },
   elements: {}, character: {}, fade: {}, docs: { cv: '', portfolio: '' },
   hero2d: { media: {}, fx: {}, auto: {}, script: { ts: '', js: '' } },
 });
@@ -62,6 +69,7 @@ export function normalizeLayout(raw: any): Layout {
   return {
     mobile: { elements: m.elements ?? {}, character: m.character ?? {}, fade: m.fade && typeof m.fade === 'object' ? m.fade : {} },
     motion: { mouse: l.motion?.mouse === true, scroll: l.motion?.scroll !== false, breathe: l.motion?.breathe !== false, strength: typeof l.motion?.strength === 'number' ? l.motion.strength : 1 },
+    skills: { items: Array.isArray(l.skills?.items) ? l.skills.items.filter((x: any) => x && typeof x.name === 'string').map((x: any, i: number) => ({ id: String(x.id ?? `skill-${i}`), name: String(x.name), category: String(x.category ?? ''), categoryVi: x.categoryVi ? String(x.categoryVi) : undefined, level: typeof x.level === 'number' ? Math.max(0, Math.min(100, x.level)) : null, note: x.note ? String(x.note) : undefined, noteVi: x.noteVi ? String(x.noteVi) : undefined })) : null },
     works: { items: Array.isArray(l.works?.items) ? l.works.items : null, collections: Array.isArray(l.works?.collections) ? l.works.collections.filter((c: any) => c && typeof c.id === 'string' && typeof c.name === 'string') : defaultCollections() }, pricing: { items: Array.isArray(l.pricing?.items) ? l.pricing.items : null },
     cosmos: { comets: { ...defaultComets(), ...(l.cosmos?.comets ?? {}) } },
     elements: l.elements ?? {}, character: l.character ?? {}, fade: l.fade && typeof l.fade === 'object' ? l.fade : {},

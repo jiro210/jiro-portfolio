@@ -12,8 +12,8 @@ function buildTabs(root: HTMLElement) {
   const tabs = root.querySelector<HTMLElement>('[data-wc-tabs]');
   if (!tabs) return;
   const real = all.filter(Boolean);
-  const list = [{ id: 'all', name: document.documentElement.lang === 'vi' ? 'Tất cả' : 'All' }, ...cols];
-  if (!real.length || !cols.length) { tabs.hidden = true; tabs.replaceChildren(); return; }
+  const list = [{ id: 'all', name: document.documentElement.lang === 'vi' ? 'Tất cả' : 'All' }, ...cols.filter((c) => c.id !== 'illustration')];
+  if (!real.length || !cols.some((c) => c.id !== 'illustration')) { tabs.hidden = true; tabs.replaceChildren(); return; }
   tabs.hidden = false;
   tabs.replaceChildren(...list.map((c) => {
     const b = document.createElement('button');
@@ -34,10 +34,10 @@ export function renderWorks(items: WorkItem[] | null, collections?: Collection[]
   const root = document.querySelector<HTMLElement>('[data-works-carousel]');
   const stage = root?.querySelector<HTMLElement>('[data-wc-stage]');
   if (!root || !stage) return;
-  const real = items.filter(Boolean);
+  const real = all.filter(Boolean);
   buildTabs(root);
   if (!real.length) return;                      // nothing yet: keep the explanatory sample frames
-  const shown = real.map((item, index) => ({ item, index })).slice(0, 24).filter(({ item }) => active === 'all' || (item.collections ?? []).includes(active));
+  const shown = real.map((item, index) => ({ item, index })).slice(0, 24).filter(({ item }) => !(item.collections ?? []).includes('illustration') && (active === 'all' || (item.collections ?? []).includes(active)));   // illustrations live in their own gallery
   const empty = root.querySelector<HTMLElement>('[data-wc-empty]');
   if (empty) empty.hidden = shown.length > 0;
   stage.hidden = !shown.length;
