@@ -33,7 +33,7 @@
   box-shadow: 0 0 22px rgb(214 196 230 / 45%), 0 0 90px rgb(146 124 159 / 28%), inset 0 0 50px rgb(146 124 159 / 16%);
   opacity: 0;
   transform: translateY(-50%) scale(.94);
-  transition: opacity 1s ease, transform 1.2s cubic-bezier(.2, .7, .2, 1);
+  transition: opacity .5s ease, transform 1.2s cubic-bezier(.2, .7, .2, 1);
 }
 .character-stage[data-character-section="contact"] .character-stage__halo {
   opacity: .9;
@@ -624,8 +624,8 @@ html.dv-open { overflow: hidden; }
    Sits in the same box as the 3D canvas, so it moves, scales and glides together with the character. */
 .character-stage__set {
   position: absolute; top: 51%; right: 2%; z-index: 0; width: min(64vw, 780px); height: min(92svh, 1120px);
-  translate: var(--ed-x, 0px) calc(-50% + var(--ed-y, 0px)); scale: var(--ed-s, 1); rotate: var(--ed-r, 0deg);
-  pointer-events: none; transition: opacity .9s ease;
+  translate: 0 -50%;   /* independent of the character's own placement */
+  pointer-events: none; transition: opacity .6s ease;
 }
 .character-stage[data-character-section="character"] .character-stage__set { right: 9%; width: min(36vw, 540px); height: 90svh; }
 .character-stage[data-character-section="works"] .character-stage__set, .character-stage[data-character-section="services"] .character-stage__set { opacity: .45; }

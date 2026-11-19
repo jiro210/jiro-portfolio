@@ -27,8 +27,8 @@ export function initStageScroll() {
     if (r.top > m) dy = last ? Math.min(r.top - m, remain) : r.top - m;
     else if (r.bottom < vh - m && !last) dy = r.bottom - (vh - m);
     // both pages are ≈0.4·vh away from "settled" when the scene switches at the middle, so each is fully faded exactly then
-    const o = 1 - smooth(0.04 * vh, 0.4 * vh, Math.abs(dy));
-    wrap.style.translate = dy ? `0 ${dy.toFixed(1)}px` : '';
+    const o = 1 - smooth(0.02 * vh, 0.42 * vh, Math.abs(dy));
+    wrap.style.translate = dy ? `0 ${(dy * 0.8).toFixed(1)}px` : '';
     wrap.style.opacity = o < 0.999 ? o.toFixed(3) : '';
   };
   const kick = () => { if (!raf) raf = requestAnimationFrame(update); };

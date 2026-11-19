@@ -10,6 +10,7 @@ const slots: Record<string, Slot> = {};
 let wrap: HTMLElement | null = null;
 let cfg: Layout | null = null;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const CURVES = { smooth: (t: number) => t * t * (3 - 2 * t), linear: (t: number) => t, late: (t: number) => t * t * t } as Record<string, (t: number) => number>;
 
 export function mountCharacterLayers(stage: HTMLElement) {
@@ -47,10 +48,13 @@ export function mountCharacterLayers(stage: HTMLElement) {
       let dy = 0;
       if (r.top > m) dy = last ? Math.min(r.top - m, remain) : r.top - m;   // arriving: rides up with the page
       else if (r.bottom < vh - m && !last) dy = r.bottom - (vh - m);        // leaving: rides away with the page
-      const far = Math.abs(dy) > vh * 1.02;
+      // glide: ride at 80 % of the page speed and ease in/out, so the picture never pops in or out at the screen edge
+      const ad = Math.abs(dy);
+      const edge = 1 - smooth(0.04 * vh, 0.78 * vh, ad);
+      const far = edge <= 0.002;
       slot.layer.hidden = far;
       if (far) { slot.el instanceof HTMLVideoElement && !slot.el.paused && slot.el.pause(); continue; }
-      slot.layer.style.translate = dy ? `0 ${dy.toFixed(1)}px` : '';
+      slot.layer.style.translate = dy ? `0 ${(dy * 0.8).toFixed(1)}px` : '';
       // optional fade while the page scrolls away (set per page in the editor)
       const f = (cfg && (geoOf(cfg).fade?.[s.id] ?? (isDesktop() ? undefined : cfg.fade?.[s.id]))) || null;
       let o = 1;
@@ -59,6 +63,7 @@ export function mountCharacterLayers(stage: HTMLElement) {
         const from = f.from / 100, to = Math.max(from + 0.01, f.to / 100);
         o = 1 - (1 - f.min / 100) * (CURVES[f.ease] ?? CURVES.smooth)(Math.min(1, Math.max(0, (p - from) / (to - from))));
       }
+      o *= edge;
       slot.layer.style.opacity = o < 0.999 ? o.toFixed(3) : '';
       if (slot.el instanceof HTMLVideoElement && slot.el.paused) void slot.el.play().catch(() => {});
     }
@@ -144,15 +149,8 @@ export function applyLayerVars(layout: Layout) {
   (window as any).__layersKick?.();
 }
 
-/** The decorative set (rings, floor, glow) behind the character follows the current page's placement. */
-function applyStageVars() {
-  const stage = document.querySelector<HTMLElement>('[data-character-stage]');
-  if (!stage || !cfg) return;
-  const scene = document.documentElement.dataset.scene ?? 'hero';
-  const c = geoOf(cfg).character[scene] ?? {};
-  stage.style.setProperty('--ed-x', `${c.x ?? 0}px`); stage.style.setProperty('--ed-y', `${c.y ?? 0}px`);
-  stage.style.setProperty('--ed-s', String(c.scale ?? 1)); stage.style.setProperty('--ed-r', `${c.rot ?? 0}deg`);
-}
+/** The glow rings / floor / dust behind are independent of the character: nothing of the character's placement is applied to them. */
+function applyStageVars() { /* intentionally empty */ }
 
 /** The element that currently shows the character (for the editor selection box and effect preview). */
 export const currentBody = (): HTMLElement | null => slots[document.documentElement.dataset.scene ?? 'hero']?.body ?? null;
