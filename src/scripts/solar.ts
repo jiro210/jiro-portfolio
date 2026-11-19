@@ -5,8 +5,8 @@
  * from one page to the next feels like the camera swinging toward another world.
  */
 import type * as T from 'three';
+import { bodyIds, limitPlanetRadii, planFlyby, planPlanetArcs, type BodyId, type Layout } from './planet-paths';
 
-export type BodyId = 'moon' | 'earth' | 'mars';
 /** x, y in screen units (-1..1, y up), r = radius as a fraction of the viewport height. */
 type Spot = { x: number; y: number; r: number; depth: number };
 export type SolarScene = Record<BodyId, Spot>;
@@ -78,7 +78,7 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
   const earthMat = new THREE.ShaderMaterial({
     uniforms: {
       ...common(),
-      uLight: { value: new THREE.Vector3(-.57, .38, .73).normalize() },
+      uLight: { value: new THREE.Vector3(-.43, .84, .31).normalize() },
       uDay: { value: tex(weak ? 'earth-blue-marble-2k.webp' : 'earth-blue-marble-4k.webp', true) },
       uNight: { value: tex('earth-night.png') },
       uSpec: { value: tex('earth-spec.jpg') },
@@ -104,21 +104,22 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
         float diff = pow(max(ndl, 0.0), .65);
         float ocean = texture2D(uSpec, uv).r;
         vec3 day = texture2D(uDay, uv).rgb;
-        day = pow(day, vec3(.87)) * 1.13;
-        day += vec3(.018, .079, .158) * ocean;
+        float groundLuma = dot(day, vec3(.2126, .7152, .0722));
+        day = pow(mix(day, vec3(groundLuma), .29), vec3(.98)) * vec3(.76, .89, 1.04);
+        day += vec3(.015, .066, .142) * ocean;
         float cloud = smoothstep(.04, .89, texture2D(uClouds, uc).a);
         float cshadow = texture2D(uClouds, uc + vec2(.0016, -.0022)).a;
         day *= 1.0 - cshadow * .16 * lit;
-        vec3 col = day * (.025 + diff * 1.06 + lit * .14);
+        vec3 col = day * (.012 + diff * .87 + lit * .07);
         vec3 H = normalize(uLight + V);
         col += vec3(.63, .82, 1.0) * pow(max(dot(n, H), 0.0), 39.0) * ocean * .36 * lit;
-        vec3 cc = mix(vec3(.69, .70, .77), vec3(1.0, .98, .94), lit) * (.035 + diff * 1.10);
+        vec3 cc = mix(vec3(.44, .54, .70), vec3(.86, .94, 1.0), lit) * (.036 + diff * 1.05);
         col = mix(col, cc, cloud * .86);
         vec3 nl = texture2D(uNight, uv).rgb;
         col += nl * vec3(1.0, .74, .5) * (1.0 - smoothstep(-.07, .17, ndl)) * (1.0 - cloud * .7) * .72;
         float fr = pow(1.0 - max(dot(n, V), 0.0), 4.7);
-        col += vec3(.27, .56, .94) * fr * (.07 + .53 * lit);
-        col += vec3(.60, .29, .15) * fr * exp(-pow(abs(ndl) * 5.0, 2.0)) * .25;
+        col += vec3(.10, .48, .91) * fr * (.045 + .69 * lit);
+        col += vec3(.33, .69, 1.0) * pow(max(fr, 0.0), 2.3) * lit * .24;
         gl_FragColor = vec4(col * uExposure, 1.0);
       }`,
   });
@@ -181,30 +182,30 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
       }`,
   });
 
-  type Body = { id: BodyId; group: T.Group; mesh: T.Mesh; x: number; y: number; r: number; depth: number; rot: number; ph: number; mat: T.ShaderMaterial; speed: number };
+  type Body = { group: T.Group; rot: number; ph: number; mat: T.ShaderMaterial; speed: number };
   const bodies: Record<BodyId, Body> = {} as Record<BodyId, Body>;
-  const make = (id: BodyId, mat: T.ShaderMaterial, glow: [string, number, number][], speed: number, start: Spot) => {
+  const make = (id: BodyId, mat: T.ShaderMaterial, glow: [string, number, number][], speed: number) => {
     const group = new THREE.Group();
     const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, seg, Math.round(seg * 0.66)), mat);
     group.add(mesh);
     for (const [color, scale, k] of glow) { const g = new THREE.Mesh(new THREE.SphereGeometry(scale, 48, 32), glowMat(color, k)); group.add(g); }
     scene.add(group);
-    bodies[id] = { id, group, mesh, x: start.x, y: start.y, r: start.r, depth: start.depth, rot: Math.random(), ph: Math.random() * 6.28, mat, speed };
+    bodies[id] = { group, rot: Math.random(), ph: Math.random() * 6.28, mat, speed };
   };
   const S0 = SCENES[opts.initial ?? ''] ?? SCENES.hero;
-  make('earth', earthMat, [['#83c1ff', 1.018, .68], ['#396cb5', 1.043, .23]], 0.0062, S0.earth);
-  make('moon', moonMat, [['#b8b8d8', 1.03, 0.25]], 0.0046, S0.moon);
-  make('mars', marsMat, [['#ff9a5c', 1.03, 0.5]], 0.0054, S0.mars);
+  make('earth', earthMat, [['#58b9f8', 1.018, .72], ['#396cb5', 1.043, .20]], 0.0062);
+  make('moon', moonMat, [['#b8b8d8', 1.03, 0.25]], 0.0046);
+  make('mars', marsMat, [['#ff9a5c', 1.03, 0.5]], 0.0054);
   bodies.earth.group.renderOrder = 0;
-  bodies.earth.rot = .04;
-  let cloudRotation = .055;
+  bodies.earth.rot = .965;
+  let cloudRotation = .98;
 
   // Distant worlds cross the edge of the frame independently of chapter navigation.
   const passages = weak ? [
-    { start: 2.4, duration: 23, period: 43, direction: 1, lane: .73, radius: .043, tint: [.74, 1.12, 1.86] },
+    { start: 2.4, duration: 23, period: 48, direction: 1, lane: .73, radius: .043, tint: [.74, 1.12, 1.86] },
   ] : [
-    { start: 2.4, duration: 23, period: 44, direction: 1, lane: .70, radius: .047, tint: [.74, 1.12, 1.86] },
-    { start: 15, duration: 29, period: 53, direction: -1, lane: -.62, radius: .032, tint: [1.51, .81, 1.55] },
+    { start: 2.4, duration: 23, period: 55, direction: 1, lane: .70, radius: .047, tint: [.74, 1.12, 1.86] },
+    { start: 28, duration: 23, period: 55, direction: -1, lane: -.62, radius: .032, tint: [1.51, .81, 1.55] },
   ];
   const passageGeometry = new THREE.SphereGeometry(1, 32, 20);
   const visitors = passages.map((path) => {
@@ -215,47 +216,67 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
     const mesh = new THREE.Mesh(passageGeometry, material);
     mesh.visible = false;
     scene.add(mesh);
-    return { path, material, mesh };
+    return { path, material, mesh, arc: null as ReturnType<typeof planFlyby> };
   });
 
   let target: SolarScene = S0;
   let aspect = 1.6;
-  const setScene = (name: string) => { target = SCENES[name] ?? SCENES.hero; };
+  let elapsed = 0;
+  const duration = 3.55;
+  const fit = (map: SolarScene): Layout => {
+    const result = {} as Layout;
+    for (const id of bodyIds) {
+      const spot = map[id];
+      const scaled = spot.r > .3 ? spot.r * Math.min(1, aspect / 1.15) : spot.r;
+      result[id] = { x: spot.x * aspect, y: spot.y + (spot.r - scaled) * 2, radius: scaled * 2, depth: spot.depth };
+    }
+    return result;
+  };
+  let destination = fit(target);
+  let transfer: ReturnType<typeof planPlanetArcs> | null = null;
+  function plan() {
+    destination = fit(target);
+    transfer = target === S0 ? null : planPlanetArcs(fit(S0), destination);
+    for (const visitor of visitors) {
+      const { path } = visitor;
+      visitor.arc = planFlyby(destination, aspect, path.radius * 2, path.direction, path.lane);
+    }
+  }
+  const setScene = (name: string) => { target = SCENES[name] ?? SCENES.hero; elapsed = 0; plan(); };
 
   const update: Solar['update'] = (dt, t, reduced) => {
     if (!reduced) cloudRotation = (cloudRotation + dt * .0066) % 1;
     earthMat.uniforms.uCloudRot.value = cloudRotation;
-    const k = reduced ? 1 : 1 - Math.exp(-dt * .78);      // gliding speed
-    const narrow = Math.min(1, aspect / 1.15);               // keep huge planets from exceeding the width on tall screens
-    for (const id of ['earth', 'moon', 'mars'] as BodyId[]) {
-      const b = bodies[id]; const s = target[id];
-      const big = s.r > 0.3;
-      const rt = s.r * (big ? narrow : 1);
-      const yt = big ? s.y + (s.r - rt) * 2 : s.y;            // on tall screens the planet shrinks but keeps its top edge where it was
-      b.x += (s.x - b.x) * k; b.y += (yt - b.y) * k; b.r += (rt - b.r) * k;
-      b.depth += (s.depth - b.depth) * k;
+    elapsed = reduced ? duration : Math.min(duration, elapsed + dt);
+    const layout = elapsed < duration && transfer ? transfer(elapsed / duration) : {
+      earth: { ...destination.earth }, moon: { ...destination.moon }, mars: { ...destination.mars },
+    };
+    for (const id of bodyIds) {
+      const s = layout[id], b = bodies[id];
+      const drift = reduced ? 0 : THREE.MathUtils.lerp(.026, .007, s.depth);
+      s.x += Math.sin(t * .21 + b.ph) * drift * aspect;
+      s.y += Math.cos(t * .16 + b.ph) * drift * .72;
+    }
+    limitPlanetRadii(layout);
+    for (const id of bodyIds) {
+      const b = bodies[id], s = layout[id];
       b.rot = (b.rot + (reduced ? 0 : dt * b.speed)) % 1;
       b.mat.uniforms.uRot.value = b.rot;
-      const exposure = THREE.MathUtils.lerp(1.1, .22, b.depth);
+      const exposure = THREE.MathUtils.lerp(1.06, .22, s.depth);
       for (const mesh of b.group.children as T.Mesh<T.BufferGeometry, T.ShaderMaterial>[]) {
         mesh.material.uniforms.uExposure.value = exposure;
       }
-      const drift = reduced ? 0 : THREE.MathUtils.lerp(.029, .008, b.depth);
-      const dx = Math.sin(t * .21 + b.ph) * drift;
-      const dy = Math.cos(t * .16 + b.ph) * drift * .72;
-      const R = b.r * 2;
-      b.group.position.set((b.x + dx) * aspect, b.y + dy, 0);
-      b.group.scale.setScalar(Math.max(0.0001, R));
-      b.group.visible = R > 0.004;
+      b.group.position.set(s.x, s.y, 0);
+      b.group.scale.setScalar(Math.max(.0001, s.radius));
+      b.group.visible = s.radius > .004;
     }
-    for (const { path, material, mesh } of visitors) {
-      const age = t - path.start;
+    for (const { path, material, mesh, arc } of visitors) {
+      const age = t - path.start - (transfer ? duration : 0);
       const phase = (age % path.period) / path.duration;
-      mesh.visible = !reduced && age >= 0 && phase <= 1;
-      if (!mesh.visible) continue;
-      const x = path.direction * (-1.28 + phase * 2.56);
-      const y = path.lane + Math.sin(phase * Math.PI) * .16 - (phase - .5) * .10;
-      mesh.position.set(x * aspect, y, -2);
+      mesh.visible = !reduced && !!arc && age >= 0 && phase <= 1;
+      if (!mesh.visible || !arc) continue;
+      const position = arc(phase);
+      mesh.position.set(position.x, position.y, -2);
       mesh.scale.setScalar(path.radius * 2);
       material.uniforms.uRot.value = (t * .008 + path.lane) % 1;
     }
@@ -263,6 +284,7 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
   const resize = (a: number) => {
     aspect = a;
     cam.left = -a; cam.right = a; cam.top = 1; cam.bottom = -1; cam.updateProjectionMatrix();
+    plan();
   };
   const render = (renderer: T.WebGLRenderer) => { renderer.render(scene, cam); };
   resize(aspect);

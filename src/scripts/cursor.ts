@@ -135,7 +135,7 @@ if (el && fine) {
     cursorFrame = now;
     const decay = Math.exp(-Math.max(0, now - lastMove - 34) / 80);
     const pull = gravity.step(now, { x: tx, y: ty }, { x: vx * decay, y: vy * decay }, { x, y },
-      canPull && !isCosmicMotionReduced() && !editMode);
+      !isCosmicMotionReduced() && !editMode, canPull);
     const ease = isCosmicMotionReduced() ? 1 : 1 - (1 - pull.follow) ** (dt / 16);
     x += (pull.x - x) * ease;
     y += (pull.y - y) * ease;

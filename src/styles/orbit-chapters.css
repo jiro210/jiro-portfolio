@@ -2,16 +2,12 @@
 @view-transition { navigation: auto; }
 
 #main { view-transition-name: jiro-chapter; }
-::view-transition-old(jiro-chapter) { animation: chapter-out 320ms ease-in both; }
-::view-transition-new(jiro-chapter) { animation: chapter-in 670ms 180ms cubic-bezier(.2,.7,.24,1) both; }
-::view-transition-old(root) { animation-duration: 320ms; }
-::view-transition-new(root) { animation-duration: 600ms; }
-@keyframes chapter-out { to { opacity: 0; transform: translateY(-16px); } }
-@keyframes chapter-in { from { opacity: 0; transform: translateY(34px); } }
-
-.chapter-leaving { animation: chapter-out 270ms ease-in both; }
-.chapter-arriving { animation: chapter-in 625ms 220ms cubic-bezier(.2,.7,.24,1) both; }
-.chapter-arriving [data-reveal] { transition-duration: .35s; }
+::view-transition-old(jiro-chapter) { animation: chapter-out 440ms ease-in-out both; }
+::view-transition-new(jiro-chapter) { animation: chapter-in 725ms 240ms cubic-bezier(.2,.68,.23,1) both; }
+::view-transition-old(root) { animation-duration: 400ms; }
+::view-transition-new(root) { animation-duration: 750ms; }
+@keyframes chapter-out { to { opacity: 0; transform: translateY(-34px); } }
+@keyframes chapter-in { from { opacity: 0; transform: translateY(42px); } }
 .route-chapter { min-height: calc(100svh - 135px); padding-block: clamp(40px, 8vh, 104px) 44px; }
 .route-chapter h1 { margin: 0; }
 .route-chapter .scene-heading h1 { font-size: clamp(54px, 7vw, 108px); line-height: .96; font-weight: 400; }
@@ -62,8 +58,13 @@ dialog.gallery-viewer::backdrop { background: #06050bef; }
   #gallery .gallery[data-featured="true"] .gallery__item:nth-child(2),
   #gallery .gallery[data-featured="true"] .gallery__item:nth-child(3) { grid-column: span 6; }
 }
+:root[data-cosmic-motion="off"]::view-transition-group(*),
+:root[data-cosmic-motion="off"]::view-transition-old(*),
+:root[data-cosmic-motion="off"]::view-transition-new(*) { animation-duration: .01ms !important; animation-delay: 0ms !important; }
 @media (prefers-reduced-motion: reduce) {
-  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: .01ms !important; animation-delay: 0ms !important; }
+  :root:not([data-cosmic-motion="on"])::view-transition-group(*),
+  :root:not([data-cosmic-motion="on"])::view-transition-old(*),
+  :root:not([data-cosmic-motion="on"])::view-transition-new(*) { animation-duration: .01ms !important; animation-delay: 0ms !important; }
 }
 
 /* Fade the image's own edges, including when a tall portrait is letterboxed. */
@@ -98,6 +99,11 @@ dialog.gallery-viewer::backdrop { background: #06050bef; }
 #gallery:has(.gallery[hidden]) { min-height: min(62svh, 530px); }
 [data-orbit]:not([data-orbit="hero"]) .nav { min-height: 86px; }
 [data-orbit]:not([data-orbit="hero"]) :is(.nav .brand,.nav-tools,.nav-pill) { margin-top: 0; }
+@media (min-width: 761px) {
+  [data-orbit]:not([data-orbit="hero"]) .nav { min-height: 146px; }
+  [data-orbit]:not([data-orbit="hero"]) :is(.nav .brand, .nav-tools) { margin-top: -54px; }
+  [data-orbit]:not([data-orbit="hero"]) .nav-pill { margin-top: 100px; }
+}
 .char-layer[data-layer="hero"] {
   mask-image: linear-gradient(180deg, transparent 9svh, #0002 13svh, #000a 20svh, #000 30svh);
 }
@@ -118,7 +124,8 @@ dialog.gallery-viewer::backdrop { background: #06050bef; }
 }
 .cursor[data-gravity="pull"] svg,
 .cursor[data-gravity="caught"] svg,
-.cursor[data-gravity="ejected"] svg {
+.cursor[data-gravity="ejected"] svg,
+.cursor[data-gravity="bouncing"] svg {
   fill: #f7dbff;
   filter: drop-shadow(0 0 5px #cb7bff) drop-shadow(0 0 12px #9764f7);
 }

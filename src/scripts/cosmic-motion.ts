@@ -13,7 +13,9 @@ export function isCosmicMotionReduced() {
 const changes = new EventTarget();
 const button = document.querySelector<HTMLButtonElement>('[data-cosmic-motion]');
 function sync() {
-  button?.setAttribute('aria-pressed', String(!isCosmicMotionReduced()));
+  const enabled = !isCosmicMotionReduced();
+  document.documentElement.dataset.cosmicMotion = enabled ? 'on' : 'off';
+  button?.setAttribute('aria-pressed', String(enabled));
   changes.dispatchEvent(new Event('change'));
 }
 
