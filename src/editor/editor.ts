@@ -71,6 +71,7 @@ export async function startEditor(rt: LayoutRuntime) {
     route === '/gallery'
       ? button('Gallery', selectGallery, 'ed-chip is-on')
       : el('a', { href: editPage('/gallery'), class: 'ed-chip', text: 'Gallery' }),
+    saveBtn,
     el('span', { class: 'ed-bar__pages' },
       ...[['Home', '/', 'hero'], ['Works', '/', 'selected-work'], ['Pricing', '/', 'services'], ['About', '/', 'character'],
           ['Skills', '/skills', 'skills'], ['Contact', '/contact', 'contact']]
@@ -81,7 +82,7 @@ export async function startEditor(rt: LayoutRuntime) {
       ? el('a', { class: 'ed-chip', href: '/edit-mobile?lang=' + locale() + '&page=' + encodeURIComponent(route), target: '_blank', rel: 'noopener', text: '📱 Mobile', title: 'Edit the phone layout in a phone-sized preview (does not change the desktop layout)' })
       : el('b', { class: 'ed-chip is-on', text: '📱 Phone layout', title: 'You are editing the phone layout' }),
     el('a', { class: 'ed-chip', href: localizedPath((route === '/' ? '/' : route + '/') + '?edit=1', locale() === 'vi' ? 'en' : 'vi'), text: locale() === 'vi' ? 'Editing: VI → EN' : 'Editing: EN → VI', title: 'Text is stored per language' }),
-    undoBtn, redoBtn, saveBtn,
+    undoBtn, redoBtn,
     el('button', { type: 'button', class: 'ed-chip', text: '☄ Space', title: 'Comets and background', onClick: () => select({ kind: 'space' }) }),
     el('a', { class: 'ed-chip', href: pathFor(route), text: 'Exit' }));
   const side = el('aside', { class: 'ed-ui ed-side', 'aria-label': 'Inspector' });
@@ -134,7 +135,6 @@ export async function startEditor(rt: LayoutRuntime) {
   }
 
   /* ── selection ── */
-  const stage = () => document.querySelector<HTMLElement>('[data-character-stage]')!;
   const charEl = (): HTMLElement | null => currentBody();
   const rectOf = (t: Target) => (t.kind === 'el' ? t.el : t.kind === 'char' ? charEl() : null)?.getBoundingClientRect() ?? null;
   const cur = (): ElOverride | Placement | null => {
