@@ -1,0 +1,31 @@
+const system = matchMedia('(prefers-reduced-motion: reduce)');
+const storageKey = 'jiro-cosmic-motion';
+let preference: 'on' | 'off' | null = null;
+try {
+  const stored = localStorage.getItem(storageKey);
+  if (stored === 'on' || stored === 'off') preference = stored;
+} catch { /* preference is optional */ }
+
+export function isCosmicMotionReduced() {
+  return preference === null ? system.matches : preference === 'off';
+}
+
+const changes = new EventTarget();
+const button = document.querySelector<HTMLButtonElement>('[data-cosmic-motion]');
+function sync() {
+  button?.setAttribute('aria-pressed', String(!isCosmicMotionReduced()));
+  changes.dispatchEvent(new Event('change'));
+}
+
+export function onCosmicMotionChange(listener: () => void) {
+  changes.addEventListener('change', listener);
+  return () => changes.removeEventListener('change', listener);
+}
+
+button?.addEventListener('click', () => {
+  preference = isCosmicMotionReduced() ? 'on' : 'off';
+  try { localStorage.setItem(storageKey, preference); } catch { /* preference is optional */ }
+  sync();
+});
+system.addEventListener('change', sync);
+sync();

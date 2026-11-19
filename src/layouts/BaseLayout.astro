@@ -50,6 +50,7 @@ const navItems = [
   </head>
   <body>
     <canvas class="cosmos" data-cosmos aria-hidden="true"></canvas>
+    <canvas class="blackhole" data-blackhole aria-hidden="true"></canvas>
     <a class="skip-link" href="#main">Skip to content</a>
     <header class="site-header frame">
       <nav class="nav" aria-label={locale === 'vi' ? 'Điều hướng chính' : 'Main navigation'}>
@@ -60,6 +61,7 @@ const navItems = [
         <div class="nav-links" id="primary-navigation">
           <span class="nav-pill">{navItems.map((item) => <a href={localizedHref(item.href)} aria-current={route === item.href ? 'page' : undefined}>{item.label}</a>)}</span>
           <span class="nav-tools">
+            <button type="button" class="motion-toggle" data-cosmic-motion aria-pressed="false" title={locale === 'vi' ? 'Bật hoặc tắt chuyển động vũ trụ' : 'Toggle space animations'}>{locale === 'vi' ? 'Hiệu ứng' : 'Effects'}</button>
             <button type="button" class="music-toggle" data-music-toggle aria-pressed="false" aria-label={locale === 'vi' ? 'Nhạc nền' : 'Background music'} title={locale === 'vi' ? 'Nhạc nền' : 'Background music'}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11v2m4-5v8m4-12v16m4-12v8m4-5v2"/></svg></button>
           <a class="locale-switch" href={localeHref} aria-label={locale === 'vi' ? 'Switch to English' : 'Chuyển sang tiếng Việt'}>{locale === 'vi' ? 'VI / EN' : 'EN / VI'}</a>
           <span class="nav-social">
@@ -103,8 +105,11 @@ const navItems = [
       import '../scripts/site-settings';
       import '../scripts/site-audio';
       import '../scripts/cursor.ts';
+      import { mountBlackHole } from '../scripts/blackhole';
       import { mountCosmos } from '../scripts/cosmos';
+      const horizon = document.querySelector<HTMLCanvasElement>('[data-blackhole]');
       const cosmos = document.querySelector<HTMLCanvasElement>('[data-cosmos]');
+      if (horizon) mountBlackHole(horizon);
       if (cosmos) void mountCosmos(cosmos);
     </script>
   </body>

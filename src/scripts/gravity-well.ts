@@ -1,15 +1,14 @@
 // The disk, lens and visual cursor share the same center in viewport pixels.
-const center = { x: 0, y: 0, radius: 0, pageY: 0 };
+const center = { x: 0, y: 0, radius: 0 };
 let impact = -Infinity;
 
 export function setGravityWell(bounds: DOMRectReadOnly, radius: number) {
   center.x = bounds.left + bounds.width / 2;
-  center.pageY = bounds.top + scrollY - radius * .23;
+  center.y = bounds.top - radius * .23;
   center.radius = radius;
 }
 
 export function readGravityWell() {
-  center.y = center.pageY - scrollY;
   return center;
 }
 

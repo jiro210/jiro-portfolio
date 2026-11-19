@@ -24,6 +24,13 @@
 .music-toggle svg { width: 20px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-width: 1.6; }
 .music-toggle[aria-pressed="true"] { color: #f2daff; box-shadow: 0 0 18px #ac70ff74; }
 .music-toggle:hover { color: white; }
+.motion-toggle {
+  display: inline-grid; place-items: center; min-height: 36px; padding: 0 12px; white-space: nowrap;
+  color: #d1c2e7; background: #100b20; border: 1px solid #8a72ab70; border-radius: 999px; cursor: pointer;
+  font-size: 12px;
+}
+.motion-toggle[aria-pressed="true"] { color: #fff1ff; border-color: #c9a8f3b0; background: #352245; }
+.motion-toggle:hover { color: white; }
 
 #gallery { display: block; min-height: auto; }
 #gallery .section-heading { margin-bottom: clamp(20px, 4vw, 45px); }
@@ -100,6 +107,7 @@ dialog.gallery-viewer::backdrop { background: #06050bef; }
   }
   .scene-hero .hero-copy { text-shadow: 0 2px 15px #080510, 0 0 30px #080510; }
 }
+.blackhole { position: fixed; }
 .blackhole.is-fallback {
   --h: var(--horizon, 120px);
   background:

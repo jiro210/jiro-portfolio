@@ -13,9 +13,10 @@ type Layer = { count: number; depth: [number, number]; size: [number, number]; o
 
 import { createSolar } from './solar';
 import { createGravityLens } from './gravity-lens';
+import { isCosmicMotionReduced } from './cosmic-motion';
 
 export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void> {
-  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let reduced = isCosmicMotionReduced();
   const weak = window.matchMedia('(max-width: 720px)').matches || /Android|iPhone|iPad/i.test(navigator.userAgent);
   const fine = window.matchMedia('(pointer: fine)').matches;
   const density = weak ? 0.4 : 1;
@@ -79,7 +80,7 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
       float vignette = mix(0.28, 1.0, centre);
       gl_FragColor = vec4(uColor, a * uOpacity * vTw * vignette);
     }`;
-  const makeMat = (color: string, opacity: number, twinkle: number, range: [number, number], flowOn = true, drift = reduced ? 0 : 1.4) =>
+  const makeMat = (color: string, opacity: number, twinkle: number, range: [number, number], flowOn = true, drift = 1.4) =>
     new THREE.ShaderMaterial({
       vertexShader: vertex,
       fragmentShader: fragment,
@@ -441,7 +442,7 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
       if (Date.now() - saved.at < 8000 && typeof saved.page === 'string') previousOrbit = saved.page;
     } catch { /* optional session storage */ }
   }
-  const solar = createSolar(THREE, { weak, reduced, initial: previousOrbit });
+  const solar = createSolar(THREE, { weak, initial: previousOrbit });
   solar.setScene(orbit);
 
   /* ── 4b. Far-away rocks drifting across the sky at random (slow, dim, tumbling) ── */
@@ -680,7 +681,7 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
   let lastY = 0;
   let shake = 0;
   const onMove = (event: PointerEvent) => {
-    if (event.pointerType === 'touch') return;
+    if (reduced || event.pointerType === 'touch') return;
     const nx = event.clientX / window.innerWidth - 0.5;
     const ny = event.clientY / window.innerHeight - 0.5;
     target.x = nx * 2;
@@ -693,7 +694,7 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
     const max = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
     scrollTarget = reduced ? 0 : window.scrollY / max;
   };
-  if (fine && !reduced) window.addEventListener('pointermove', onMove, { passive: true });
+  if (fine) window.addEventListener('pointermove', onMove, { passive: true });
   window.addEventListener('scroll', onScroll, { passive: true });
   onScroll();
 
@@ -705,11 +706,19 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
 
   const clock = new THREE.Clock();
   let flow = 0;
+  let activeTime = 0;
   let raf = 0;
   let acc = 0;
   const frame = () => {
     const dt = Math.min(clock.getDelta(), 0.05);
-    const t = reduced ? 0 : clock.elapsedTime;
+    const oldReduction = reduced;
+    reduced = isCosmicMotionReduced();
+    if (reduced !== oldReduction) {
+      onScroll();
+      target.x = target.y = 0;
+    }
+    if (!reduced) activeTime += dt;
+    const t = activeTime;
 
     const dy = window.scrollY - lastScrollY;
     lastScrollY = window.scrollY;
@@ -774,7 +783,7 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
       }
     }
 
-    solar.update(dt, t);
+    solar.update(dt, t, reduced);
     const warped = lens?.start(renderer, performance.now(), t);
     renderer.clear();
     solar.render(renderer);

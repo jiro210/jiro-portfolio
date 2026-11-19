@@ -23,7 +23,6 @@ const serviceCopy: Record<string, { en: string; vi: string }> = {
 };
 ---
 <BaseLayout title="@jiro — 3D Artist" description="He hears colors. Independent 3D artist accepting all 3D-related requests." currentPath="/">
-  <canvas class="blackhole" data-blackhole aria-hidden="true"></canvas>
   <CharacterStage locale={locale} />
 
   <nav class="scene-rail" aria-label={locale === 'vi' ? 'Điều hướng các phần' : 'Section navigation'}>
@@ -99,11 +98,7 @@ const serviceCopy: Record<string, { en: string; vi: string }> = {
     if (stage) void mountAmbientScene(stage);
   </script></Fragment>
   <script>
-    import '../scripts/site-settings.ts';
     import '../scripts/doc-open';
     import '../scripts/float';
-    import { mountBlackHole } from '../scripts/blackhole';
-    const bh = document.querySelector<HTMLCanvasElement>('[data-blackhole]');
-    if (bh) mountBlackHole(bh);
   </script>
 </BaseLayout>

@@ -5,9 +5,9 @@
  * Only runs for fine pointers; the star tail is skipped when reduced motion is requested.
  */
 import { createGravityCursor } from './gravity-cursor';
+import { isCosmicMotionReduced, onCosmicMotionChange } from './cosmic-motion';
 
 const fine = window.matchMedia('(pointer: fine)').matches;
-const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const el = document.querySelector<HTMLElement>('[data-cursor]');
 
 if (el && fine) {
@@ -18,7 +18,6 @@ if (el && fine) {
   let raf = 0;
   const interactive = 'a, button, [role="button"], input, textarea, select, [data-character-turntable]';
   const protectedSurface = interactive + ', dialog, [aria-modal="true"], .ed-ui, [contenteditable]';
-  const motionPreference = matchMedia('(prefers-reduced-motion: reduce)');
   const editMode = new URLSearchParams(location.search).get('edit') === '1';
   const gravity = createGravityCursor();
   let canPull = false;
@@ -39,7 +38,8 @@ if (el && fine) {
   let lastMove = performance.now();
   let carry = 0;
 
-  if (!reduced) {
+  const startTrail = () => {
+    if (canvas) return;
     canvas = document.createElement('canvas');
     canvas.className = 'cursor-trail';
     canvas.setAttribute('aria-hidden', 'true');
@@ -52,7 +52,7 @@ if (el && fine) {
     };
     size();
     window.addEventListener('resize', size, { passive: true });
-  }
+  };
 
   const star = (c: CanvasRenderingContext2D, r: number) => {
     // four-point sparkle with a soft body (outer tips, short inner corners)
@@ -109,7 +109,8 @@ if (el && fine) {
   };
 
   const spawn = (cx: number, cy: number, speed: number) => {
-    if (reduced) return;
+    if (isCosmicMotionReduced()) return;
+    startTrail();
     const now = performance.now();
     const n = Math.min(4, 2 + Math.floor(speed * 1.5));
     for (let i = 0; i < n; i += 1) {
@@ -134,8 +135,8 @@ if (el && fine) {
     cursorFrame = now;
     const decay = Math.exp(-Math.max(0, now - lastMove - 34) / 80);
     const pull = gravity.step(now, { x: tx, y: ty }, { x: vx * decay, y: vy * decay }, { x, y },
-      canPull && !motionPreference.matches && !editMode);
-    const ease = motionPreference.matches ? 1 : 1 - (1 - pull.follow) ** (dt / 16);
+      canPull && !isCosmicMotionReduced() && !editMode);
+    const ease = isCosmicMotionReduced() ? 1 : 1 - (1 - pull.follow) ** (dt / 16);
     x += (pull.x - x) * ease;
     y += (pull.y - y) * ease;
     el.style.transform = `translate3d(${x}px, ${y}px, 0) rotate(${pull.rotate}deg) scale(${pull.scale})`;
@@ -188,5 +189,11 @@ if (el && fine) {
   };
   document.documentElement.addEventListener('pointerleave', stop);
   window.addEventListener('blur', stop);
+  onCosmicMotionChange(() => {
+    if (!isCosmicMotionReduced()) return;
+    gravity.cancel();
+    stars.length = 0;
+    if (ctx && canvas) ctx.clearRect(0, 0, canvas.width, canvas.height);
+  });
   document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
 }

@@ -1,5 +1,6 @@
 /** Accretion disk and a continuous pool of infalling light particles. */
 import { gravityFlare, setGravityWell } from './gravity-well';
+import { isCosmicMotionReduced, onCosmicMotionChange } from './cosmic-motion';
 
 const VERT = 'attribute vec2 a; void main(){ gl_Position = vec4(a, 0.0, 1.0); }';
 const FRAG = /* glsl */ `
@@ -60,7 +61,6 @@ void main(){
 
 
 export function mountBlackHole(canvas: HTMLCanvasElement) {
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const trails = document.createElement('canvas');
   trails.className = 'blackhole blackhole__particles';
   trails.setAttribute('aria-hidden', 'true');
@@ -110,7 +110,7 @@ export function mountBlackHole(canvas: HTMLCanvasElement) {
   const drawParticles = (dt: number, pulse: number) => {
     if (!ctx) return;
     ctx.clearRect(0, 0, width, height);
-    if (reduced.matches) return;
+    if (isCosmicMotionReduced()) return;
     ctx.lineCap = 'round';
     for (const p of particles) {
       p.phase = (p.phase + dt * p.speed * (1 + hover * .8 + pulse * .65)) % 1;
@@ -138,22 +138,22 @@ export function mountBlackHole(canvas: HTMLCanvasElement) {
     const dt = lastFrame ? Math.min(.05, (now - lastFrame) / 1000) : 0;
     elapsed += dt;
     lastFrame = now;
-    const pulse = reduced.matches ? 0 : gravityFlare(now);
+    const pulse = isCosmicMotionReduced() ? 0 : gravityFlare(now);
     const distance = Math.hypot(mouseX - width / 2, mouseY + radius * .23);
-    hover += ((reduced.matches ? 0 : Math.max(0, 1 - distance / (radius * 3))) - hover) * .07;
+    hover += ((isCosmicMotionReduced() ? 0 : Math.max(0, 1 - distance / (radius * 3))) - hover) * .07;
     if (gl && usable) {
       gl.uniform2f(resolution, canvas.width, canvas.height);
       gl.uniform2f(center, width * dpr / 2, -radius * .23 * dpr);
       gl.uniform2f(pointer, mouseX * dpr, mouseY * dpr);
       gl.uniform1f(radiusUniform, radius * dpr);
-      gl.uniform1f(timeUniform, reduced.matches ? 0 : elapsed);
+      gl.uniform1f(timeUniform, isCosmicMotionReduced() ? 0 : elapsed);
       gl.uniform1f(hoverUniform, hover);
       gl.uniform1f(pulseUniform, pulse);
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
     drawParticles(dt, pulse);
-    if (!reduced.matches) raf = requestAnimationFrame(frame);
+    if (!isCosmicMotionReduced()) raf = requestAnimationFrame(frame);
   }
   const kick = () => { if (!raf && visible && !document.hidden) { lastFrame = 0; raf = requestAnimationFrame(frame); } };
   const resize = () => {
@@ -179,7 +179,7 @@ export function mountBlackHole(canvas: HTMLCanvasElement) {
   document.addEventListener('pointerleave', () => { mouseX = mouseY = -1000; });
   addEventListener('resize', resize, { passive: true });
   document.addEventListener('visibilitychange', kick);
-  reduced.addEventListener('change', kick);
+  onCosmicMotionChange(kick);
   new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; kick(); }).observe(canvas);
   resize();
 }
