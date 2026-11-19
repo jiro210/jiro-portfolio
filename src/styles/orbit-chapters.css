@@ -131,6 +131,7 @@ dialog.gallery-viewer::backdrop { background: #06050bef; }
 .char-layer[data-layer="hero"] {
   mask-image: linear-gradient(180deg, transparent 9svh, #0002 13svh, #000a 20svh, #000 30svh);
 }
+.scene-hero :is(.hero-roles, .hero-intro) { text-shadow: 0 1px 4px #080510, 0 1px 14px #080510; }
 @media (max-width: 760px) {
   .char-layer[data-layer="hero"] {
     mask-image: linear-gradient(180deg, transparent 20svh, #0001 23svh, #0006 30svh, #000 43svh);
