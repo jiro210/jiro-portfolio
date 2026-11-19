@@ -78,7 +78,7 @@ export function createHeroFx() {
     timers.forEach((t) => { clearTimeout(t); clearInterval(t); });
     timers = [];
     const js = layout?.hero2d.script.js?.trim();
-    if (!js) return;
+    if (!stage || !js) return;
     try { new Function('hero', js)(api); } catch (e) { console.warn('[hero script] failed to start:', e); }
   };
 

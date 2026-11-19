@@ -1,17 +1,13 @@
-/**
- * The purple black hole at the top of the home page (its own small WebGL canvas, no libraries).
- *  - It glows brighter and bends toward the pointer as the pointer gets near.
- *  - Very close to it, the cursor is pulled in on a spiral, swallowed, and thrown back out at a random spot near the
- *    middle of the screen. Input is locked for that moment (about 2 seconds), then the pointer is free again.
- * A website can't move the real mouse, so during the pull a stand-in cursor is drawn and the real one is hidden;
- * afterwards the real cursor reappears where the hand actually is. Skipped for touch and reduced-motion users
- * (they just get the quiet glow).
- */
+/** Accretion disk and a continuous pool of infalling light particles. */
 const VERT = 'attribute vec2 a; void main(){ gl_Position = vec4(a, 0.0, 1.0); }';
 const FRAG = /* glsl */ `
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
 precision mediump float;
-uniform vec2 uRes; uniform vec2 uHC; uniform vec2 uMouse; uniform float uR0; uniform float uTime; uniform float uHover; uniform float uFlash;
-float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+#endif
+uniform vec2 uRes; uniform vec2 uHC; uniform vec2 uMouse; uniform float uR0; uniform float uTime; uniform float uHover;
+float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 4093.472); }
 float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
 float fbm(vec2 p){ float a = 0.5, v = 0.0; for (int i = 0; i < 4; i++) { v += a * n2(p); p *= 2.1; a *= 0.5; } return v; }
@@ -42,119 +38,126 @@ void main(){
   col *= 1.0 + 0.9 * uHover + 1.6 * uFlash;
   col += white * uFlash * exp(-r * r * 2.0) * 0.9;
   vec2 uv = gl_FragCoord.xy / uRes;
-  col *= smoothstep(0.0, 0.18, uv.x) * smoothstep(1.0, 0.82, uv.x) * smoothstep(0.0, 0.42, uv.y);
+  col *= smoothstep(0.0, 0.18, uv.x) * (1.0 - smoothstep(0.82, 1.0, uv.x)) * smoothstep(0.0, 0.30, uv.y);
   float a = clamp(max(col.r, max(col.g, col.b)), 0.0, 1.0);
   gl_FragColor = vec4(min(col, vec3(a)), a);
 }`;
 
-const ease = { inCubic: (t: number) => t * t * t, outCubic: (t: number) => 1 - Math.pow(1 - t, 3), inOut: (t: number) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2) };
 
 export function mountBlackHole(canvas: HTMLCanvasElement) {
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const fine = matchMedia('(pointer: fine)').matches;
-  const gl = canvas.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false, powerPreference: 'low-power' });
-  if (!gl) { canvas.classList.add('is-fallback'); return; }
-  const compile = (type: number, src: string) => { const s = gl.createShader(type)!; gl.shaderSource(s, src); gl.compileShader(s); return s; };
-  const prog = gl.createProgram()!;
-  gl.attachShader(prog, compile(gl.VERTEX_SHADER, VERT)); gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, FRAG)); gl.linkProgram(prog);
-  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { canvas.classList.add('is-fallback'); return; }
-  gl.useProgram(prog);
-  const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-  const loc = gl.getAttribLocation(prog, 'a'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-  const U = (n: string) => gl.getUniformLocation(prog, n);
-  const uRes = U('uRes'), uHC = U('uHC'), uMouse = U('uMouse'), uR0 = U('uR0'), uTime = U('uTime'), uHover = U('uHover'), uFlash = U('uFlash');
-
-  const R0 = () => (innerWidth < 760 ? 70 : 124);          // css px
-  const HCY = () => -R0() * 0.3;                          // the hole sits just above the top edge: we see its lower rim
-  const dpr = Math.min(devicePixelRatio || 1, 1.5);
-  let cw = 0, ch = 0;
-  const size = () => {
-    const r = canvas.getBoundingClientRect(); cw = Math.max(1, r.width); ch = Math.max(1, r.height);
-    canvas.width = Math.round(cw * dpr); canvas.height = Math.round(ch * dpr);
-    gl.viewport(0, 0, canvas.width, canvas.height);
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const trails = document.createElement('canvas');
+  trails.className = 'blackhole blackhole__particles';
+  trails.setAttribute('aria-hidden', 'true');
+  canvas.after(trails);
+  const ctx = trails.getContext('2d');
+  const gl = canvas.getContext('webgl', { alpha: true, antialias: false, powerPreference: 'low-power' });
+  const program = gl?.createProgram();
+  let usable = false;
+  if (gl && program) {
+    for (const [type, source] of [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, FRAG]] as const) {
+      const shader = gl.createShader(type);
+      if (!shader) continue;
+      gl.shaderSource(shader, source);
+      gl.compileShader(shader);
+      gl.attachShader(program, shader);
+      gl.deleteShader(shader);
+    }
+    gl.linkProgram(program);
+    usable = gl.getProgramParameter(program, gl.LINK_STATUS);
+    if (usable) {
+      gl.useProgram(program);
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+      const location = gl.getAttribLocation(program, 'a');
+      gl.enableVertexAttribArray(location);
+      gl.vertexAttribPointer(location, 2, gl.FLOAT, false, 0, 0);
+    }
+  }
+  const uniform = (name: string) => gl && program && usable ? gl.getUniformLocation(program, name) : null;
+  const resolution = uniform('uRes'), center = uniform('uHC'), pointer = uniform('uMouse');
+  const radiusUniform = uniform('uR0'), timeUniform = uniform('uTime'), hoverUniform = uniform('uHover');
+  let dpr = 1, width = 1, height = 1, radius = 100;
+  let mouseX = -1000, mouseY = -1000, hover = 0;
+  let visible = true, raf = 0, elapsed = 0, lastFrame = 0;
+  const particles = Array.from({ length: innerWidth < 760 ? 50 : 110 }, (_, index) => ({
+    phase: Math.random(), angle: Math.random() * Math.PI * 2,
+    start: 1.7 + Math.random() * 4.2, speed: .14 + Math.random() * .18,
+    size: .65 + Math.pow(Math.random(), 3) * 1.9, brightness: .28 + Math.random() * .72,
+    swirl: 1.9 + Math.random() * 1.6, flat: .46 + Math.random() * .45, blue: index % 3 === 0,
+  }));
+  const point = (p: typeof particles[number], life: number) => {
+    const r = .81 + (p.start - .81) * (1 - Math.pow(life, 1.85));
+    const angle = p.angle - Math.log(p.start / r) * p.swirl;
+    return [width / 2 + Math.cos(angle) * r * radius * 1.5, -radius * .23 + Math.sin(angle) * r * radius * p.flat];
   };
-  size(); addEventListener('resize', size, { passive: true });
-
-  // the hole's centre in viewport coordinates
-  const centre = () => { const r = canvas.getBoundingClientRect(); return { x: r.left + cw / 2, y: r.top + HCY() }; };
-
-  let mx = -9999, my = -9999, hover = 0, flash = 0;
-  addEventListener('pointermove', (e) => { if (e.pointerType !== 'touch') { mx = e.clientX; my = e.clientY; } }, { passive: true });
-  document.addEventListener('pointerleave', () => { mx = my = -9999; });
-
-  /* ── the capture ── */
-  let busy = false, cool = 0;
-  const lock = () => {
-    const shield = document.createElement('div'); shield.className = 'bh-shield'; shield.setAttribute('aria-hidden', 'true');
-    const cur = document.createElement('div'); cur.className = 'bh-cursor'; cur.setAttribute('aria-hidden', 'true');
-    cur.innerHTML = '<svg viewBox="0 0 24 24" width="24" height="24"><path d="M3 2.5 21 10.2l-7.6 2.4L10.8 21z"/></svg>';
-    document.body.append(shield, cur);
-    document.documentElement.classList.add('bh-lock');
-    return { shield, cur };
+  const drawParticles = () => {
+    if (!ctx) return;
+    ctx.clearRect(0, 0, width, height);
+    if (reduced.matches) return;
+    ctx.lineCap = 'round';
+    for (const p of particles) {
+      const life = (p.phase + elapsed * p.speed) % 1;
+      const fade = Math.min(1, life * 5, (1 - life) * 8);
+      const opacity = fade * p.brightness;
+      const [x, y] = point(p, life), [px, py] = point(p, Math.max(0, life - .018));
+      if (y < -15 || x < -15 || x > width + 15 || y > height + 15) continue;
+      ctx.strokeStyle = p.blue ? '#9c9aff' : '#dfadff';
+      ctx.shadowColor = ctx.strokeStyle;
+      ctx.shadowBlur = 3 + (1 - life) * 7;
+      ctx.globalAlpha = opacity * .29;
+      ctx.lineWidth = p.size * (2.8 - life);
+      ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(x, y); ctx.stroke();
+      ctx.globalAlpha = opacity * .88;
+      ctx.fillStyle = '#f4e7ff';
+      ctx.beginPath(); ctx.arc(x, y, p.size * (.45 + life * .45), 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    ctx.shadowBlur = 0;
   };
-  const capture = (sx: number, sy: number) => {
-    busy = true;
-    const { shield, cur } = lock();
-    const c = centre();
-    const dx = sx - c.x, dy = sy - c.y;
-    const r0 = Math.hypot(dx, dy), a0 = Math.atan2(dy, dx);
-    // where it lands: somewhere random near the middle of the screen
-    const tx = innerWidth * (0.32 + Math.random() * 0.36), ty = innerHeight * (0.4 + Math.random() * 0.26);
-    const T_IN = 950, T_HOLD = 280, T_OUT = 950, T_END = T_IN + T_HOLD + T_OUT;
-    const t0 = performance.now();
-    const put = (x: number, y: number, s: number, rot: number, o: number) => { cur.style.transform = `translate3d(${x}px, ${y}px, 0) rotate(${rot}deg) scale(${s})`; cur.style.opacity = String(o); };
-    const step = (now: number) => {
-      const t = now - t0;
-      if (t < T_IN) {                                         // spiral in
-        const k = ease.inCubic(t / T_IN);
-        const rr = r0 * (1 - k), aa = a0 + k * Math.PI * 3.2;
-        put(c.x + Math.cos(aa) * rr, c.y + Math.sin(aa) * rr * 0.8, 1 - 0.85 * k, k * 900, 1);
-        flash = Math.max(flash, k * 0.45);
-      } else if (t < T_IN + T_HOLD) {                         // swallowed: a bright pulse
-        const k = (t - T_IN) / T_HOLD;
-        put(c.x, c.y, 0.1, 0, 0); flash = 0.45 + 0.55 * Math.sin(Math.min(1, k * 1.3) * Math.PI * 0.5);
-      } else if (t < T_END) {                                 // thrown out
-        const k = ease.outCubic((t - T_IN - T_HOLD) / T_OUT);
-        const x = c.x + (tx - c.x) * k, y = c.y + (ty - c.y) * k - Math.sin(k * Math.PI) * 70;
-        put(x, y, 0.15 + 0.85 * k, (1 - k) * -540, 1); flash *= 0.9;
-      } else {
-        const ring = document.createElement('div'); ring.className = 'bh-landing'; ring.style.left = `${tx}px`; ring.style.top = `${ty}px`;
-        document.body.append(ring); setTimeout(() => ring.remove(), 900);
-        cur.style.transition = 'opacity .3s'; cur.style.opacity = '0';
-        shield.remove(); document.documentElement.classList.remove('bh-lock');
-        setTimeout(() => cur.remove(), 350);
-        flash = 0; busy = false; cool = performance.now() + 5000;
-        return;
-      }
-      requestAnimationFrame(step);
-    };
-    requestAnimationFrame(step);
-  };
-
-  /* ── render loop (only while the hole is on screen) ── */
-  let raf = 0; const start = performance.now();
-  const frame = (now: number) => {
+  function frame(now: number) {
     raf = 0;
-    const r = canvas.getBoundingClientRect();
-    if (r.bottom < 0 || document.hidden) return;                // off screen: stop; the scroll listener restarts it
-    const c = centre(); const R = R0();
-    const dist = Math.hypot(mx - c.x, my - c.y);
-    const want = busy ? 1 : Math.max(0, 1 - dist / (R * 4.2)) ** 1.5;
-    hover += (want - hover) * 0.1;
-    if (!busy && fine && !reduced && now > cool && dist < R * 0.92 && my >= 0) capture(mx, my);
-    flash *= busy ? 1 : 0.9;
-    gl.uniform2f(uRes, canvas.width, canvas.height);
-    gl.uniform2f(uHC, (cw / 2) * dpr, HCY() * dpr);
-    gl.uniform2f(uMouse, (mx - r.left) * dpr, (my - r.top) * dpr);
-    gl.uniform1f(uR0, R * dpr); gl.uniform1f(uTime, reduced ? 0 : (now - start) / 1000);
-    gl.uniform1f(uHover, reduced ? 0 : hover); gl.uniform1f(uFlash, flash);
-    gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-    if (!reduced) raf = requestAnimationFrame(frame);
+    if (!visible || document.hidden) return;
+    if (lastFrame) elapsed += Math.min(.05, (now - lastFrame) / 1000);
+    lastFrame = now;
+    if (gl && usable) {
+      const distance = Math.hypot(mouseX - width / 2, mouseY + radius * .23);
+      hover += ((reduced.matches ? 0 : Math.max(0, 1 - distance / (radius * 3))) - hover) * .07;
+      gl.uniform2f(resolution, canvas.width, canvas.height);
+      gl.uniform2f(center, width * dpr / 2, -radius * .23 * dpr);
+      gl.uniform2f(pointer, mouseX * dpr, mouseY * dpr);
+      gl.uniform1f(radiusUniform, radius * dpr);
+      gl.uniform1f(timeUniform, reduced.matches ? 0 : elapsed);
+      gl.uniform1f(hoverUniform, hover);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+    drawParticles();
+    if (!reduced.matches) raf = requestAnimationFrame(frame);
+  }
+  const kick = () => { if (!raf && visible && !document.hidden) { lastFrame = 0; raf = requestAnimationFrame(frame); } };
+  const resize = () => {
+    const bounds = canvas.getBoundingClientRect();
+    width = Math.max(1, bounds.width);
+    height = Math.max(1, bounds.height);
+    radius = Math.min(134, Math.max(59, width * .113));
+    dpr = Math.min(devicePixelRatio || 1, 1.35);
+    canvas.width = trails.width = Math.round(width * dpr);
+    canvas.height = trails.height = Math.round(height * dpr);
+    gl?.viewport(0, 0, canvas.width, canvas.height);
+    ctx?.setTransform(dpr, 0, 0, dpr, 0, 0);
+    kick();
   };
-  const kick = () => { if (!raf) raf = requestAnimationFrame(frame); };
-  addEventListener('scroll', kick, { passive: true });
+  canvas.classList.toggle('is-fallback', !usable);
+  addEventListener('pointermove', (event) => {
+    if (event.pointerType === 'touch') return;
+    const box = canvas.getBoundingClientRect();
+    mouseX = event.clientX - box.left; mouseY = event.clientY - box.top;
+  }, { passive: true });
+  document.addEventListener('pointerleave', () => { mouseX = mouseY = -1000; });
+  addEventListener('resize', resize, { passive: true });
   document.addEventListener('visibilitychange', kick);
-  kick();
+  reduced.addEventListener('change', kick);
+  new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; kick(); }).observe(canvas);
+  resize();
 }

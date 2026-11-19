@@ -9,6 +9,8 @@ import { rest } from '../lib/supabase-public';
 import { startLayoutRuntime } from './layout-runtime';
 import { initStageScroll } from './stage-scroll';
 import { renderWorks } from './works-render';
+import { renderIllustrations } from './illustration-render';
+import type { WorkItem } from '../lib/layout';
 import { initPricingDetail } from './pricing-detail';
 
 type Row = { key: string; value: any };
@@ -33,7 +35,14 @@ async function apply() {
   // Works saved in the visual editor win; the older `works` setting is only used until the editor saves its own list.
   if ((window as any).__layoutRuntime?.layout.works.items === null) {
     const items = Array.isArray(settings.works?.items) ? settings.works.items.filter((item: any) => item?.title) : [];
-    renderWorks(items.map((i: any) => ({ title: String(i.title), category: String(i.category ?? ''), description: String(i.description ?? ''), image: String(i.image ?? ''), video: String(i.video ?? ''), links: Array.isArray(i.links) ? i.links : [] })));
+    const works: WorkItem[] = items.map((i: any) => ({
+      title: String(i.title), category: String(i.category ?? ''), description: String(i.description ?? ''),
+      image: String(i.image ?? ''), video: String(i.video ?? ''), links: Array.isArray(i.links) ? i.links : [],
+      collections: Array.isArray(i.collections) ? i.collections :
+        i.collection === 'illustration' || i.format === 'illustration' ? ['illustration'] : [],
+    }));
+    renderWorks(works);
+    renderIllustrations(works);
   }
 
   const images = settings.character?.sectionImages;
@@ -42,7 +51,7 @@ async function apply() {
   }
 }
 
-initStageScroll();
+if (document.querySelector('[data-stage-scroll]')) initStageScroll();
 initPricingDetail();
 const runtime = startLayoutRuntime();
 void apply();

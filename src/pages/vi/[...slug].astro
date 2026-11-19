@@ -8,7 +8,12 @@ import PrivacyPage from '../privacy.astro';
 import ServicesPage from '../services.astro';
 import WorkPage from '../work/index.astro';
 
+import SkillsPage from '../skills.astro';
+import GalleryPage from '../gallery.astro';
+
 const pageByKey = {
+  skills: SkillsPage,
+  gallery: GalleryPage,
   home: HomePage,
   work: WorkPage,
   contact: ContactPage,
@@ -23,6 +28,8 @@ const Page = pageByKey[Astro.props.page as keyof typeof pageByKey];
 export function getStaticPaths() {
   return [
     { params: { slug: undefined }, props: { page: 'home' } },
+    { params: { slug: 'skills' }, props: { page: 'skills' } },
+    { params: { slug: 'gallery' }, props: { page: 'gallery' } },
     { params: { slug: 'work' }, props: { page: 'work' } },
     { params: { slug: 'contact' }, props: { page: 'contact' } },
     { params: { slug: 'services' }, props: { page: 'services' } },

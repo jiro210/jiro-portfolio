@@ -8,18 +8,15 @@ import type * as T from 'three';
 
 export type BodyId = 'moon' | 'earth' | 'mars';
 /** x, y in screen units (-1..1, y up), r = radius as a fraction of the viewport height. */
-type Spot = { x: number; y: number; r: number; spin?: number };
+type Spot = { x: number; y: number; r: number; depth: number };
 export type SolarScene = Record<BodyId, Spot>;
 
 /** Where every body sits on each page. Left to right and bottom to top by default: Moon, Earth, Mars. */
 export const SCENES: Record<string, SolarScene> = {
-  hero:         { moon: { x: -0.84, y: -0.66, r: 0.1 },  earth: { x: 0.4, y: -2.14, r: 0.92 },  mars: { x: 0.86, y: 0.7, r: 0.085 } },
-  works:        { moon: { x: -1.0, y: -0.3, r: 0.4 },  earth: { x: 0.74, y: 0.62, r: 0.1 },    mars: { x: 0.92, y: -0.72, r: 0.05 } },
-  services:     { moon: { x: -0.62, y: -0.82, r: 0.06 }, earth: { x: -0.86, y: 0.62, r: 0.09 },  mars: { x: 1.02, y: 0.0, r: 0.44 } },
-  skills:       { moon: { x: 0.8, y: 0.68, r: 0.08 },    earth: { x: 0.9, y: -0.78, r: 0.1 },    mars: { x: -1.0, y: -0.05, r: 0.42 } },
-  illustration: { moon: { x: 0.86, y: 0.74, r: 0.07 },   earth: { x: -0.82, y: -0.64, r: 0.9, spin: 3 }, mars: { x: 0.94, y: -0.8, r: 0.05 } },
-  character:    { moon: { x: -0.7, y: 0.64, r: 0.16 },   earth: { x: 0.35, y: -2.1, r: 0.88 },   mars: { x: 0.88, y: 0.74, r: 0.06 } },
-  contact:      { moon: { x: -0.86, y: -0.7, r: 0.09 },  earth: { x: 0.1, y: -2.14, r: 0.92 },   mars: { x: 0.9, y: 0.66, r: 0.07 } },
+  hero: { moon: { x: -0.78, y: -0.58, r: 0.098, depth: .70 }, earth: { x: .37, y: -2.06, r: .88, depth: .16 }, mars: { x: .82, y: .52, r: .065, depth: .85 } },
+  skills: { moon: { x: .78, y: .57, r: .073, depth: .80 }, earth: { x: .88, y: -.72, r: .11, depth: .69 }, mars: { x: -.99, y: -.12, r: .38, depth: .14 } },
+  gallery: { moon: { x: .88, y: .73, r: .07, depth: .84 }, earth: { x: -.96, y: -.74, r: .65, depth: .23 }, mars: { x: .85, y: -.71, r: .052, depth: .91 } },
+  contact: { moon: { x: -.82, y: .32, r: .14, depth: .51 }, earth: { x: .51, y: -2.15, r: .91, depth: .22 }, mars: { x: .87, y: .62, r: .07, depth: .83 } },
 };
 
 const NOISE = /* glsl */ `
@@ -51,12 +48,12 @@ const UV = /* glsl */ `
 
 export type Solar = {
   render: (renderer: T.WebGLRenderer) => void;
-  update: (dt: number, t: number, pointer: { x: number; y: number }, scrollP: number) => void;
+  update: (dt: number, t: number) => void;
   resize: (aspect: number) => void;
   setScene: (name: string) => void;
 };
 
-export function createSolar(THREE: typeof T, opts: { weak: boolean; reduced: boolean; basePath?: string }): Solar {
+export function createSolar(THREE: typeof T, opts: { weak: boolean; reduced: boolean; basePath?: string; initial?: string }): Solar {
   const { weak, reduced } = opts;
   const base = opts.basePath ?? '/textures/';
   const scene = new THREE.Scene();
@@ -74,14 +71,14 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; reduced: boo
     return t;
   };
 
-  const common = { uLight: { value: L }, uRot: { value: 0 } };
+  const common = () => ({ uLight: { value: L }, uRot: { value: 0 }, uExposure: { value: 1 } });
 
   /* ── Earth ── */
   const earthMat = new THREE.ShaderMaterial({
-    uniforms: { ...common, uDay: { value: tex('earth.jpg') }, uNight: { value: tex('earth-night.png') }, uSpec: { value: tex('earth-spec.jpg') }, uClouds: { value: tex('earth-clouds.png') } },
+    uniforms: { ...common(), uDay: { value: tex('earth.jpg') }, uNight: { value: tex('earth-night.png') }, uSpec: { value: tex('earth-spec.jpg') }, uClouds: { value: tex('earth-clouds.png') } },
     vertexShader: VERT,
     fragmentShader: /* glsl */ `
-      uniform sampler2D uDay; uniform sampler2D uNight; uniform sampler2D uSpec; uniform sampler2D uClouds; uniform vec3 uLight; uniform float uRot;
+      uniform sampler2D uDay; uniform sampler2D uNight; uniform sampler2D uSpec; uniform sampler2D uClouds; uniform vec3 uLight; uniform float uRot; uniform float uExposure;
       varying vec3 vP; varying vec3 vN; ${UV}
       void main(){
         vec3 n = normalize(vN); vec3 V = vec3(0.0, 0.0, 1.0);
@@ -112,23 +109,23 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; reduced: boo
         float fr = pow(1.0 - max(dot(n, V), 0.0), 3.6);
         col += vec3(0.42, 0.62, 1.0) * pow(fr, 1.3) * (0.06 + 0.42 * lit);
         col += vec3(0.9, 0.35, 0.25) * fr * smoothstep(-0.12, 0.05, ndl) * (1.0 - smoothstep(0.05, 0.24, ndl)) * 0.5;
-        gl_FragColor = vec4(col, 1.0);
+        gl_FragColor = vec4(col * uExposure, 1.0);
       }`,
   });
   const glowMat = (color: string, k: number) => new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.BackSide, blending: THREE.AdditiveBlending,
-    uniforms: { uColor: { value: new THREE.Color(color) }, uLight: { value: L }, uK: { value: k } },
+    uniforms: { uColor: { value: new THREE.Color(color) }, uLight: { value: L }, uK: { value: k }, uExposure: { value: 1 } },
     vertexShader: 'varying vec3 vN; void main(){ vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `uniform vec3 uColor; uniform vec3 uLight; uniform float uK; varying vec3 vN;
-      void main(){ float i = pow(max(0.0, 0.74 - dot(vN, vec3(0.0, 0.0, 1.0))), 3.0) * uK; float side = 0.35 + 0.65 * smoothstep(-0.5, 0.6, dot(normalize(vec3(vN.xy, 0.2)), uLight)); gl_FragColor = vec4(uColor * i * side, i * side); }`,
+    fragmentShader: `uniform vec3 uColor; uniform vec3 uLight; uniform float uK; uniform float uExposure; varying vec3 vN;
+      void main(){ float i = pow(max(0.0, 0.74 - dot(vN, vec3(0.0, 0.0, 1.0))), 3.0) * uK; float side = 0.35 + 0.65 * smoothstep(-0.5, 0.6, dot(normalize(vec3(vN.xy, 0.2)), uLight)); gl_FragColor = vec4(uColor * i * side, i * side * uExposure); }`,
   });
 
   /* ── Moon: the real photo, plus fine crater noise so it stays sharp when it is large ── */
   const moonMat = new THREE.ShaderMaterial({
-    uniforms: { ...common, uMap: { value: tex('moon.jpg') } },
+    uniforms: { ...common(), uMap: { value: tex('moon.jpg') } },
     vertexShader: VERT,
     fragmentShader: /* glsl */ `
-      uniform sampler2D uMap; uniform vec3 uLight; uniform float uRot; varying vec3 vP; varying vec3 vN; ${UV} ${NOISE}
+      uniform sampler2D uMap; uniform vec3 uLight; uniform float uRot; uniform float uExposure; varying vec3 vP; varying vec3 vN; ${UV} ${NOISE}
       void main(){
         vec3 n = normalize(vN); float ndl = dot(n, uLight);
         vec2 uv = lonlat(vP, uRot, 0.0);
@@ -141,16 +138,16 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; reduced: boo
         col *= 0.02 + diff * 1.08;
         float fr = pow(1.0 - max(n.z, 0.0), 4.0);
         col += vec3(0.5, 0.5, 0.65) * fr * 0.05 * smoothstep(-0.1, 0.4, ndl);
-        gl_FragColor = vec4(col, 1.0);
+        gl_FragColor = vec4(col * uExposure, 1.0);
       }`,
   });
 
   /* ── Mars: rust-coloured dust, dark basalt regions, bright polar caps, a faint butterscotch haze ── */
   const marsMat = new THREE.ShaderMaterial({
-    uniforms: { ...common },
+    uniforms: { ...common() },
     vertexShader: VERT,
     fragmentShader: /* glsl */ `
-      uniform vec3 uLight; uniform float uRot; varying vec3 vP; varying vec3 vN; ${UV} ${NOISE}
+      uniform vec3 uLight; uniform float uRot; uniform float uExposure; varying vec3 vP; varying vec3 vN; ${UV} ${NOISE}
       void main(){
         vec3 n = normalize(vN); float ndl = dot(n, uLight);
         float a = uRot * 2.0 * PI; float ca = cos(a), sa = sin(a);
@@ -170,32 +167,32 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; reduced: boo
         col *= 0.025 + diff * 1.1;
         float fr = pow(1.0 - max(n.z, 0.0), 3.4);
         col += vec3(0.95, 0.55, 0.32) * fr * 0.34 * smoothstep(-0.1, 0.5, ndl);
-        gl_FragColor = vec4(col, 1.0);
+        gl_FragColor = vec4(col * uExposure, 1.0);
       }`,
   });
 
-  type Body = { id: BodyId; group: T.Group; mesh: T.Mesh; x: number; y: number; r: number; spin: number; rot: number; par: number; ph: number; mat: T.ShaderMaterial; speed: number };
+  type Body = { id: BodyId; group: T.Group; mesh: T.Mesh; x: number; y: number; r: number; depth: number; rot: number; ph: number; mat: T.ShaderMaterial; speed: number };
   const bodies: Record<BodyId, Body> = {} as Record<BodyId, Body>;
-  const make = (id: BodyId, mat: T.ShaderMaterial, glow: [string, number, number][], par: number, speed: number, start: Spot) => {
+  const make = (id: BodyId, mat: T.ShaderMaterial, glow: [string, number, number][], speed: number, start: Spot) => {
     const group = new THREE.Group();
     const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, seg, Math.round(seg * 0.66)), mat);
     group.add(mesh);
     for (const [color, scale, k] of glow) { const g = new THREE.Mesh(new THREE.SphereGeometry(scale, 48, 32), glowMat(color, k)); group.add(g); }
     scene.add(group);
-    bodies[id] = { id, group, mesh, x: start.x, y: start.y, r: start.r, spin: 1, rot: Math.random(), par, ph: Math.random() * 6.28, mat, speed };
+    bodies[id] = { id, group, mesh, x: start.x, y: start.y, r: start.r, depth: start.depth, rot: Math.random(), ph: Math.random() * 6.28, mat, speed };
   };
-  const S0 = SCENES.hero;
-  make('earth', earthMat, [['#7aa8ff', 1.032, 0.8], ['#3f6fe0', 1.075, 0.3]], 0.5, 0.0035, S0.earth);
-  make('moon', moonMat, [['#b8b8d8', 1.03, 0.25]], 1.0, 0.0016, S0.moon);
-  make('mars', marsMat, [['#ff9a5c', 1.03, 0.5]], 0.85, 0.0028, S0.mars);
+  const S0 = SCENES[opts.initial ?? ''] ?? SCENES.hero;
+  make('earth', earthMat, [['#7aa8ff', 1.032, 0.8], ['#3f6fe0', 1.075, 0.3]], 0.0034, S0.earth);
+  make('moon', moonMat, [['#b8b8d8', 1.03, 0.25]], 0.0027, S0.moon);
+  make('mars', marsMat, [['#ff9a5c', 1.03, 0.5]], 0.0031, S0.mars);
   bodies.earth.group.renderOrder = 0;
 
-  let target: SolarScene = SCENES.hero;
+  let target: SolarScene = S0;
   let aspect = 1.6;
   const setScene = (name: string) => { target = SCENES[name] ?? SCENES.hero; };
 
-  const update: Solar['update'] = (dt, t, pointer, scrollP) => {
-    const k = 1 - Math.exp(-dt * (reduced ? 6 : 2.1));      // gliding speed
+  const update: Solar['update'] = (dt, t) => {
+    const k = reduced ? 1 : 1 - Math.exp(-dt * .78);      // gliding speed
     const narrow = Math.min(1, aspect / 1.15);               // keep huge planets from exceeding the width on tall screens
     for (const id of ['earth', 'moon', 'mars'] as BodyId[]) {
       const b = bodies[id]; const s = target[id];
@@ -203,12 +200,16 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; reduced: boo
       const rt = s.r * (big ? narrow : 1);
       const yt = big ? s.y + (s.r - rt) * 2 : s.y;            // on tall screens the planet shrinks but keeps its top edge where it was
       b.x += (s.x - b.x) * k; b.y += (yt - b.y) * k; b.r += (rt - b.r) * k;
-      b.spin += ((s.spin ?? 1) - b.spin) * k;
-      b.rot += reduced ? 0 : dt * b.speed * b.spin;
-      const u = (b.mat.uniforms.uRot as { value: number }); u.value = b.rot;
-      // idle drift + a gentle response to the pointer (small bodies react more) + a slow drift with scrolling
-      const dx = Math.sin(t * 0.11 + b.ph) * 0.012 - pointer.x * 0.03 * b.par;
-      const dy = Math.cos(t * 0.09 + b.ph) * 0.01 + pointer.y * 0.026 * b.par + (scrollP - 0.5) * 0.04 * b.par;
+      b.depth += (s.depth - b.depth) * k;
+      b.rot = (b.rot + (reduced ? 0 : dt * b.speed)) % 1;
+      b.mat.uniforms.uRot.value = b.rot;
+      const exposure = THREE.MathUtils.lerp(1.1, .22, b.depth);
+      for (const mesh of b.group.children as T.Mesh<T.BufferGeometry, T.ShaderMaterial>[]) {
+        mesh.material.uniforms.uExposure.value = exposure;
+      }
+      const drift = reduced ? 0 : THREE.MathUtils.lerp(.014, .004, b.depth);
+      const dx = Math.sin(t * .21 + b.ph) * drift;
+      const dy = Math.cos(t * .16 + b.ph) * drift * .72;
       const R = b.r * 2;
       b.group.position.set((b.x + dx) * aspect, b.y + dy, 0);
       b.group.scale.setScalar(Math.max(0.0001, R));

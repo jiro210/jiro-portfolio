@@ -49,7 +49,7 @@ export function worksPanel(ctx: Ctx): HTMLElement {
   const cols = ctx.layout.works.collections;
   const setCols = (fn: (c: typeof cols) => void, coalesce?: string) => ctx.commit((l) => { fn(l.works.collections); }, { coalesce });
   let newName = '';
-  root.append(section('Collections (tabs above the carousel; “illustration” feeds the Illustration gallery)',
+  root.append(section('Collections (tabs above the carousel; the Gallery collection publishes its images on /gallery)',
     hint('Visitors pick a tab and the carousel shows only the works ticked into it. “All” is always there. Rename or delete here; tick works into them below.'),
     ...cols.map((c, i) => el('div', { class: 'ed-listrow' },
       textField('', c.name, (v) => setCols((l) => { l[i].name = v; }, `col${i}`), { max: 24 }),

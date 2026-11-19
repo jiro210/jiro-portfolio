@@ -1,3 +1,5 @@
+import { normalizeUrl } from './url';
+
 /** Shape of the `layout` row in `site_settings` — everything the visual editor can change. */
 export type ElOverride = {
   x?: number; y?: number; scale?: number; rot?: number;
@@ -19,7 +21,7 @@ export type Placement = { x?: number; y?: number; scale?: number; rot?: number; 
 /** Character fades out while this page scrolls away: percentages of the page scrolled. */
 export type Fade = { on: boolean; from: number; to: number; min: number; ease: 'smooth' | 'linear' | 'late' };
 export const defaultFade = (): Fade => ({ on: false, from: 20, to: 70, min: 0, ease: 'smooth' });
-export const SECTION_IDS: Record<string, string> = { hero: 'hero', works: 'selected-work', services: 'services', character: 'character', contact: 'contact' };
+export const SECTION_IDS: Record<string, string> = { hero: 'hero', works: 'selected-work', services: 'services', character: 'character', contact: 'contact', skills: 'skills', gallery: 'gallery' };
 export type WorkItem = { title: string; category: string; description: string; image: string; video: string; links: { label: string; url: string }[]; collections?: string[] };
 /** A tool / app in the Skills section. `level` 0–100 draws the proficiency bar; empty = no bar (nothing is claimed). */
 export type SkillItem = { id: string; name: string; category: string; categoryVi?: string; level: number | null; note?: string; noteVi?: string };
@@ -28,10 +30,22 @@ export const defaultSkills = (): SkillItem[] => [
   { id: 'mmd', name: 'MMD', category: 'Dance & motion video', categoryVi: 'Video vũ đạo & chuyển động', level: null },
 ];
 export type Collection = { id: string; name: string };
-export const defaultCollections = (): Collection[] => [{ id: 'video', name: 'Video' }, { id: 'addon', name: 'Addon' }, { id: 'illustration', name: 'Illustration' }];
+export const defaultCollections = (): Collection[] => [{ id: 'video', name: 'Video' }, { id: 'addon', name: 'Addon' }, { id: 'illustration', name: 'Gallery' }];
 export type PriceItem = { id: string; name: string; nameVi: string; summary: string; summaryVi: string; price: string; priceVi: string; icon: number; href?: string; detail?: string; detailVi?: string };
 export type CometCfg = { enabled: boolean; lifeMin: number; lifeMax: number; gapMin: number; gapMax: number; speed: number; tail: number; brightness: number; max: number };
 export const defaultComets = (): CometCfg => ({ enabled: true, lifeMin: 7, lifeMax: 15, gapMin: 1, gapMax: 4, speed: 1, tail: 1.2, brightness: 1, max: 6 });
+export type PortraitRig = { body: string; head: string; eyes: string; blink: string; neck: number };
+export const emptyPortraitRig = (): PortraitRig => ({ body: '', head: '', eyes: '', blink: '', neck: 46 });
+function normalizePortraitRig(raw: Partial<PortraitRig> | null): PortraitRig {
+  const image = (value: unknown) => {
+    const url = typeof value === 'string' ? normalizeUrl(value) : '';
+    return url && !url.toLowerCase().startsWith('mailto:') ? url : '';
+  };
+  return {
+    body: image(raw?.body), head: image(raw?.head), eyes: image(raw?.eyes), blink: image(raw?.blink),
+    neck: typeof raw?.neck === 'number' && Number.isFinite(raw.neck) ? Math.min(90, Math.max(10, raw.neck)) : 46,
+  };
+}
 export type CharMotion = { mouse: boolean; scroll: boolean; breathe: boolean; strength: number };
 /** Everything that depends on the screen: position / size / visibility of elements, the character's placement, camera and fade. */
 export type Geo = { elements: Record<string, ElOverride>; character: Record<string, Placement>; fade: Record<string, Fade> };
@@ -47,7 +61,7 @@ export type Layout = {
   character: Record<string, Placement>;     // 2D picture / video placement per page
   fade: Record<string, Fade>;
   docs: { cv: string; portfolio: string };   // uploaded PDF / image URLs shown by the About buttons
-  hero2d: { media: Record<string, MediaItem[]>; fx: Record<string, Fx>; auto: Record<string, number>; script: { ts: string; js: string } };
+  hero2d: { rig: PortraitRig; media: Record<string, MediaItem[]>; fx: Record<string, Fx>; auto: Record<string, number>; script: { ts: string; js: string } };
 };
 
 export const isDesktop = () => window.innerWidth >= 900;
@@ -60,7 +74,7 @@ export const defaultFx = (): Fx => ({ enter: 'none', exit: 'none', edge: 40, dur
 export const emptyLayout = (): Layout => ({
   mobile: emptyGeo(), motion: { mouse: false, scroll: true, breathe: true, strength: 1 }, skills: { items: null }, works: { items: null, collections: defaultCollections() }, pricing: { items: null }, cosmos: { comets: defaultComets() },
   elements: {}, character: {}, fade: {}, docs: { cv: '', portfolio: '' },
-  hero2d: { media: {}, fx: {}, auto: {}, script: { ts: '', js: '' } },
+  hero2d: { rig: emptyPortraitRig(), media: {}, fx: {}, auto: {}, script: { ts: '', js: '' } },
 });
 /** Fills any gaps so older saved rows keep working. */
 export function normalizeLayout(raw: any): Layout {
@@ -74,7 +88,7 @@ export function normalizeLayout(raw: any): Layout {
     cosmos: { comets: { ...defaultComets(), ...(l.cosmos?.comets ?? {}) } },
     elements: l.elements ?? {}, character: l.character ?? {}, fade: l.fade && typeof l.fade === 'object' ? l.fade : {},
     docs: { cv: typeof l.docs?.cv === 'string' ? l.docs.cv : '', portfolio: typeof l.docs?.portfolio === 'string' ? l.docs.portfolio : '' },
-    hero2d: { media: l.hero2d?.media ?? {}, fx: l.hero2d?.fx ?? {}, auto: l.hero2d?.auto ?? {}, script: { ts: l.hero2d?.script?.ts ?? '', js: l.hero2d?.script?.js ?? '' } },
+    hero2d: { rig: normalizePortraitRig(l.hero2d?.rig), media: l.hero2d?.media ?? {}, fx: l.hero2d?.fx ?? {}, auto: l.hero2d?.auto ?? {}, script: { ts: l.hero2d?.script?.ts ?? '', js: l.hero2d?.script?.js ?? '' } },
   };
 }
 

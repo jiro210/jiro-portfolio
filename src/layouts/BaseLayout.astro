@@ -9,6 +9,7 @@ import '@fontsource/cormorant-garamond/500-italic.css';
 import '@fontsource-variable/inter';
 import '../styles/global.css';
 import '../styles/cinematic.css';
+import '../styles/orbit-chapters.css';
 import { localizedPath } from '../lib/localized-path';
 const {
   title = '@jiro — 3D Artist',
@@ -22,14 +23,16 @@ const pagePath = Astro.url.pathname === '/vi' || Astro.url.pathname.startsWith('
 const canonical = siteUrl ? new URL(pagePath, siteUrl).toString() : undefined;
 const localizedHref = (href: string) => localizedPath(href, locale);
 const localeHref = localizedPath(pagePath, locale === 'vi' ? 'en' : 'vi');
+const route = pagePath.replace(/^\/vi(?=\/|$)/, '').replace(/\/$/, '');
+const orbit = ['/skills', '/gallery', '/contact'].includes(route) ? route.slice(1) : 'hero';
 const navItems = [
-  { label: locale === 'vi' ? 'Kỹ năng' : 'Skills', href: '/#skills' },
-  { label: locale === 'vi' ? 'Minh họa' : 'Illustration', href: '/#illustration' },
+  { label: locale === 'vi' ? 'Kỹ năng' : 'Skills', href: '/skills' },
+  { label: locale === 'vi' ? 'Thư viện' : 'Gallery', href: '/gallery' },
   { label: locale === 'vi' ? 'Liên hệ' : 'Contact me', href: '/contact' },
 ];
 ---
 <!doctype html>
-<html lang={locale}>
+<html lang={locale} data-orbit={orbit} data-scene={orbit}>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -55,8 +58,9 @@ const navItems = [
         </a>
         <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="primary-navigation"><span>{locale === 'vi' ? 'Điều hướng' : 'Menu'}</span><span aria-hidden="true">+</span></button>
         <div class="nav-links" id="primary-navigation">
-          <span class="nav-pill">{navItems.map((item) => <a href={localizedHref(item.href)}>{item.label}</a>)}</span>
+          <span class="nav-pill">{navItems.map((item) => <a href={localizedHref(item.href)} aria-current={route === item.href ? 'page' : undefined}>{item.label}</a>)}</span>
           <span class="nav-tools">
+            <button type="button" class="music-toggle" data-music-toggle aria-pressed="false" aria-label={locale === 'vi' ? 'Nhạc nền' : 'Background music'} title={locale === 'vi' ? 'Nhạc nền' : 'Background music'}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11v2m4-5v8m4-12v16m4-12v8m4-5v2"/></svg></button>
           <a class="locale-switch" href={localeHref} aria-label={locale === 'vi' ? 'Switch to English' : 'Chuyển sang tiếng Việt'}>{locale === 'vi' ? 'VI / EN' : 'EN / VI'}</a>
           <span class="nav-social">
             <a href="https://youtube.com/@Jiro04?sub_confirmation=1" target="_blank" rel="noreferrer" aria-label="YouTube"><svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="3.5"/><path d="M10 9.5v5l4.5-2.5z"/></svg></a>
@@ -75,7 +79,7 @@ const navItems = [
           <p class="footer-statement">{locale === 'vi' ? <span class="fragment">Tạo nên thứ<br />đáng để ngắm nhìn.</span> : <span class="fragment">Make something<br />worth looking at.</span>}</p>
         </div>
         <div class="footer-links" aria-label={locale === 'vi' ? 'Liên kết cuối trang' : 'Footer links'}>
-          <a href={localizedHref('/#hero')}>{locale === 'vi' ? 'Trang chủ' : 'Home'}</a><a href={localizedHref('/#services')}>{locale === 'vi' ? 'Dịch vụ & Báo giá' : 'Services & Pricing'}</a><a href={localizedHref('/#contact')}>{locale === 'vi' ? 'Liên hệ' : 'Contact'}</a><a href={localizedHref('/privacy')}>{locale === 'vi' ? 'Quyền riêng tư' : 'Privacy'}</a>
+          <a href={localizedHref('/#hero')}>{locale === 'vi' ? 'Trang chủ' : 'Home'}</a><a href={localizedHref('/#services')}>{locale === 'vi' ? 'Dịch vụ & Báo giá' : 'Services & Pricing'}</a><a href={localizedHref('/contact')}>{locale === 'vi' ? 'Liên hệ' : 'Contact'}</a><a href={localizedHref('/privacy')}>{locale === 'vi' ? 'Quyền riêng tư' : 'Privacy'}</a>
           <a href="https://patreon.com/c/jiro04" target="_blank" rel="noreferrer">Patreon ↗</a>
           <a href="https://linktr.ee/jiro210" target="_blank" rel="noreferrer">Linktree ↗</a>
           <a href="https://m.me/0jiro" target="_blank" rel="noreferrer">Messenger ↗</a>
@@ -95,6 +99,9 @@ const navItems = [
     <slot name="scripts" />
     <script>
       import '../scripts/site-motion.ts';
+      import '../scripts/orbit-navigation';
+      import '../scripts/site-settings';
+      import '../scripts/site-audio';
       import '../scripts/cursor.ts';
       import { mountCosmos } from '../scripts/cosmos';
       const cosmos = document.querySelector<HTMLCanvasElement>('[data-cosmos]');

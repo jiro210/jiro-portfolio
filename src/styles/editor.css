@@ -100,3 +100,9 @@ html.ed-modal { overscroll-behavior: none; }
 .ed-part.is-off span { opacity: .45; text-decoration: line-through; }
 .ed-part span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ed-chip.is-on { background: #3a2c63; border-color: #8a72d6; cursor: default; }
+
+.ed-index { display:grid; gap:10px; }
+.ed-index__group { border:1px solid #66557865; border-radius:9px; background:#251c32; }
+.ed-index__group summary { padding:11px 12px; cursor:pointer; font-weight:600; }
+.ed-index__group .ed-list { display:grid; gap:5px; padding:0 10px 10px; }
+.ed-rig-layer { padding-block:7px; border-bottom:1px solid #66557865; }

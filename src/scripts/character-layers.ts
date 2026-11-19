@@ -4,11 +4,14 @@
  * no fade-out / fade-in swap any more. Each layer breathes and sways a little (pure CSS transform animation).
  */
 import { geoOf, isDesktop, SECTIONS, SECTION_IDS, type Layout, type MediaItem } from '../lib/layout';
+import { mountPortraitRig } from './portrait-rig';
 
 type Slot = { layer: HTMLElement; body: HTMLElement; idle: HTMLElement; el?: HTMLElement; url: string };
 const slots: Record<string, Slot> = {};
 let wrap: HTMLElement | null = null;
 let cfg: Layout | null = null;
+let rigKey = '';
+let unmountRig: (() => void) | undefined;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const CURVES = { smooth: (t: number) => t * t * (3 - 2 * t), linear: (t: number) => t, late: (t: number) => t * t * t } as Record<string, (t: number) => number>;
@@ -43,7 +46,7 @@ export function mountCharacterLayers(stage: HTMLElement) {
     for (const s of SECTIONS) {
       const slot = slots[s.id];
       const sec = document.getElementById(SECTION_IDS[s.id] ?? s.id);
-      if (!sec || !slot.url) { slot.layer.hidden = true; continue; }
+      if (!sec || (!slot.url && !(s.id === 'hero' && cfg?.hero2d.rig.body && cfg.hero2d.rig.head))) { slot.layer.hidden = true; continue; }
       const r = sec.getBoundingClientRect(), last = s.id === 'contact';
       let dy = 0;
       if (r.top > m) dy = last ? Math.min(r.top - m, remain) : r.top - m;   // arriving: rides up with the page
@@ -133,6 +136,13 @@ export function setLayerMedia(id: string, item: MediaItem | undefined, animate: 
 /** Position / scale / rotation / crop of every page's character (desktop and phone layouts are separate). */
 export function applyLayerVars(layout: Layout) {
   cfg = layout;
+  const rig = layout.hero2d.rig;
+  const nextRigKey = JSON.stringify(rig);
+  if (slots.hero && rigKey !== nextRigKey) {
+    unmountRig?.();
+    unmountRig = rig.body && rig.head ? mountPortraitRig(slots.hero.idle, rig) : undefined;
+    rigKey = nextRigKey;
+  }
   const g = geoOf(layout);
   for (const s of SECTIONS) {
     const slot = slots[s.id]; if (!slot) continue;

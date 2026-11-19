@@ -798,13 +798,6 @@ html[data-vtuber="off"] .char-layer__idle, html[data-vtuber="off"] .char-layer__
 .nav-tools { display: inline-flex; align-items: center; gap: 24px; }
 @media (max-width: 760px) { .nav-pill { display: inline-flex; gap: 16px; } .nav-tools { display: inline-flex; align-items: center; gap: 14px; } .blackhole { height: 300px; } }
 
-/* ═════════ The black hole's grip on the cursor ═════════ */
-html.bh-lock, html.bh-lock * { cursor: none !important; }
-html.bh-lock .cursor, html.bh-lock .cursor-trail { opacity: 0 !important; }
-.bh-shield { position: fixed; inset: 0; z-index: 9998; }
-.bh-cursor { position: fixed; left: 0; top: 0; z-index: 9999; pointer-events: none; will-change: transform; filter: drop-shadow(0 0 10px rgb(190 140 255 / 90%)); margin: -3px 0 0 -3px; }
-.bh-cursor svg { display: block; fill: #fff; stroke: rgb(170 120 255); stroke-width: 1; stroke-linejoin: round; }
-.bh-landing { position: fixed; z-index: 9997; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; border: 1px solid rgb(210 180 255 / 90%); box-shadow: 0 0 24px rgb(160 100 255 / 70%); pointer-events: none; animation: bh-land .85s cubic-bezier(.2, .7, .2, 1) forwards; }
 @keyframes bh-land { to { transform: scale(9); opacity: 0; } }
 
 /* ═════════ Skills ═════════ */

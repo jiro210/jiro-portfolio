@@ -3,7 +3,7 @@
  * Opened with /?edit=1 by a signed-in admin. Everything is saved as one `layout` row in site_settings (RLS: admin-only write).
  */
 import '../styles/editor.css';
-import { geoOf, isDesktop, normalizeLayout, SECTIONS, type ElOverride, type Layout, type Placement } from '../lib/layout';
+import { geoOf, isDesktop, normalizeLayout, type ElOverride, type Layout, type Placement } from '../lib/layout';
 import { uploadMedia } from '../lib/media';
 import { accessToken, readSession, writeSession } from '../lib/session';
 import { rest } from '../lib/supabase-public';
@@ -17,6 +17,7 @@ import { readWorksFromDom } from '../scripts/works-render';
 import type { Ctx } from './ctx';
 import { clamp, clone, el } from './dom';
 import { button, checkField, colorField, dropZone, hint, numField, section, selectField, textArea, textField } from './fields';
+import { localizedPath } from '../lib/localized-path';
 import { currentBody } from '../scripts/character-layers';
 
 type Target = { kind: 'el'; id: string; el: HTMLElement } | { kind: 'char' } | { kind: 'work'; index: number } | { kind: 'price'; index: number } | { kind: 'space' } | { kind: 'skills' };
@@ -47,19 +48,30 @@ export async function startEditor(rt: LayoutRuntime) {
   const saveBtn = el('button', { type: 'button', class: 'ed-btn is-primary', text: 'Save', onClick: () => void save() });
   const undoBtn = el('button', { type: 'button', class: 'ed-btn', text: '↶', title: 'Undo (Ctrl+Z)', onClick: () => step(undo, redo) });
   const redoBtn = el('button', { type: 'button', class: 'ed-btn', text: '↷', title: 'Redo (Ctrl+Y)', onClick: () => step(redo, undo) });
-  const refreshBar = () => { saveBtn.textContent = dirty() ? 'Save ●' : 'Saved'; undoBtn.disabled = !undo.length; redoBtn.disabled = !redo.length; };
+  const refreshBar = () => { if (dirty()) addEventListener('beforeunload', protectDraft); else removeEventListener('beforeunload', protectDraft); saveBtn.textContent = dirty() ? 'Save ●' : 'Saved'; undoBtn.disabled = !undo.length; redoBtn.disabled = !redo.length; };
+  const pathFor = (path: string) => localizedPath(path, locale());
+  const route = '/' + location.pathname.split('/').filter(Boolean).slice(document.documentElement.lang === 'vi' && location.pathname.startsWith('/vi') ? 1 : 0).join('/');
+  const editPage = (path: string) => pathFor((path === '/' ? path : path + '/') + '?edit=1');
+  const goTo = (page: string, id?: string) => {
+    if (page === route) { if (id) document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' }); }
+    else location.assign(editPage(page) + (id ? '#' + id : ''));
+  };
+  const protectDraft = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = true; };
   const bar = el('div', { class: 'ed-ui ed-bar' },
     el('b', { class: 'ed-bar__logo', text: '✎ Editor' }),
-    el('span', { class: 'ed-bar__pages' }, ...SECTIONS.map((s) => el('button', { type: 'button', class: 'ed-chip', text: s.label, onClick: () => document.getElementById({ hero: 'hero', works: 'selected-work', services: 'services', character: 'character', contact: 'contact' }[s.id]!)?.scrollIntoView({ behavior: 'smooth' }) }))),
+    el('span', { class: 'ed-bar__pages' },
+      ...[['Home', '/', 'hero'], ['Works', '/', 'selected-work'], ['Pricing', '/', 'services'], ['About', '/', 'character'],
+          ['Skills', '/skills', 'skills'], ['Gallery', '/gallery', 'gallery'], ['Contact', '/contact', 'contact']]
+        .map(([label, path, id]) => button(label, () => goTo(path, id), 'ed-chip'))),
     el('span', { class: 'ed-bar__spacer' }),
     statusEl,
     isDesktop()
-      ? el('a', { class: 'ed-chip', href: `/edit-mobile?lang=${locale()}`, target: '_blank', rel: 'noopener', text: '📱 Mobile', title: 'Edit the phone layout in a phone-sized preview (does not change the desktop layout)' })
+      ? el('a', { class: 'ed-chip', href: '/edit-mobile?lang=' + locale() + '&page=' + encodeURIComponent(route), target: '_blank', rel: 'noopener', text: '📱 Mobile', title: 'Edit the phone layout in a phone-sized preview (does not change the desktop layout)' })
       : el('b', { class: 'ed-chip is-on', text: '📱 Phone layout', title: 'You are editing the phone layout' }),
-    el('a', { class: 'ed-chip', href: `/?edit=1&lang=${locale() === 'vi' ? 'en' : 'vi'}`, text: locale() === 'vi' ? 'Editing: VI → EN' : 'Editing: EN → VI', title: 'Text is stored per language' }),
+    el('a', { class: 'ed-chip', href: localizedPath((route === '/' ? '/' : route + '/') + '?edit=1', locale() === 'vi' ? 'en' : 'vi'), text: locale() === 'vi' ? 'Editing: VI → EN' : 'Editing: EN → VI', title: 'Text is stored per language' }),
     undoBtn, redoBtn, saveBtn,
     el('button', { type: 'button', class: 'ed-chip', text: '☄ Space', title: 'Comets and background', onClick: () => select({ kind: 'space' }) }),
-    el('a', { class: 'ed-chip', href: '/', text: 'Exit' }));
+    el('a', { class: 'ed-chip', href: pathFor(route), text: 'Exit' }));
   const side = el('aside', { class: 'ed-ui ed-side', 'aria-label': 'Inspector' });
   const box = el('div', { class: 'ed-ui ed-box', hidden: true },
     ...['nw', 'ne', 'sw', 'se'].map((c) => el('i', { class: `ed-h ed-h--${c}`, 'data-h': c })),
@@ -107,7 +119,6 @@ export async function startEditor(rt: LayoutRuntime) {
       saved = JSON.stringify(layout); status('Saved ✓ — live for visitors');
     } catch (e) { status(`Could not save: ${(e as Error).message}`, true); } finally { saveBtn.disabled = false; refreshBar(); }
   }
-  addEventListener('beforeunload', (e) => { if (dirty()) { e.preventDefault(); e.returnValue = ''; } });
 
   /* ── selection ── */
   const stage = () => document.querySelector<HTMLElement>('[data-character-stage]')!;
@@ -255,9 +266,34 @@ export async function startEditor(rt: LayoutRuntime) {
     geoInputs = {};
     if (!sel) {
       const all = [...document.querySelectorAll<HTMLElement>('[data-edit]')];
-      side.append(el('div', { class: 'ed-panel' },
-        section('Select something', hint('Click any text or the character on the page. Then drag it, or use the options that appear here.'),
-          el('div', { class: 'ed-list' }, button('◈ Character (2D)', () => select({ kind: 'char' })), button('▦ Works — add / edit', () => { document.getElementById('selected-work')?.scrollIntoView({ behavior: 'smooth' }); select({ kind: 'work', index: 0 }); }), button('＄ Services & pricing', () => { document.getElementById('services')?.scrollIntoView({ behavior: 'smooth' }); select({ kind: 'price', index: 0 }); }), button('✦ Skills — tools & levels', () => { document.getElementById('skills')?.scrollIntoView({ behavior: 'smooth' }); select({ kind: 'skills' }); }), button('☄ Space / comets', () => select({ kind: 'space' })), ...all.map((n) => button(n.dataset.editLabel ?? n.dataset.edit!, () => { n.scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => select({ kind: 'el', id: n.dataset.edit!, el: n }), 350); }))))));
+
+      const index = el('div', { class: 'ed-panel ed-index' });
+      const group = (title: string, children: HTMLElement[], expanded = false) => {
+        if (!children.length) return;
+        index.append(el('details', { class: 'ed-index__group', open: expanded },
+          el('summary', { text: title }), el('div', { class: 'ed-list' }, ...children)));
+      };
+      group('Media and content', [
+        button('Works & Gallery', () => select({ kind: 'work', index: 0 })),
+        button('Skills and tools', () => select({ kind: 'skills' })),
+        ...(route === '/' ? [
+          button('Hero character and 2D rig', () => { goTo('/', 'hero'); select({ kind: 'char' }); }),
+          button('Services & pricing', () => select({ kind: 'price', index: 0 })),
+        ] : []),
+        button('Space background', () => select({ kind: 'space' })),
+      ], true);
+      const labels: Record<string, string> = {
+        hero: 'Home · Hero', works: 'Home · Works', services: 'Home · Pricing', about: 'Home · About',
+        skills: 'Skills · Copy', illustration: 'Gallery · Copy', contact: 'Contact · Copy',
+      };
+      for (const [prefix, title] of Object.entries(labels)) {
+        group(title, all.filter((node) => node.dataset.edit?.split('.')[0] === prefix).map((node) =>
+          button(node.dataset.editLabel ?? node.dataset.edit!, () => {
+            node.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            select({ kind: 'el', id: node.dataset.edit!, el: node });
+          })));
+      }
+      side.append(index);
     } else {
       const title = sel.kind === 'el' ? (sel.el.dataset.editLabel ?? sel.id) : { char: 'Character', work: 'Works', price: 'Services & pricing', space: 'Space background', skills: 'Skills' }[sel.kind];
       side.append(el('div', { class: 'ed-side__head' }, el('b', { text: title }), button('✕', () => select(null), 'ed-mini')));

@@ -1,5 +1,5 @@
 import { normalizeUrl } from '../lib/url';
-import { geoOf, isDesktop, defaultFade, defaultFx, SECTION_IDS, SECTIONS, type Fade, type Fx, type ItemFx, type MediaItem } from '../lib/layout';
+import { geoOf, isDesktop, defaultFade, defaultFx, SECTION_IDS, SECTIONS, type Fade, type Fx, type ItemFx, type MediaItem, type PortraitRig } from '../lib/layout';
 import { kindOf } from '../lib/media';
 import type { Ctx } from './ctx';
 import { codeBox } from './code-box';
@@ -26,6 +26,7 @@ export function characterPanel(ctx: Ctx): HTMLElement {
       hint('Each page has its own character and moves with that page while you scroll. Breathing and sway use a single picture, so any PNG works.')),
     hero2d(ctx),
   );
+  if (scene === 'hero') root.append(portraitRigPanel(ctx));
   return root;
 }
 
@@ -156,4 +157,34 @@ const sectionAnchor = (s: string) => SECTION_IDS[s] ?? 'hero';
 function move(ctx: Ctx, sec: string, i: number, d: number) {
   ctx.commit((l) => { const a = l.hero2d.media[sec]; [a[i], a[i + d]] = [a[i + d], a[i]]; });
   ctx.rerender();
+}
+
+/** Full-canvas transparent layers keep the same registration and pivot. */
+function portraitRigPanel(ctx: Ctx) {
+  const layers: [Exclude<keyof PortraitRig, 'neck'>, string][] = [
+    ['body', 'Body'], ['head', 'Head'], ['eyes', 'Pupils (optional)'], ['blink', 'Closed eyelids (optional)'],
+  ];
+  const rig = ctx.layout.hero2d.rig;
+  return section('Hero · layered 2D rig',
+    hint('Use transparent PNG or WebP layers with identical canvas size and alignment. Body and head are required. If these files are unavailable, the regular 2D illustration is shown.'),
+    ...layers.map(([key, title]) => el('div', { class: 'ed-rig-layer' },
+      dropZone({
+        accept: 'image/png,image/webp', title: rig[key] ? title + ' · Replace' : title + ' · Upload', sub: 'Transparent PNG or WebP',
+        onFiles: async ([file]) => {
+          if (!file || !/.(png|webp)$/i.test(file.name)) return ctx.status('Choose a PNG or WebP file.', true);
+          try {
+            ctx.status('Uploading ' + file.name + '…');
+            const url = await ctx.upload(file, 'hero-rig');
+            ctx.commit((layout) => { layout.hero2d.rig[key] = url; });
+            ctx.status('Layer added. Save to publish.');
+            ctx.rerender();
+          } catch (error) { ctx.status((error as Error).message, true); }
+        },
+      }),
+      rig[key] ? button('Remove ' + title.toLowerCase(), () => {
+        ctx.commit((layout) => { layout.hero2d.rig[key] = ''; }); ctx.rerender();
+      }) : null,
+    )),
+    rangeField('Neck pivot', rig.neck, (neck) => ctx.commit((layout) => { layout.hero2d.rig.neck = neck; }, { coalesce: 'hero-neck' }),
+      { min: 10, max: 90, step: 1 }, (n) => n + '%'));
 }

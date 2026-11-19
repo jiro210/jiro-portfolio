@@ -405,23 +405,16 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
   // Muted, monochrome planets like the UI design: one large cratered moon at the top right, a few quiet ones at the edges.
 
   /* ── Moon, Earth and Mars (own pass, orthographic): they swing around as the page changes ── */
-  const solar = createSolar(THREE, { weak, reduced });
-  {
-    const sections = [...document.querySelectorAll<HTMLElement>('[data-motion-section]')];
-    const pick = () => {
-      const mid = window.innerHeight * 0.5;
-      let best = sections[0]; let bestD = Infinity;
-      for (const el of sections) {
-        const r = el.getBoundingClientRect();
-        const d = mid < r.top ? r.top - mid : mid > r.bottom ? mid - r.bottom : 0;
-        if (d < bestD) { bestD = d; best = el; }
-      }
-      solar.setScene(best?.dataset.motionSection ?? 'hero');
-    };
-    pick();
-    window.addEventListener('scroll', pick, { passive: true });
-    window.addEventListener('resize', pick, { passive: true });
+  const orbit = document.documentElement.dataset.orbit ?? 'hero';
+  let previousOrbit = orbit;
+  if (!reduced) {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem('jiro-orbit') ?? '{}');
+      if (Date.now() - saved.at < 8000 && typeof saved.page === 'string') previousOrbit = saved.page;
+    } catch { /* optional session storage */ }
   }
+  const solar = createSolar(THREE, { weak, reduced, initial: previousOrbit });
+  solar.setScene(orbit);
 
   /* ── 4b. Far-away rocks drifting across the sky at random (slow, dim, tumbling) ── */
   type Rock = { mesh: import('three').Mesh; on: boolean; t: number; dur: number; from: import('three').Vector3; to: import('three').Vector3; axis: import('three').Vector3; spin: number };
@@ -746,7 +739,7 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
       }
     }
 
-    solar.update(dt, t, pos, scrollP);
+    solar.update(dt, t);
     renderer.clear();
     solar.render(renderer);
     renderer.clearDepth();

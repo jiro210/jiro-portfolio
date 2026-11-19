@@ -45,11 +45,14 @@
     <script>
       const q = new URLSearchParams(location.search);
       const lang = q.get('lang') === 'vi' ? 'vi' : 'en';
+      const requested = q.get('page') ?? '/';
+      const page = ['/', '/skills', '/gallery', '/contact'].includes(requested) ? requested : '/';
+      const preview = (lang === 'vi' ? '/vi' : '') + (page === '/' ? '/' : page + '/') + '?edit=1';
       const frame = document.getElementById('frame') as HTMLIFrameElement;
       const phone = document.getElementById('phone') as HTMLElement;
       const dev = document.getElementById('dev') as HTMLSelectElement;
-      (document.getElementById('back') as HTMLAnchorElement).href = `/?edit=1&lang=${lang}`;
-      frame.src = `/?edit=1&lang=${lang}`;
+      (document.getElementById('back') as HTMLAnchorElement).href = preview;
+      frame.src = preview;
       let saved = ''; try { saved = localStorage.getItem('jiro-phone-device') ?? ''; } catch { /* storage blocked */ }
       if (saved && [...dev.options].some((o) => o.value === saved)) dev.value = saved;
       const fit = () => {

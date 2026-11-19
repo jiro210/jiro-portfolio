@@ -1,0 +1,91 @@
+/* Navigation, full-page motion and the gallery composition. */
+@view-transition { navigation: auto; }
+
+#main { view-transition-name: jiro-chapter; }
+::view-transition-old(jiro-chapter) { animation: chapter-out 320ms ease-in both; }
+::view-transition-new(jiro-chapter) { animation: chapter-in 670ms 180ms cubic-bezier(.2,.7,.24,1) both; }
+::view-transition-old(root) { animation-duration: 320ms; }
+::view-transition-new(root) { animation-duration: 600ms; }
+@keyframes chapter-out { to { opacity: 0; transform: translateY(-16px); } }
+@keyframes chapter-in { from { opacity: 0; transform: translateY(34px); } }
+
+.chapter-leaving { animation: chapter-out 270ms ease-in both; }
+.chapter-arriving { animation: chapter-in 625ms 220ms cubic-bezier(.2,.7,.24,1) both; }
+.chapter-arriving [data-reveal] { transition-duration: .35s; }
+.route-chapter { min-height: calc(100svh - 135px); padding-block: clamp(40px, 8vh, 104px) 44px; }
+.route-chapter h1 { margin: 0; }
+.chapter-exit { display: flex; justify-content: flex-end; padding-block: 16px 60px; }
+.nav-pill a[aria-current="page"] { color: white; }
+.nav-pill a[aria-current="page"]::after { scale: 1 1; }
+
+.music-toggle { display: grid; place-items: center; width: 40px; height: 40px; padding: 8px; color: #c0aecf; cursor: pointer;
+  background: #100b20; border-radius: 50%; border: 1px solid #8a72ab70; }
+.music-toggle svg { width: 20px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-width: 1.6; }
+.music-toggle[aria-pressed="true"] { color: #f2daff; box-shadow: 0 0 18px #ac70ff74; }
+.music-toggle:hover { color: white; }
+
+#gallery { display: block; min-height: auto; }
+#gallery .section-heading { margin-bottom: clamp(20px, 4vw, 45px); }
+#gallery .gallery { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: clamp(6px, 1vw, 15px);
+  padding: clamp(8px, 1.2vw, 17px); border: 1px solid #c7b8e339; background: #161323ab; align-content: start; }
+#gallery .gallery[hidden], #gallery .gallery-pagination[hidden] { display: none; }
+#gallery .gallery__item { grid-column: span 3; border-radius: 0; transform: none; aspect-ratio: 16 / 9; background: #151023; }
+#gallery .gallery__item img { height: 100%; object-fit: cover; }
+#gallery .gallery[data-featured="true"] .gallery__item:nth-child(1) { grid-column: span 8; grid-row: span 2; aspect-ratio: auto; }
+#gallery .gallery[data-featured="true"] .gallery__item:nth-child(2),
+#gallery .gallery[data-featured="true"] .gallery__item:nth-child(3) { grid-column: span 4; }
+#gallery .gallery[data-featured="false"] .gallery__item { grid-column: span 6; }
+#gallery .gallery[data-single="true"] .gallery__item { grid-column: 1 / -1; max-height: 62vh; }
+.gallery-pagination { display: flex; justify-content: flex-end; align-items: center; gap: 10px; padding: 15px 0; }
+.gallery-pagination button { min-width: 42px; min-height: 40px; border: 1px solid #c7b8e35c; color: #eee3fa; background: #1c17299c; cursor: pointer; }
+.gallery-pagination button:disabled { opacity: .4; cursor: default; }
+
+dialog.gallery-viewer { inset: 0; position: fixed; max-height: 95dvh; max-width: min(94vw, 1240px); padding: 0; margin: auto; border: 1px solid #ad99d166; background: #100d18; color: #f3ebf9; }
+dialog.gallery-viewer::backdrop { background: #06050bef; }
+.gallery-viewer img { display: block; max-width: 100%; max-height: 78dvh; object-fit: contain; margin: auto; }
+.gallery-viewer__controls { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 12px; }
+.gallery-viewer__controls p { margin: 0; }
+.gallery-viewer button { min-width: 40px; min-height: 42px; color: inherit; border: 1px solid #a898bb65; background: #261e38; cursor: pointer; }
+
+@media (max-width: 700px) {
+  .route-chapter { padding-block: 35px; }
+  #gallery .gallery .gallery__item { grid-column: span 6; }
+  #gallery .gallery[data-featured="true"] .gallery__item:nth-child(1) { grid-column: 1 / -1; grid-row: auto; aspect-ratio: 16 / 9; }
+  #gallery .gallery[data-featured="true"] .gallery__item:nth-child(2),
+  #gallery .gallery[data-featured="true"] .gallery__item:nth-child(3) { grid-column: span 6; }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: .01ms !important; animation-delay: 0ms !important; }
+}
+
+/* Fade the image's own edges, including when a tall portrait is letterboxed. */
+.char-layer[data-layer="hero"] .char-layer__media {
+  inset: auto 0 0; margin-inline: auto; width: auto; height: auto; max-width: 100%; max-height: 100%;
+  mask-image: linear-gradient(180deg, transparent, #0005 9%, #000 25%, #000 88%, transparent),
+              linear-gradient(90deg, transparent, #000 13%, #000 87%, transparent);
+  mask-composite: intersect;
+}
+
+.char-layer__idle.has-portrait-rig > .char-layer__media { visibility: hidden; }
+.portrait-rig { position: absolute; inset: 0; pointer-events: none; }
+.portrait-rig[hidden] { display: none; }
+.portrait-rig img, .portrait-rig__face { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: center bottom; }
+.portrait-rig__face {
+  transform-origin: 50% var(--neck, 46%);
+  transform: translate(calc(var(--rig-x, 0) * 3px), calc(var(--rig-y, 0) * 2px))
+    rotate(calc(var(--rig-x, 0) * 3deg));
+  transition: transform .55s cubic-bezier(.2,.7,.2,1);
+}
+.portrait-rig__eyes {
+  transform: translate(calc(var(--rig-x, 0) * 3px), calc(var(--rig-y, 0) * 2px));
+  transition: transform .3s cubic-bezier(.2,.7,.2,1);
+}
+.portrait-rig__blink { opacity: 0; animation: portrait-blink 7.6s infinite; }
+@keyframes portrait-blink { 0%, 62%, 65%, 100% { opacity: 0; } 63%, 64% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .portrait-rig__blink { animation: none; } }
+#gallery .gallery { width: 100%; margin: 0; }
+#gallery .gallery__item { margin: 0; }
+#gallery .gallery__item:hover { transform: none; }
+#gallery .gallery-empty { width: auto; margin-inline: 0; }
+[data-orbit]:not([data-orbit="hero"]) .nav { min-height: 86px; }
+[data-orbit]:not([data-orbit="hero"]) :is(.nav .brand,.nav-tools,.nav-pill) { margin-top: 0; }
