@@ -744,3 +744,11 @@ html[data-vtuber="off"] .char-layer__idle, html[data-vtuber="off"] .char-layer__
 .pricing-detail__cta { justify-self: start; }
 @media (prefers-reduced-motion: reduce) { .pricing-grid .pricing-card, .pricing-detail { transition-duration: .01s; } }
 @media (max-width: 899px) { .pricing-grid .pricing-card.is-open:nth-child(n) { scale: 1.04; } }
+
+/* ═════════ Footer blends into the page (full-bleed fade, no framed black band) ═════════ */
+.site-footer { padding-top: clamp(70px, 12vh, 130px); background: none !important; isolation: isolate; }
+.site-footer::before {
+  content: ''; position: absolute; z-index: -1; top: 0; bottom: 0; left: 50%; width: 100vw; translate: -50% 0; pointer-events: none;
+  background: linear-gradient(180deg, transparent 0, rgb(8 8 11 / 16%) 28%, rgb(8 8 11 / 58%) 60%, rgb(8 8 11 / 92%) 100%);
+}
+.contact-ending::after { display: none; }

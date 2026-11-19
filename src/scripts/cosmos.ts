@@ -403,7 +403,7 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
   if (!weak) addPlanet([0.9, 0.9], -150, 0.62, planetMat(2, '#8a8696', '#58546a', '#c4c0cf', '#8f86b8', [-0.75, -0.25, 0.6], 2.4), 0.45, false, '#8c80c8', [-0.75, -0.25, 0.6]);
   addPlanet([-1.02, -0.72], -165, 0.3, planetMat(0, '#6e6880', '#3b3647', '#a39cb4', '#b9aee0', [0.85, 0.35, 0.5], 1.2), 0.35, !weak, '#8f84c0', [0.85, 0.35, 0.5]);
   addPlanet([-0.6, 0.92], -125, 0.06, planetMat(1, '#3a3d52', '#6c7390', '#98a0bd', '#a9b6e8', [0.8, 0.6, 0.5], 3.1), 1.0, false, '#7f90d8', [0.8, 0.6, 0.5]);
-  if (!weak) addPlanet([1.0, -0.95], -135, 0.3, planetMat(2, '#6a6577', '#403c4d', '#a8a2b8', '#8a80b0', [-0.7, 0.4, 0.55], 8.7), 0.6, false, '#8478b8', [-0.7, 0.4, 0.55]);
+  if (!weak) addPlanet([1.0, -0.9], -135, 0.34, planetMat(0, '#3f4a5c', '#6f7f93', '#b4a493', '#9cb4d6', [-0.8, 0.45, 0.5], 5.3), 0.6, false, '#7f9ac8', [-0.8, 0.45, 0.5]);
 
   /* ── 4b. Far-away rocks drifting across the sky at random (slow, dim, tumbling) ── */
   type Rock = { mesh: import('three').Mesh; on: boolean; t: number; dur: number; from: import('three').Vector3; to: import('three').Vector3; axis: import('three').Vector3; spin: number };
@@ -697,8 +697,8 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
     for (const p of planets) {
       const base = p.holder.userData.base as [number, number] | undefined;
       if (!base) continue;
-      p.holder.position.set(base[0] - pos.x * p.par * 1.6, base[1] + scrollP * p.par * 18 - pos.y * p.par * 0.8, p.z - pull * 7);
-      p.mesh.rotation.y += reduced ? 0 : dt * p.spin * (1 + mag * 4);
+      p.holder.position.set(base[0] - pos.x * p.par * 1.6, base[1] + scrollP * p.par * 18 - pos.y * p.par * 0.8, p.z);
+      p.mesh.rotation.y += reduced ? 0 : dt * p.spin * 0.5;   // slow and constant: fast spin made the surface shimmer dark/light while scrolling
       (p.mesh.material as import('three').ShaderMaterial).uniforms.uTime.value = t;
     }
 
