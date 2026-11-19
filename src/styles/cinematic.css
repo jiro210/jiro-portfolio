@@ -752,3 +752,10 @@ html[data-vtuber="off"] .char-layer__idle, html[data-vtuber="off"] .char-layer__
   background: linear-gradient(180deg, transparent 0, rgb(8 8 11 / 16%) 28%, rgb(8 8 11 / 58%) 60%, rgb(8 8 11 / 92%) 100%);
 }
 .contact-ending::after { display: none; }
+
+/* ═════════ No scene-dependent dark overlays over the starfield / planets (they made the planets flash dark when the scene changed) ═════════ */
+.character-stage .character-stage__atmosphere,
+.character-stage[data-character-section] .character-stage__atmosphere {
+  background: radial-gradient(ellipse at 60% 50%, rgb(155 117 169 / 9%), transparent 55%) !important;
+  transition: none;
+}
