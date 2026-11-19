@@ -760,14 +760,19 @@ html[data-vtuber="off"] .char-layer__idle, html[data-vtuber="off"] .char-layer__
   transition: none;
 }
 
-/* ═════════ Soft top edge on the hero picture / video (fades in from the top, combined with the existing round mask) ═════════ */
+/* ═════════ Soft edges on the hero picture / video: long eased fade from the top, a short one on the sides, and a round fade so no rectangle shows ═════════ */
 .char-layer__body {
-  --soft-top: 16%;
-  -webkit-mask-image: linear-gradient(180deg, transparent 0, rgb(0 0 0 / 35%) calc(var(--soft-top) * .5), #000 var(--soft-top)),
-    radial-gradient(ellipse 54% 56% at 50% 46%, #000 var(--mask-in, 52%), rgb(0 0 0 / 55%) calc(var(--mask-in, 52%) + 20%), transparent 100%);
-  mask-image: linear-gradient(180deg, transparent 0, rgb(0 0 0 / 35%) calc(var(--soft-top) * .5), #000 var(--soft-top)),
-    radial-gradient(ellipse 54% 56% at 50% 46%, #000 var(--mask-in, 52%), rgb(0 0 0 / 55%) calc(var(--mask-in, 52%) + 20%), transparent 100%);
-  -webkit-mask-composite: source-in; mask-composite: intersect;
+  --soft-top: 30%;
+  --soft-edge: 10%;
+  -webkit-mask-image:
+    linear-gradient(180deg, transparent 0, rgb(0 0 0 / 6%) calc(var(--soft-top) * .25), rgb(0 0 0 / 30%) calc(var(--soft-top) * .55), rgb(0 0 0 / 70%) calc(var(--soft-top) * .8), #000 var(--soft-top)),
+    linear-gradient(90deg, transparent 0, #000 var(--soft-edge), #000 calc(100% - var(--soft-edge)), transparent 100%),
+    radial-gradient(ellipse closest-side at 50% 50%, #000 62%, rgb(0 0 0 / 60%) 82%, transparent 100%);
+  mask-image:
+    linear-gradient(180deg, transparent 0, rgb(0 0 0 / 6%) calc(var(--soft-top) * .25), rgb(0 0 0 / 30%) calc(var(--soft-top) * .55), rgb(0 0 0 / 70%) calc(var(--soft-top) * .8), #000 var(--soft-top)),
+    linear-gradient(90deg, transparent 0, #000 var(--soft-edge), #000 calc(100% - var(--soft-edge)), transparent 100%),
+    radial-gradient(ellipse closest-side at 50% 50%, #000 62%, rgb(0 0 0 / 60%) 82%, transparent 100%);
+  -webkit-mask-composite: source-in, source-in; mask-composite: intersect, intersect;
 }
 @media (max-width: 899px) {
   .char-layer__body { --soft-top: 20%;
