@@ -2,7 +2,7 @@
  * Applies the visual-editor layout to the live page. Used by the public site and by the editor itself.
  * Geometry (move / scale / rotate) only applies on wide screens so phones keep their own responsive layout.
  */
-import { isDesktop, type ElOverride, type Layout } from '../lib/layout';
+import { isDesktop, type ElOverride, type Layout, type WorkItem } from '../lib/layout';
 import { renderPricing } from './pricing-render';
 import { renderWorks } from './works-render';
 import { renderSkills } from './skills-render';
@@ -80,7 +80,7 @@ export function applyEl(el: HTMLElement, o: ElOverride | undefined, m?: ElOverri
   el.style.display = hidden ? 'none' : '';
 }
 
-export function applyLayout(layout: Layout) {
+export function applyLayout(layout: Layout, legacyWorks: WorkItem[] | null = null) {
   document.querySelectorAll<HTMLElement>('[data-edit]').forEach((el) => applyEl(el, layout.elements[el.dataset.edit!], layout.mobile.elements[el.dataset.edit!]));
   document.querySelectorAll<HTMLElement>('.about-doc').forEach((b) => {
     const url = layout.docs[b.dataset.doc as 'cv' | 'portfolio'] ?? '';
@@ -88,8 +88,8 @@ export function applyLayout(layout: Layout) {
     const hide = !url && !document.documentElement.classList.contains('is-editing');
     if (b.hidden !== hide) b.hidden = hide;
   });
-  renderWorks(layout.works.items, layout.works.collections);
-  renderIllustrations(layout.works.items);
+  renderWorks(layout.works.items ?? legacyWorks, layout.works.collections);
+  renderIllustrations(layout.works.items ?? legacyWorks);
   renderSkills(layout.skills.items);
   renderPricing(layout.pricing.items);
   applyLayerVars(layout);

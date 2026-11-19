@@ -22,7 +22,9 @@ export type Placement = { x?: number; y?: number; scale?: number; rot?: number; 
 export type Fade = { on: boolean; from: number; to: number; min: number; ease: 'smooth' | 'linear' | 'late' };
 export const defaultFade = (): Fade => ({ on: false, from: 20, to: 70, min: 0, ease: 'smooth' });
 export const SECTION_IDS: Record<string, string> = { hero: 'hero', works: 'selected-work', services: 'services', character: 'character', contact: 'contact', skills: 'skills', gallery: 'gallery' };
-export type WorkItem = { title: string; category: string; description: string; image: string; video: string; links: { label: string; url: string }[]; collections?: string[] };
+export type WorkItem = { title: string; category: string; description: string; image: string; video: string; links: { label: string; url: string }[]; collections?: string[];
+  gallery?: { titleVi?: string; descriptionVi?: string; cropX?: number; cropY?: number };
+};
 /** A tool / app in the Skills section. `level` 0–100 draws the proficiency bar; empty = no bar (nothing is claimed). */
 export type SkillItem = { id: string; name: string; category: string; categoryVi?: string; level: number | null; note?: string; noteVi?: string };
 export const defaultSkills = (): SkillItem[] => [

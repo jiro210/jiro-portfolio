@@ -25,7 +25,7 @@ export function startLayoutRuntime(): LayoutRuntime {
       rt.layout = next;
       (window as any).__cosmosCfg = next.cosmos.comets;
       (window as any).__charMotion = next.motion;
-      applyLayout(next);
+      applyLayout(next, rt.legacyWorks);
       const js = next.hero2d.script.js;
       hero.set(next, opts?.script ?? js !== scriptJs);
       scriptJs = js;
@@ -39,6 +39,6 @@ export function startLayoutRuntime(): LayoutRuntime {
       rt.set(normalizeLayout(rows?.[0]?.value), { script: true });
     } catch { rt.set(emptyLayout()); }
   })();
-  window.addEventListener('resize', () => applyLayout(rt.layout));
+  window.addEventListener('resize', () => applyLayout(rt.layout, rt.legacyWorks));
   return rt;
 }

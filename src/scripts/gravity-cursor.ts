@@ -1,13 +1,11 @@
 import { flareGravityWell, readGravityWell } from './gravity-well';
 
 type Point = { x: number; y: number };
-type Flight = { start: number; center: Point; radius: number; angle: number };
-const closeIn = 610;
-const emerge = 725;
-const floor = 1145;
-const bounce = 1590;
-const release = 1770;
-const end = 2040;
+type Flight = { start: number; center: Point; radius: number; angle: number; edge: Point; landing: Point };
+const closeIn = 470;
+const emerge = 555;
+const impact = 800;
+const release = 1230;
 const clamp = (value: number, low = 0, high = 1) => Math.max(low, Math.min(high, value));
 const easeOut = (t: number) => 1 - (1 - t) ** 3;
 const easeIn = (t: number) => t ** 3;
@@ -21,6 +19,19 @@ function crossesHorizon(previous: Point, next: Point, center: Point, radius: num
   return Math.hypot(previous.x + t * dx - center.x, previous.y + t * dy - center.y) <= radius;
 }
 
+function trajectory(center: Point, previousEdge: number) {
+  const direction = (previousEdge + 1 + Math.floor(Math.random() * 2)) % 3;
+  const offset = .3 + Math.random() * .54;
+  const edge = direction === 0 ? { x: 10, y: innerHeight * offset }
+    : direction === 1 ? { x: innerWidth - 10, y: innerHeight * offset }
+    : { x: innerWidth * offset, y: innerHeight - 10 };
+  const landing = {
+    x: innerWidth * (.5 + (direction === 0 ? .12 : direction === 1 ? -.12 : (edge.x < center.x ? .13 : -.13))),
+    y: innerHeight * (.47 + Math.random() * .13),
+  };
+  return { direction, edge, landing };
+}
+
 /** The pointer's drawing can fly, while the OS pointer keeps its normal input coordinates. */
 export function createGravityCursor() {
   let flight: Flight | null = null;
@@ -28,16 +39,19 @@ export function createGravityCursor() {
   let cooldown = 0;
   let armed = true;
   let previous: Point | null = null;
+  let lastEdge = -1;
+  let handoff: { landing: Point; actual: Point; since?: number } | null = null;
   return {
-    cancel() { flight = null; armed = false; previous = null; },
+    cancel() { flight = null; handoff = null; armed = false; previous = null; },
     step(now: number, pointer: Point, velocity: Point, rendered: Point, enabled: boolean, surface: boolean) {
       const well = readGravityWell();
       const dx = well.x - pointer.x, dy = well.y - pointer.y;
       const distance = Math.hypot(dx, dy);
       const near = well.radius ? distance / well.radius : Infinity;
-      if (near > 1.5) armed = true;
+      if (near > 1.5 && !handoff) armed = true;
       if (!enabled || !well.radius || well.y + well.radius < 0) {
         flight = null;
+        handoff = null;
         previous = null;
         return plain(pointer);
       }
@@ -55,19 +69,19 @@ export function createGravityCursor() {
 
       const inner = near <= .99;
       const crossed = previous && near < 2.2 && crossesHorizon(previous, pointer, well, well.radius * .98);
-      if (!flight && surface && armed && now >= cooldown && (inner || crossed)) {
+      if (!flight && !handoff && surface && armed && now >= cooldown && (inner || crossed)) {
         const x = rendered.x - well.x, y = rendered.y - well.y;
-        flight = { start: now, center: { x: well.x, y: well.y }, radius: Math.min(well.radius * 1.38, Math.hypot(x, y)), angle: Math.atan2(y, x) };
+        const { direction, edge, landing } = trajectory(well, lastEdge);
+        lastEdge = direction;
+        flight = { start: now, center: { x: well.x, y: well.y }, radius: Math.min(well.radius * 1.38, Math.hypot(x, y)), angle: Math.atan2(y, x), edge, landing };
         hit = false;
         armed = false;
-        cooldown = now + 3300;
+        cooldown = now + 1750;
       }
       previous = surface ? pointer : null;
       if (flight) {
         const age = now - flight.start;
-        const center = flight.center;
-        const middle = { x: innerWidth / 2, y: innerHeight * .51 };
-        const bottom = { x: middle.x + Math.min(76, innerWidth * .06), y: innerHeight - 25 };
+        const { center, edge, landing } = flight;
         const fixed = { follow: 1, keepTicking: true };
         if (age < closeIn) {
           const k = (age / closeIn) ** 1.75;
@@ -78,26 +92,37 @@ export function createGravityCursor() {
         }
         if (!hit) { flareGravityWell(now); hit = true; }
         if (age < emerge) return { ...fixed, ...center, state: 'caught', scale: .08, rotate: 0, alpha: 0 };
-        if (age < floor) {
-          const k = easeIn((age - emerge) / (floor - emerge));
-          return { ...fixed, state: 'ejected', x: center.x + (bottom.x - center.x) * k,
-            y: center.y + (bottom.y - center.y) * k, scale: .28 + k * .74, rotate: 285 * (1 - k), alpha: clamp((age - emerge) / 100) };
+        if (age < impact) {
+          const p = (age - emerge) / (impact - emerge);
+          const k = 1 - (1 - p) ** 1.45;
+          return { ...fixed, state: 'ejected', x: center.x + (edge.x - center.x) * k,
+            y: center.y + (edge.y - center.y) * k, scale: .74 + k * .48, rotate: 400 * (1 - k), alpha: clamp(p * 7) };
         }
-        if (age < bounce) {
-          const p = (age - floor) / (bounce - floor);
+        if (age < release) {
+          const p = (age - impact) / (release - impact);
           const k = easeOut(p);
-          return { ...fixed, state: 'bouncing', x: bottom.x + (middle.x - bottom.x) * k,
-            y: bottom.y + (middle.y - bottom.y) * k - Math.sin(p * Math.PI) * 19,
-            scale: 1 - .22 * (1 - p) ** 3, rotate: -17 * Math.sin(p * Math.PI), alpha: 1 };
+          const arc = Math.sin(k * Math.PI);
+          const verticalEdge = edge.x < 12 || edge.x > innerWidth - 12;
+          return { ...fixed, state: 'bouncing', x: edge.x + (landing.x - edge.x) * k + (verticalEdge ? 0 : arc * 52),
+            y: edge.y + (landing.y - edge.y) * k - (verticalEdge ? arc * 42 : 0),
+            scale: 1 + .24 * (1 - p) ** 4, rotate: -40 * arc, alpha: 1 };
         }
-        if (age < release) return { ...fixed, ...middle, state: 'bouncing', scale: 1, rotate: 0, alpha: 1 };
-        if (age < end) {
-          const progress = (age - release) / (end - release);
-          const k = easeOut(progress);
-          return { ...fixed, state: 'returning', x: middle.x + (pointer.x - middle.x) * k,
-            y: middle.y + (pointer.y - middle.y) * k, scale: 1, rotate: 0, alpha: 1 };
-        }
+        handoff = { landing, actual: { ...pointer } };
         flight = null;
+      }
+      if (handoff) {
+        const floating = {
+          x: clamp(handoff.landing.x + pointer.x - handoff.actual.x, 8, innerWidth - 8),
+          y: clamp(handoff.landing.y + pointer.y - handoff.actual.y, 8, innerHeight - 8),
+        };
+        // Wait for actual movement away from the disk. Crossfade rather than tracing a path back toward it.
+        const moved = Math.hypot(pointer.x - handoff.actual.x, pointer.y - handoff.actual.y);
+        if (near < 1.7) handoff.since = undefined;
+        else if (handoff.since === undefined && (moved > 8 || !surface)) handoff.since = now;
+        const p = handoff.since === undefined ? 0 : clamp((now - handoff.since) / 200);
+        if (p < 1) return { ...plain(p < .5 ? floating : pointer), follow: 1,
+          state: 'recovering', alpha: Math.abs(1 - 2 * p), keepTicking: handoff.since !== undefined };
+        handoff = null;
       }
       if (!surface || now < cooldown || !proximity) return plain(pointer);
       const wobble = 8 * proximity * proximity;

@@ -106,3 +106,7 @@ html.ed-modal { overscroll-behavior: none; }
 .ed-index__group summary { padding:11px 12px; cursor:pointer; font-weight:600; }
 .ed-index__group .ed-list { display:grid; gap:5px; padding:0 10px 10px; }
 .ed-rig-layer { padding-block:7px; border-bottom:1px solid #66557865; }
+.ed-gallery__preview { display: block; width: 100%; max-height: 140px; object-fit: contain; background: #0d0d16; }
+.ed-gallery__actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.ed-gallery .ed-list { max-height: 180px; overflow-y: auto; }
+.ed-gallery .ed-list button.is-on { border-color: #b897ef; }

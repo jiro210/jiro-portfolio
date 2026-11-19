@@ -78,4 +78,4 @@ Use docs/character-integration.md. The scene is named characterScene, the camera
 This public frontend can be built as static output with Astro. A production enquiry database, owner-only admin, uploads, AI tools and notification workflows still require a backend phase. Keep service-role and AI keys on the server only. No backend/API secret is currently required by the site.
 ## Earth imagery
 
-The Earth surface uses the [Blue Marble Next Generation dataset](https://svs.gsfc.nasa.gov/3487/) from NASA Goddard Space Flight Center Scientific Visualization Studio, Reto Stöckli and NASA Earth Observatory. The 4096 × 2048 map is encoded as WebP, with a 2048 × 1024 variant for lower power devices.
+The visible face of Earth uses the reference image supplied by Jiro, projected onto the globe. The portions outside that projection use a 2048 × 1024 WebP of the [Blue Marble Next Generation dataset](https://svs.gsfc.nasa.gov/3487/) from NASA Goddard Space Flight Center Scientific Visualization Studio, Reto Stöckli and NASA Earth Observatory.

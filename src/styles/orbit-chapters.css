@@ -32,7 +32,7 @@
 #gallery .section-heading { margin-bottom: clamp(20px, 4vw, 45px); }
 #gallery .gallery { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: clamp(6px, 1vw, 15px);
   padding: clamp(8px, 1.2vw, 17px); border: 1px solid #c7b8e339; background: #161323ab; align-content: start; }
-#gallery .gallery[hidden], #gallery .gallery-pagination[hidden] { display: none; }
+#gallery .gallery[hidden], #gallery .gallery-pagination[hidden], #gallery .gallery-filters[hidden] { display: none; }
 #gallery .gallery__item { grid-column: span 3; border-radius: 0; transform: none; aspect-ratio: 16 / 9; background: #151023; }
 #gallery .gallery__item img { height: 100%; object-fit: cover; }
 #gallery .gallery[data-featured="true"] .gallery__item:nth-child(1) { grid-column: span 8; grid-row: span 2; aspect-ratio: auto; }
@@ -40,9 +40,33 @@
 #gallery .gallery[data-featured="true"] .gallery__item:nth-child(3) { grid-column: span 4; }
 #gallery .gallery[data-featured="false"] .gallery__item { grid-column: span 6; }
 #gallery .gallery[data-single="true"] .gallery__item { grid-column: 1 / -1; max-height: 62vh; }
-.gallery-pagination { display: flex; justify-content: flex-end; align-items: center; gap: 10px; padding: 15px 0; }
-.gallery-pagination button { min-width: 42px; min-height: 40px; border: 1px solid #c7b8e35c; color: #eee3fa; background: #1c17299c; cursor: pointer; }
+.gallery-filters { display: flex; flex-wrap: wrap; gap: 7px; margin: 0 0 16px; }
+.gallery-filters button, .gallery-pagination button {
+  min-width: 39px; min-height: 39px; padding-inline: 8px; color: #d5c9e6; background: #110d1c;
+  border: 1px solid #b6a2d34a; cursor: pointer;
+}
+.gallery-filters button { padding-inline: 15px; }
+.gallery-pagination { display: flex; justify-content: center; align-items: center; gap: clamp(3px, 1vw, 10px); padding: 22px 0; }
+.gallery-pagination button[aria-current="page"], .gallery-filters button[aria-pressed="true"] {
+  border-color: #d6c3f2; color: #0d0915; background: #d6c3f2;
+}
 .gallery-pagination button:disabled { opacity: .4; cursor: default; }
+.brand-signature {
+  display: inline-flex; align-items: center; gap: .65em;
+  font: 650 clamp(16px, 2.3vw, 26px)/1 "Inter Variable", Inter, sans-serif;
+  letter-spacing: .32em; color: #efe8f4;
+}
+.brand-signature i { position: relative; width: .8em; height: .8em; }
+.brand-signature i::before, .brand-signature i::after {
+  content: ""; position: absolute; border-radius: 50%;
+}
+.brand-signature i::before { inset: .08em -.05em; border: 1px solid #a296b6; rotate: -44deg; scale: 1 .63; }
+.brand-signature i::after { width: .19em; height: .19em; top: .1em; right: .03em; background: #e2d4f3; }
+.site-footer .brand-signature { font-size: 17px; }
+.footer-discipline { margin: 14px 0 5px; color: #aaa2b7; font-size: 11px; }
+.footer-project { display: inline-flex; align-items: center; gap: .75em; font: 400 27px/1.2 var(--display); color: #f3e8f9; }
+.footer-project span { font: 400 13px/1 "Inter Variable", sans-serif; color: #c1a7e8; }
+.footer-project:hover { color: #cdb2f5; }
 
 dialog.gallery-viewer { inset: 0; position: fixed; max-height: 95dvh; max-width: min(94vw, 1240px); padding: 0; margin: auto; border: 1px solid #ad99d166; background: #100d18; color: #f3ebf9; }
 dialog.gallery-viewer::backdrop { background: #06050bef; }

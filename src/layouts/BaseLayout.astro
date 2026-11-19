@@ -55,7 +55,7 @@ const navItems = [
     <header class="site-header frame">
       <nav class="nav" aria-label={locale === 'vi' ? 'Điều hướng chính' : 'Main navigation'}>
         <a class="brand" href={localizedHref('/')} aria-label="@jiro portfolio home">
-          <span class="brand-word">Jiro<i>.</i></span>
+          <span class="brand-signature"><i aria-hidden="true"></i>JIRO</span>
         </a>
         <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="primary-navigation"><span>{locale === 'vi' ? 'Điều hướng' : 'Menu'}</span><span aria-hidden="true">+</span></button>
         <div class="nav-links" id="primary-navigation">
@@ -77,8 +77,9 @@ const navItems = [
     <footer class="site-footer frame">
       <div class="footer-top">
         <div>
-          <a class="brand" href={localizedHref('/')} aria-label="@jiro portfolio home"><span class="brand-word">Jiro<i>.</i></span></a>
-          <p class="footer-statement">{locale === 'vi' ? <span class="fragment">Tạo nên thứ<br />đáng để ngắm nhìn.</span> : <span class="fragment">Make something<br />worth looking at.</span>}</p>
+          <a class="brand" href={localizedHref('/')} aria-label="@jiro portfolio home"><span class="brand-signature"><i aria-hidden="true"></i>JIRO</span></a>
+          <p class="footer-discipline">3D Art · Animation · Cinematic</p>
+          <a class="footer-project" href={localizedHref('/contact')}>{locale === 'vi' ? 'Bắt đầu dự án' : 'Start a project'} <span aria-hidden="true">↗</span></a>
         </div>
         <div class="footer-links" aria-label={locale === 'vi' ? 'Liên kết cuối trang' : 'Footer links'}>
           <a href={localizedHref('/#hero')}>{locale === 'vi' ? 'Trang chủ' : 'Home'}</a><a href={localizedHref('/#services')}>{locale === 'vi' ? 'Dịch vụ & Báo giá' : 'Services & Pricing'}</a><a href={localizedHref('/contact')}>{locale === 'vi' ? 'Liên hệ' : 'Contact'}</a><a href={localizedHref('/privacy')}>{locale === 'vi' ? 'Quyền riêng tư' : 'Privacy'}</a>

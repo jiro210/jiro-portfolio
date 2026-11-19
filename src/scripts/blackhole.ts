@@ -93,14 +93,30 @@ export function mountBlackHole(canvas: HTMLCanvasElement) {
   const resolution = uniform('uRes'), center = uniform('uHC'), pointer = uniform('uMouse');
   const radiusUniform = uniform('uR0'), timeUniform = uniform('uTime'), hoverUniform = uniform('uHover'), pulseUniform = uniform('uPulse');
   let dpr = 1, width = 1, height = 1, radius = 100;
+  let left = 0, top = 0;
   let mouseX = -1000, mouseY = -1000, hover = 0;
   let visible = true, raf = 0, elapsed = 0, lastFrame = 0;
   const colors = ['#b9eaff', '#ba96ff', '#f9c2ff', '#ffdaca'];
-  const particles = Array.from({ length: innerWidth < 760 ? 86 : 190 }, (_, index) => ({
+  const glows = colors.map((color) => {
+    const sprite = document.createElement('canvas');
+    sprite.width = sprite.height = 24;
+    const ink = sprite.getContext('2d');
+    if (ink) {
+      const fade = ink.createRadialGradient(12, 12, 0, 12, 12, 12);
+      fade.addColorStop(0, '#fff6ff');
+      fade.addColorStop(.16, color);
+      fade.addColorStop(.38, color + '64');
+      fade.addColorStop(1, color + '00');
+      ink.fillStyle = fade;
+      ink.fillRect(0, 0, 24, 24);
+    }
+    return sprite;
+  });
+  const particles = Array.from({ length: innerWidth < 760 ? 56 : 122 }, (_, index) => ({
     phase: Math.random(), angle: index < 36 ? .35 + Math.random() * 2.4 : Math.random() * Math.PI * 2,
     start: 1.5 + Math.random() * 3.4, speed: .15 + Math.random() * .22,
     size: .42 + Math.pow(Math.random(), 2) * 1.68, brightness: .40 + Math.random() * .60,
-    swirl: 1.75 + Math.random() * 1.25, flat: .64 + Math.random() * .27, color: colors[index % colors.length],
+    swirl: 1.75 + Math.random() * 1.25, flat: .64 + Math.random() * .27, tone: index % colors.length,
   }));
   const point = (p: typeof particles[number], life: number) => {
     const r = .60 + (p.start - .60) * (1 - Math.pow(life, 1.9));
@@ -119,51 +135,54 @@ export function mountBlackHole(canvas: HTMLCanvasElement) {
       const opacity = fade * p.brightness;
       const [x, y] = point(p, life), [px, py] = point(p, Math.max(0, life - .01 - life * .023));
       if (y < -15 || x < -15 || x > width + 15 || y > height + 15) continue;
-      ctx.strokeStyle = p.color;
-      ctx.shadowColor = ctx.strokeStyle;
-      ctx.shadowBlur = 3 + (1 - life) * 7;
+      ctx.strokeStyle = colors[p.tone];
       ctx.globalAlpha = opacity * .55;
       ctx.lineWidth = p.size * (2.8 - life);
       ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(x, y); ctx.stroke();
       ctx.globalAlpha = opacity * .88;
-      ctx.fillStyle = life > .6 ? '#fcf2ff' : p.color;
-      ctx.beginPath(); ctx.arc(x, y, p.size * (.45 + life * .45), 0, Math.PI * 2); ctx.fill();
+      const glow = 1.2 + p.size * (2.1 + life);
+      ctx.drawImage(glows[p.tone], x - glow, y - glow, glow * 2, glow * 2);
     }
     ctx.globalAlpha = 1;
-    ctx.shadowBlur = 0;
   };
   function frame(now: number) {
     raf = 0;
     if (!visible || document.hidden) return;
+    const reduced = isCosmicMotionReduced();
+    if (!reduced && lastFrame && now - lastFrame < 30) {
+      raf = requestAnimationFrame(frame);
+      return;
+    }
     const dt = lastFrame ? Math.min(.05, (now - lastFrame) / 1000) : 0;
     elapsed += dt;
     lastFrame = now;
-    const pulse = isCosmicMotionReduced() ? 0 : gravityFlare(now);
+    const pulse = reduced ? 0 : gravityFlare(now);
     const distance = Math.hypot(mouseX - width / 2, mouseY + radius * .23);
-    hover += ((isCosmicMotionReduced() ? 0 : Math.max(0, 1 - distance / (radius * 3))) - hover) * .07;
+    hover = reduced ? 0 : hover + (Math.max(0, 1 - distance / (radius * 3)) - hover) * .13;
     if (gl && usable) {
       gl.uniform2f(resolution, canvas.width, canvas.height);
       gl.uniform2f(center, width * dpr / 2, -radius * .23 * dpr);
       gl.uniform2f(pointer, mouseX * dpr, mouseY * dpr);
       gl.uniform1f(radiusUniform, radius * dpr);
-      gl.uniform1f(timeUniform, isCosmicMotionReduced() ? 0 : elapsed);
+      gl.uniform1f(timeUniform, reduced ? 0 : elapsed);
       gl.uniform1f(hoverUniform, hover);
       gl.uniform1f(pulseUniform, pulse);
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
     drawParticles(dt, pulse);
-    if (!isCosmicMotionReduced()) raf = requestAnimationFrame(frame);
+    if (!reduced) raf = requestAnimationFrame(frame);
   }
   const kick = () => { if (!raf && visible && !document.hidden) { lastFrame = 0; raf = requestAnimationFrame(frame); } };
   const resize = () => {
     const bounds = canvas.getBoundingClientRect();
+    left = bounds.left; top = bounds.top;
     width = Math.max(1, bounds.width);
     height = Math.max(1, bounds.height);
     radius = Math.min(134, Math.max(59, width * .113));
     setGravityWell(bounds, radius);
     canvas.style.setProperty('--horizon', radius + 'px');
-    dpr = Math.min(devicePixelRatio || 1, 1.35);
+    dpr = Math.min(devicePixelRatio || 1, innerWidth < 760 ? .9 : 1.1);
     canvas.width = trails.width = Math.round(width * dpr);
     canvas.height = trails.height = Math.round(height * dpr);
     gl?.viewport(0, 0, canvas.width, canvas.height);
@@ -173,8 +192,7 @@ export function mountBlackHole(canvas: HTMLCanvasElement) {
   canvas.classList.toggle('is-fallback', !usable);
   addEventListener('pointermove', (event) => {
     if (event.pointerType === 'touch') return;
-    const box = canvas.getBoundingClientRect();
-    mouseX = event.clientX - box.left; mouseY = event.clientY - box.top;
+    mouseX = event.clientX - left; mouseY = event.clientY - top;
   }, { passive: true });
   document.addEventListener('pointerleave', () => { mouseX = mouseY = -1000; });
   addEventListener('resize', resize, { passive: true });

@@ -22,7 +22,7 @@ export async function mountAmbientScene(root: HTMLElement): Promise<() => void> 
     }
 
     renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: !lowPower, powerPreference: 'low-power' });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, lowPower ? 1 : 1.35));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, lowPower ? .85 : 1));
     const initialBounds = root.getBoundingClientRect();
     const initialWidth = Math.max(1, initialBounds.width);
     const initialHeight = Math.max(1, initialBounds.height);
@@ -126,7 +126,7 @@ export async function mountAmbientScene(root: HTMLElement): Promise<() => void> 
     let previousTime = 0;
     render = (now: number) => {
       if (!renderer || document.hidden) return;
-      if (lowPower && now - previousTime < 33) {
+      if (now - previousTime < (lowPower ? 46 : 32)) {
         raf = window.requestAnimationFrame(render);
         return;
       }

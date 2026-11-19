@@ -25,12 +25,10 @@ const NOISE = /* glsl */ `
     return mix(mix(mix(h31(i+vec3(0,0,0)),h31(i+vec3(1,0,0)),f.x), mix(h31(i+vec3(0,1,0)),h31(i+vec3(1,1,0)),f.x),f.y),
                mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x), mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x),f.y),f.z); }
   float fbm(vec3 p){ float a = 0.5, v = 0.0; for (int i = 0; i < 5; i++) { v += a * n3(p); p *= 2.03; a *= 0.5; } return v; }
-  float crat(vec3 p){ float c = 0.0;
-    for (int o = 0; o < 3; o++) { vec3 q = p * (9.0 + float(o) * 9.0); vec3 id = floor(q); vec3 f = fract(q); float best = 1.5;
+  float crat(vec3 p){ vec3 q = p * 9.0; vec3 id = floor(q); vec3 f = fract(q); float best = 1.5;
       for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++) { vec3 g = vec3(float(x), float(y), float(z)); vec3 off = vec3(h31(id + g), h31(id + g + 7.3), h31(id + g + 13.1)); best = min(best, length(g + off - f)); }
       float rim = smoothstep(0.28, 0.4, best) - smoothstep(0.4, 0.6, best); float bowl = 1.0 - smoothstep(0.0, 0.34, best);
-      c += (rim * 0.55 - bowl * 0.6) / (1.0 + float(o) * 0.9); }
-    return c; }
+      return rim * 0.55 - bowl * 0.6; }
 `;
 
 const VERT = /* glsl */ `
@@ -62,8 +60,8 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
   const loader = new THREE.TextureLoader();
   const seg = weak ? 48 : 96;
 
-  const tex = (file: string, mipmaps = false) => {
-    const t = loader.load(base + file);
+  const tex = (file: string, mipmaps = false, loaded?: () => void) => {
+    const t = loader.load(base + file, loaded);
     t.colorSpace = THREE.NoColorSpace;            // the shaders work directly in display space
     t.minFilter = mipmaps ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter;
     t.magFilter = THREE.LinearFilter;
@@ -75,22 +73,38 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
   const common = () => ({ uLight: { value: L }, uRot: { value: 0 }, uExposure: { value: 1 } });
 
   /* ── Earth ── */
+  const referenceReady = { value: 0 };
+  const reference = tex('earth-reference.webp', true, () => { referenceReady.value = 1; });
+  reference.wrapS = THREE.ClampToEdgeWrapping;
   const earthMat = new THREE.ShaderMaterial({
     uniforms: {
       ...common(),
       uLight: { value: new THREE.Vector3(-.43, .84, .31).normalize() },
-      uDay: { value: tex(weak ? 'earth-blue-marble-2k.webp' : 'earth-blue-marble-4k.webp', true) },
+      uDay: { value: tex('earth-blue-marble-2k.webp', true) },
       uNight: { value: tex('earth-night.png') },
       uSpec: { value: tex('earth-spec.jpg') },
       uClouds: { value: tex('earth-clouds.png', true) },
       uCloudRot: { value: 0 },
+      uReference: { value: reference },
+      uReferenceReady: referenceReady,
+      uReferenceTurn: { value: 0 },
     },
     vertexShader: VERT,
     fragmentShader: /* glsl */ `
       uniform sampler2D uDay; uniform sampler2D uNight; uniform sampler2D uSpec; uniform sampler2D uClouds;
       uniform vec3 uLight; uniform float uRot, uCloudRot, uExposure;
+      uniform sampler2D uReference; uniform float uReferenceReady, uReferenceTurn;
       varying vec3 vP; varying vec3 vN; ${UV}
       void main(){
+        // Project the supplied reference onto the visible side. Outside its frame the globe uses satellite maps.
+        float s = sin(uReferenceTurn), c = cos(uReferenceTurn);
+        vec3 photo = normalize(vP);
+        photo.xz = mat2(c, -s, s, c) * photo.xz;
+        vec2 plate = (vec2(1394.0, 1276.0) + vec2(photo.x, -photo.y) * 1010.0) / vec2(2100.0, 1575.0);
+        float border = min(min(plate.x, 1.0 - plate.x), min(plate.y, 1.0 - plate.y));
+        float mask = smoothstep(.005, .095, border) * smoothstep(-.23, -.04, photo.z) * uReferenceReady;
+        vec3 referenceColor = texture2D(uReference, vec2(plate.x, 1.0 - plate.y)).rgb * vec3(.94, .97, 1.0);
+        if (mask > .998) { gl_FragColor = vec4(referenceColor * uExposure, 1.0); return; }
         vec3 n = normalize(vN); vec3 V = vec3(0.0, 0.0, 1.0);
         // Equirectangular map, latitude and longitude from the tilted globe.
         vec3 sphere = normalize(vP);
@@ -120,7 +134,7 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
         float fr = pow(1.0 - max(dot(n, V), 0.0), 4.7);
         col += vec3(.10, .48, .91) * fr * (.045 + .69 * lit);
         col += vec3(.33, .69, 1.0) * pow(max(fr, 0.0), 2.3) * lit * .24;
-        gl_FragColor = vec4(col * uExposure, 1.0);
+        gl_FragColor = vec4(mix(col, referenceColor, mask) * uExposure, 1.0);
       }`,
   });
   const glowMat = (color: string, k: number) => new THREE.ShaderMaterial({
@@ -247,6 +261,7 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
   const update: Solar['update'] = (dt, t, reduced) => {
     if (!reduced) cloudRotation = (cloudRotation + dt * .0066) % 1;
     earthMat.uniforms.uCloudRot.value = cloudRotation;
+    earthMat.uniforms.uReferenceTurn.value = Math.sin(t * .19) * .095;
     elapsed = reduced ? duration : Math.min(duration, elapsed + dt);
     const layout = elapsed < duration && transfer ? transfer(elapsed / duration) : {
       earth: { ...destination.earth }, moon: { ...destination.moon }, mars: { ...destination.mars },

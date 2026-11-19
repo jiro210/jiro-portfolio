@@ -19,6 +19,7 @@ if (el && fine) {
   const interactive = 'a, button, [role="button"], input, textarea, select, [data-character-turntable]';
   const protectedSurface = interactive + ', dialog, [aria-modal="true"], .ed-ui, [contenteditable]';
   const editMode = new URLSearchParams(location.search).get('edit') === '1';
+  if (editMode) el.hidden = true;
   const gravity = createGravityCursor();
   let canPull = false;
   let cursorFrame = 0;
@@ -46,7 +47,7 @@ if (el && fine) {
     document.body.append(canvas);
     ctx = canvas.getContext('2d');
     const size = () => {
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      dpr = Math.min(window.devicePixelRatio || 1, 1);
       canvas!.width = Math.round(window.innerWidth * dpr);
       canvas!.height = Math.round(window.innerHeight * dpr);
     };
@@ -94,8 +95,6 @@ if (el && fine) {
       ctx.translate(s.x, s.y);
       ctx.rotate(s.rot);
       ctx.globalAlpha = fade;
-      ctx.shadowColor = `hsla(${s.hue}, 80%, 80%, ${fade})`;
-      ctx.shadowBlur = 12;
       ctx.fillStyle = `hsl(${s.hue}, 70%, 92%)`;
       star(ctx, s.size * (1 - k * 0.55));
       ctx.restore();
@@ -103,7 +102,7 @@ if (el && fine) {
   };
 
   const trailTick = (now: number) => {
-    drawTrail(now);
+    if (!lastFrame || now - lastFrame >= 28) drawTrail(now);
     if (stars.length) trailRaf = requestAnimationFrame(trailTick);
     else { trailRaf = 0; lastFrame = 0; }
   };
@@ -112,7 +111,7 @@ if (el && fine) {
     if (isCosmicMotionReduced()) return;
     startTrail();
     const now = performance.now();
-    const n = Math.min(4, 2 + Math.floor(speed * 1.5));
+    const n = Math.min(3, 1 + Math.floor(speed * 1.2));
     for (let i = 0; i < n; i += 1) {
       stars.push({
         x: cx + (Math.random() - 0.5) * 6,
@@ -126,7 +125,7 @@ if (el && fine) {
         hue: 250 + Math.random() * 40,
       });
     }
-    if (stars.length > 140) stars.splice(0, stars.length - 140);
+    if (stars.length > 44) stars.splice(0, stars.length - 44);
     if (!trailRaf) trailRaf = requestAnimationFrame(trailTick);
   };
 
@@ -147,7 +146,7 @@ if (el && fine) {
   };
 
   window.addEventListener('pointermove', (event) => {
-    if (event.pointerType === 'touch') return;
+    if (event.pointerType === 'touch' || editMode) return;
     const now = performance.now();
     const dt = Math.max(1, now - lastMove);
     lastMove = now;

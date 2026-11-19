@@ -1,0 +1,115 @@
+import { GALLERY_COLLECTION_ID, type WorkItem } from '../lib/layout';
+import { normalizeUrl } from '../lib/url';
+import { locale } from '../scripts/layout-apply';
+import type { Ctx } from './ctx';
+import { el } from './dom';
+import { button, dropZone, hint, rangeField, section, textField } from './fields';
+
+const types = ['image/jpeg', 'image/png', 'image/webp', 'image/avif'];
+const inGallery = (item: WorkItem) => item.collections?.includes(GALLERY_COLLECTION_ID);
+
+function validate(file: File) {
+  if (!types.includes(file.type)) throw new Error('Use a JPG, PNG, WebP or AVIF image.');
+  if (!file.size || file.size > 50_000_000) throw new Error('Each image must be between 1 byte and 50 MB.');
+}
+
+export function galleryPanel(ctx: Ctx, index: number, editGrid: () => void) {
+  const t = (en: string, vi: string) => locale() === 'vi' ? vi : en;
+  const seed = ctx.seedWorks();
+  const read = () => ctx.layout.works.items ?? seed;
+  const indices = read().flatMap((item, i) => item && inGallery(item) ? [i] : []);
+  const active = indices.includes(index) ? index : (indices[0] ?? -1);
+  const item = read()[active];
+  const select = (i: number) => ctx.select({ kind: 'gallery', index: i });
+  const accept = types.join(',');
+  const update = (name: string, change: (item: WorkItem) => void) => ctx.commit((layout) => {
+    const works = layout.works.items ??= seed;
+    change(works[active]);
+  }, { coalesce: `gallery-${active}-${name}` });
+  const doUpload = async (file: File) => {
+    validate(file);
+    return ctx.upload(file, 'gallery', (p) => ctx.status(`${t('Uploading', 'Đang tải')} ${file.name} · ${Math.round(p * 100)}%`));
+  };
+  const add = async (files: File[]) => {
+    let added = -1;
+    let error = '';
+    try {
+      files.forEach(validate);
+      for (const file of files) {
+        const image = await doUpload(file);
+        ctx.commit((layout) => {
+          const works = layout.works.items ??= seed;
+          added = works.push({ title: file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' '),
+            category: '', description: '', image, video: '', links: [], collections: [GALLERY_COLLECTION_ID] }) - 1;
+        }, { coalesce: 'gallery-import' });
+      }
+    } catch (e) { error = (e as Error).message; }
+    if (added >= 0) select(added);
+    ctx.status(error || t('Images added. Save to publish.', 'Đã thêm ảnh. Bấm Save để xuất bản.'), !!error);
+  };
+  const importBox = dropZone({ accept, multiple: true, title: t('Add images', 'Thêm ảnh'),
+    sub: 'JPG · PNG · WebP · AVIF · 50 MB', onFiles: (files) => void add(files) });
+  const list = el('div', { class: 'ed-list' }, ...indices.map((i, position) => {
+    const control = button(`${position + 1}. ${read()[i].title || t('Untitled', 'Chưa có tên')}`, () => select(i), i === active ? 'is-on' : '');
+    control.setAttribute('aria-pressed', String(i === active));
+    return control;
+  }));
+  const layoutTools = () => button(t('Move or scale the grid', 'Di chuyển hoặc đổi kích thước lưới'), editGrid);
+  const panel = el('div', { class: 'ed-panel ed-gallery' },
+    section(t('Library', 'Thư viện ảnh'), importBox, indices.length ? list : hint(t('Add your first image to begin.', 'Thêm ảnh đầu tiên để bắt đầu.')), indices.length ? layoutTools() : null));
+  if (!item) return panel;
+
+  const position = indices.indexOf(active);
+  const reorder = (next: number) => {
+    if (next < 0 || next >= indices.length || next === position) return;
+    const galleryItems = indices.map((i) => read()[i]);
+    galleryItems.splice(position, 1);
+    galleryItems.splice(next, 0, item);
+    ctx.commit((layout) => {
+      const works = layout.works.items ??= seed;
+      indices.forEach((i, n) => { works[i] = galleryItems[n]; });
+    });
+    select(indices[next]);
+  };
+  const replace = async ([file]: File[]) => {
+    try {
+      const image = await doUpload(file);
+      const current = read().indexOf(item);
+      if (current < 0) throw new Error('This item changed during upload. Select it again.');
+      ctx.commit((layout) => { (layout.works.items ??= seed)[current].image = image; });
+      ctx.rerender();
+      ctx.status(t('Image replaced. Save to publish.', 'Đã thay ảnh. Bấm Save để xuất bản.'));
+    } catch (e) { ctx.status((e as Error).message, true); }
+  };
+  const remove = () => {
+    ctx.commit((layout) => {
+      const works = layout.works.items ??= seed;
+      const other = (works[active].collections ?? []).filter((id) => id !== GALLERY_COLLECTION_ID);
+      if (other.length) works[active].collections = other;
+      else works.splice(active, 1);
+    });
+    select(-1);
+  };
+  const crop = (key: 'cropX' | 'cropY', label: string) => rangeField(label, item.gallery?.[key] ?? 50,
+    (value) => update(key, (work) => { (work.gallery ??= {})[key] = value; }), { min: 0, max: 100, step: 1 }, (n) => n + '%');
+  const imageUrl = normalizeUrl(item.image || '');
+  const preview = /^https?:\/\//i.test(imageUrl) ? el('img', { class: 'ed-gallery__preview', src: imageUrl, alt: item.title }) : null;
+  const up = button(t('Earlier', 'Chuyển lên'), () => reorder(position - 1));
+  const down = button(t('Later', 'Chuyển xuống'), () => reorder(position + 1));
+  const feature = button(t('Make featured', 'Đưa lên đầu'), () => reorder(0));
+  up.disabled = feature.disabled = position === 0;
+  down.disabled = position === indices.length - 1;
+  panel.append(
+    section(t('Image and position', 'Ảnh và vị trí'), preview,
+      dropZone({ accept, title: t('Replace image', 'Thay ảnh'), sub: 'JPG · PNG · WebP · AVIF', onFiles: (files) => void replace(files) }),
+      crop('cropX', t('Horizontal focus', 'Điểm lấy nét ngang')), crop('cropY', t('Vertical focus', 'Điểm lấy nét dọc')),
+      el('div', { class: 'ed-gallery__actions' }, up, down, feature)),
+    section(t('Artwork details', 'Thông tin tác phẩm'),
+      textField(t('Title (EN)', 'Tên (EN)'), item.title, (v) => update('title', (w) => { w.title = v; })),
+      textField(t('Title (VI)', 'Tên (VI)'), item.gallery?.titleVi ?? '', (v) => update('title-vi', (w) => { (w.gallery ??= {}).titleVi = v; })),
+      textField(t('Category', 'Danh mục'), item.category, (v) => update('category', (w) => { w.category = v; })),
+      textField(t('Caption (EN)', 'Chú thích (EN)'), item.description, (v) => update('description', (w) => { w.description = v; }), { max: 400 }),
+      textField(t('Caption (VI)', 'Chú thích (VI)'), item.gallery?.descriptionVi ?? '', (v) => update('description-vi', (w) => { (w.gallery ??= {}).descriptionVi = v; }), { max: 400 }),
+      button(t('Remove from Gallery', 'Gỡ khỏi thư viện'), remove)));
+  return panel;
+}

@@ -7,6 +7,7 @@ const pageSize = 7;
 const vi = document.documentElement.lang === 'vi';
 let last = '';
 let page = 0;
+let category = '';
 
 function button(text: string, label: string, action: () => void) {
   const control = document.createElement('button');
@@ -57,22 +58,45 @@ function lightbox(items: WorkItem[], initial: number, trigger: HTMLElement) {
 export function renderIllustrations(works: WorkItem[] | null) {
   const grid = document.querySelector<HTMLElement>('[data-gallery]');
   const pagination = document.querySelector<HTMLElement>('[data-gallery-pages]');
+  const filters = document.querySelector<HTMLElement>('[data-gallery-filters]');
   const empty = document.querySelector<HTMLElement>('[data-gallery-empty]');
-  if (!grid || !pagination || !empty) return;
-  const items = (works ?? []).filter((work) => work && isIllustration(work))
-    .map((work) => ({ ...work, image: normalizeUrl(work.image || '') }))
+  if (!grid || !pagination || !filters || !empty) return;
+  const all = (works ?? []).flatMap((work, originalIndex) => work && isIllustration(work) ? [{
+    ...work, originalIndex, category: work.category?.trim() || '',
+    title: (vi && work.gallery?.titleVi) || work.title,
+    description: (vi && work.gallery?.descriptionVi) || work.description,
+    image: normalizeUrl(work.image || ''),
+  }] : [])
     .filter((work) => /^https?:\/\//i.test(work.image));
-  const key = JSON.stringify(items.map(({ title, image, description }) => [title, image, description]));
+  const key = JSON.stringify(all);
   if (key === last) return;
-  if (key !== '[]') page = Math.min(page, Math.ceil(items.length / pageSize) - 1);
-  else page = 0;
   last = key;
-  grid.hidden = !items.length;
-  empty.hidden = !!items.length;
-  const pageCount = Math.ceil(items.length / pageSize);
-  pagination.hidden = pageCount <= 1;
+  const categories = [...new Set(all.map((item) => item.category).filter(Boolean))];
+  if (!categories.includes(category)) category = '';
+  grid.hidden = !all.length;
+  empty.hidden = !!all.length;
+  filters.hidden = !categories.length || categories.length === 1 && all.every((item) => item.category);
+
+  function renderFilters() {
+    filters!.replaceChildren(...['', ...categories].map((name) => {
+      const label = name || (vi ? 'Tất cả' : 'All');
+      const control = button(label, label, () => {
+        category = name;
+        page = 0;
+        render();
+        renderFilters();
+        filters!.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus();
+      });
+      control.setAttribute('aria-pressed', String(name === category));
+      return control;
+    }));
+  }
 
   function render(focus = false) {
+    const items = category ? all.filter((item) => item.category === category) : all;
+    const pageCount = Math.ceil(items.length / pageSize);
+    page = Math.max(0, Math.min(page, pageCount - 1));
+    pagination!.hidden = pageCount <= 1;
     const offset = page * pageSize;
     const visible = items.slice(offset, offset + pageSize);
     grid!.dataset.featured = String(visible.length >= 3);
@@ -80,11 +104,14 @@ export function renderIllustrations(works: WorkItem[] | null) {
     grid!.replaceChildren(...visible.map((item, index) => {
       const tile = button('', item.title || (vi ? 'Xem ảnh' : 'View artwork'), () => lightbox(items, offset + index, tile));
       tile.className = 'gallery__item';
+      tile.dataset.galleryEditIndex = String(item.originalIndex);
       const img = document.createElement('img');
       img.src = item.image;
       img.alt = '';
-      img.loading = index < 3 ? 'eager' : 'lazy';
+      img.loading = index === 0 ? 'eager' : 'lazy';
       img.decoding = 'async';
+      const focal = (value: number | undefined) => Number.isFinite(value) ? Math.min(100, Math.max(0, value!)) : 50;
+      img.style.objectPosition = `${focal(item.gallery?.cropX)}% ${focal(item.gallery?.cropY)}%`;
       const title = document.createElement('span');
       title.className = 'gallery__cap';
       title.textContent = item.title;
@@ -96,14 +123,19 @@ export function renderIllustrations(works: WorkItem[] | null) {
     const next = button('›', vi ? 'Trang sau' : 'Next page', () => jump(page + 1));
     previous.disabled = page === 0;
     next.disabled = page >= pageCount - 1;
-    const count = document.createElement('span');
-    count.setAttribute('aria-live', 'polite');
-    count.textContent = `${page + 1} / ${pageCount}`;
-    pagination!.replaceChildren(previous, count, next);
+    const first = Math.min(Math.max(0, page - 2), Math.max(0, pageCount - 5));
+    const numbers = Array.from({ length: Math.min(pageCount, 5) }, (_, i) => {
+      const index = first + i;
+      const control = button(String(index + 1).padStart(2, '0'), `${vi ? 'Trang' : 'Page'} ${index + 1}`, () => jump(index));
+      if (index === page) control.setAttribute('aria-current', 'page');
+      return control;
+    });
+    pagination!.replaceChildren(previous, ...numbers, next);
     if (focus) {
       grid!.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
       grid!.querySelector('button')?.focus({ preventScroll: true });
     }
   }
+  renderFilters();
   render();
 }

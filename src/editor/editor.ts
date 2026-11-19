@@ -3,13 +3,14 @@
  * Opened with /?edit=1 by a signed-in admin. Everything is saved as one `layout` row in site_settings (RLS: admin-only write).
  */
 import '../styles/editor.css';
-import { geoOf, isDesktop, normalizeLayout, type ElOverride, type Layout, type Placement } from '../lib/layout';
+import { GALLERY_COLLECTION_ID, geoOf, isDesktop, normalizeLayout, type ElOverride, type Layout, type Placement } from '../lib/layout';
 import { uploadMedia } from '../lib/media';
 import { accessToken, readSession, writeSession } from '../lib/session';
 import { rest } from '../lib/supabase-public';
 import { applyLayout, FONT_STACKS, locale } from '../scripts/layout-apply';
 import type { LayoutRuntime } from '../scripts/layout-runtime';
 import { characterPanel } from './panel-character';
+import { galleryPanel } from './panel-gallery';
 import { pickPrice, pickWork, pricingPanel, skillsPanel, spacePanel, worksPanel } from './panel-content';
 import { mountInbox } from './inbox';
 import { readPricingFromDom } from '../scripts/pricing-render';
@@ -20,13 +21,17 @@ import { button, checkField, colorField, dropZone, hint, numField, section, sele
 import { localizedPath } from '../lib/localized-path';
 import { currentBody } from '../scripts/character-layers';
 
-type Target = { kind: 'el'; id: string; el: HTMLElement } | { kind: 'char' } | { kind: 'work'; index: number } | { kind: 'price'; index: number } | { kind: 'space' } | { kind: 'skills' };
+type Target = { kind: 'el'; id: string; el: HTMLElement } | { kind: 'char' } | { kind: 'work'; index: number } | { kind: 'gallery'; index: number } | { kind: 'price'; index: number } | { kind: 'space' } | { kind: 'skills' };
 
 export async function startEditor(rt: LayoutRuntime) {
+  const route = location.pathname.replace(/^\/vi(?=\/|$)/, '').replace(/\/$/, '') || '/';
   const session = readSession();
   const ui = el('div', { class: 'ed-ui ed-banner' });
   document.body.append(ui);
-  const fail = (text: string) => { ui.replaceChildren(el('b', { text }), el('a', { href: '/admin', text: 'Sign in →' })); };
+  const fail = (text: string) => {
+    const href = '/admin?lang=' + locale() + (route === '/gallery' ? '&tab=gallery' : '');
+    ui.replaceChildren(el('b', { text }), el('a', { href, text: locale() === 'vi' ? 'Đăng nhập →' : 'Sign in →' }));
+  };
   if (!session) return fail('Editor: please sign in first.');
   try {
     const admins = await rest<{ user_id: string }[]>('admins?select=user_id', { token: await accessToken() });
@@ -50,8 +55,12 @@ export async function startEditor(rt: LayoutRuntime) {
   const redoBtn = el('button', { type: 'button', class: 'ed-btn', text: '↷', title: 'Redo (Ctrl+Y)', onClick: () => step(redo, undo) });
   const refreshBar = () => { if (dirty()) addEventListener('beforeunload', protectDraft); else removeEventListener('beforeunload', protectDraft); saveBtn.textContent = dirty() ? 'Save ●' : 'Saved'; undoBtn.disabled = !undo.length; redoBtn.disabled = !redo.length; };
   const pathFor = (path: string) => localizedPath(path, locale());
-  const route = '/' + location.pathname.split('/').filter(Boolean).slice(document.documentElement.lang === 'vi' && location.pathname.startsWith('/vi') ? 1 : 0).join('/');
   const editPage = (path: string) => pathFor((path === '/' ? path : path + '/') + '?edit=1');
+  const selectGallery = () => {
+    const index = (layout.works.items ?? rt.legacyWorks ?? []).findIndex((work) => work?.collections?.includes(GALLERY_COLLECTION_ID));
+    select({ kind: 'gallery', index });
+    setCollapsed(false);
+  };
   const goTo = (page: string, id?: string) => {
     if (page === route) { if (id) document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' }); }
     else location.assign(editPage(page) + (id ? '#' + id : ''));
@@ -59,9 +68,12 @@ export async function startEditor(rt: LayoutRuntime) {
   const protectDraft = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = true; };
   const bar = el('div', { class: 'ed-ui ed-bar' },
     el('b', { class: 'ed-bar__logo', text: '✎ Editor' }),
+    route === '/gallery'
+      ? button('Gallery', selectGallery, 'ed-chip is-on')
+      : el('a', { href: editPage('/gallery'), class: 'ed-chip', text: 'Gallery' }),
     el('span', { class: 'ed-bar__pages' },
       ...[['Home', '/', 'hero'], ['Works', '/', 'selected-work'], ['Pricing', '/', 'services'], ['About', '/', 'character'],
-          ['Skills', '/skills', 'skills'], ['Gallery', '/gallery', 'gallery'], ['Contact', '/contact', 'contact']]
+          ['Skills', '/skills', 'skills'], ['Contact', '/contact', 'contact']]
         .map(([label, path, id]) => button(label, () => goTo(path, id), 'ed-chip'))),
     el('span', { class: 'ed-bar__spacer' }),
     statusEl,
@@ -81,14 +93,15 @@ export async function startEditor(rt: LayoutRuntime) {
   toggle.addEventListener('click', () => setCollapsed(!document.documentElement.classList.contains('ed-collapsed')));
   let startCollapsed = false; try { startCollapsed = localStorage.getItem('jiro-editor-collapsed') === '1'; } catch { /* storage blocked */ }
   document.body.append(bar, side, box, toggle);
-  setCollapsed(startCollapsed);
+  setCollapsed(route === '/gallery' ? false : startCollapsed);
 
   /* ── state helpers ── */
   const scene = () => document.documentElement.dataset.scene ?? 'hero';
   const ctx: Ctx = {
     rt, get layout() { return layout; }, status, scene,
     seedWorks: () => rt.legacyWorks ? clone(rt.legacyWorks) : readWorksFromDom(), seedPricing: () => readPricingFromDom(),
-    select: (t) => select(t.kind === 'work' ? { kind: 'work', index: t.index ?? 0 } : t.kind === 'price' ? { kind: 'price', index: t.index ?? 0 } : { kind: t.kind } as Target),
+    select: (t) => select(t.kind === 'work' || t.kind === 'price' || t.kind === 'gallery'
+      ? { kind: t.kind, index: t.index ?? 0 } : { kind: t.kind }),
     upload: (f, folder, p) => uploadMedia(f, folder, p),
     rerender: () => renderSide(),
     commit(fn, o = {}) {
@@ -96,7 +109,7 @@ export async function startEditor(rt: LayoutRuntime) {
       if (!(o.coalesce && o.coalesce === lastKey && now - lastAt < 900)) { undo.push(JSON.stringify(layout)); if (undo.length > 100) undo.shift(); redo.length = 0; }
       lastKey = o.coalesce ?? ''; lastAt = now;
       fn(layout);
-      if (o.geo) { rt.layout = layout; applyLayout(layout); } else rt.set(layout);
+      if (o.geo) { rt.layout = layout; applyLayout(layout, rt.legacyWorks); } else rt.set(layout);
       refreshBar(); positionBox();
     },
   };
@@ -124,27 +137,41 @@ export async function startEditor(rt: LayoutRuntime) {
   const stage = () => document.querySelector<HTMLElement>('[data-character-stage]')!;
   const charEl = (): HTMLElement | null => currentBody();
   const rectOf = (t: Target) => (t.kind === 'el' ? t.el : t.kind === 'char' ? charEl() : null)?.getBoundingClientRect() ?? null;
-  const cur = (): ElOverride | Placement | null => (!sel || sel.kind === 'work' || sel.kind === 'price' || sel.kind === 'space' || sel.kind === 'skills' ? null : sel.kind === 'el' ? (geoOf(layout).elements[sel.id] ??= {}) : (geoOf(layout).character[scene()] ??= {}));
+  const cur = (): ElOverride | Placement | null => {
+    if (sel?.kind === 'el') return geoOf(layout).elements[sel.id] ??= {};
+    if (sel?.kind === 'char') return geoOf(layout).character[scene()] ??= {};
+    return null;
+  };
   function select(t: Target | null) {
-    sel = t; box.hidden = !t || t.kind === 'work' || t.kind === 'price' || t.kind === 'space' || t.kind === 'skills'; document.querySelectorAll('.ed-selected').forEach((n) => n.classList.remove('ed-selected'));
+    sel = t; box.hidden = t?.kind !== 'el' && t?.kind !== 'char'; document.querySelectorAll('.ed-selected').forEach((n) => n.classList.remove('ed-selected'));
     if (t?.kind === 'el') t.el.classList.add('ed-selected');
     if (t?.kind === 'work') pickWork(t.index);
     if (t?.kind === 'price') pickPrice(t.index);
     renderSide(); positionBox();
   }
-  const cardOf = (t: Target): HTMLElement | null => (t.kind === 'work' ? document.querySelectorAll<HTMLElement>('[data-wc-card]')[t.index] : t.kind === 'price' ? document.querySelectorAll<HTMLElement>('.pricing-card')[t.index] : null) ?? null;
+  const cardOf = (t: Target): HTMLElement | null => (t.kind === 'work' ? document.querySelectorAll<HTMLElement>('[data-wc-card]')[t.index]
+    : t.kind === 'price' ? document.querySelectorAll<HTMLElement>('.pricing-card')[t.index]
+    : t.kind === 'gallery' ? document.querySelector<HTMLElement>(`[data-gallery-edit-index="${t.index}"]`) : null) ?? null;
   function positionBox() {
     if (!sel) return;
-    if (sel.kind === 'work' || sel.kind === 'price') { document.querySelectorAll('.ed-selected').forEach((n) => n.classList.remove('ed-selected')); cardOf(sel)?.classList.add('ed-selected'); box.hidden = true; return; }
+    if (sel.kind === 'work' || sel.kind === 'price' || sel.kind === 'gallery') { document.querySelectorAll('.ed-selected').forEach((n) => n.classList.remove('ed-selected')); cardOf(sel)?.classList.add('ed-selected'); box.hidden = true; return; }
     if (sel.kind === 'space' || sel.kind === 'skills') { box.hidden = true; return; }
     const r = rectOf(sel); if (!r || (!r.width && !r.height)) { box.hidden = true; return; }
     box.hidden = false;
     Object.assign(box.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
     (box.querySelector('.ed-box__tag') as HTMLElement).textContent = sel.kind === 'el' ? (sel.el.dataset.editLabel ?? sel.id) : 'Character';
   }
-  const tick = () => { positionBox(); requestAnimationFrame(tick); }; requestAnimationFrame(tick);
+  let positionFrame = 0;
+  const scheduleBox = () => {
+    if (!positionFrame && sel) positionFrame = requestAnimationFrame(() => { positionFrame = 0; positionBox(); });
+  };
+  addEventListener('scroll', scheduleBox, { passive: true, capture: true });
+  addEventListener('resize', scheduleBox, { passive: true });
+  addEventListener('portfolio:layout', scheduleBox);
 
   const hit = (x: number, y: number, target: EventTarget | null): Target | null => {
+    const tile = (target as HTMLElement | null)?.closest?.<HTMLElement>('[data-gallery-edit-index]');
+    if (tile) return { kind: 'gallery', index: Number(tile.dataset.galleryEditIndex) };
     const e = (target as HTMLElement | null)?.closest?.('[data-edit]') as HTMLElement | null;
     const wc = (target as HTMLElement | null)?.closest?.('[data-wc-card]') as HTMLElement | null;
     if (wc) return { kind: 'work', index: wc.dataset.sample === 'true' ? 0 : Number(wc.dataset.index ?? 0) };
@@ -156,7 +183,7 @@ export async function startEditor(rt: LayoutRuntime) {
     if (c && x >= c.left + c.width * 0.18 && x <= c.right - c.width * 0.18 && y >= c.top && y <= c.bottom) return { kind: 'char' };
     return null;
   };
-  const inUi = (t: EventTarget | null) => !!(t as HTMLElement | null)?.closest?.('.ed-ui');
+  const inUi = (t: EventTarget | null) => !!(t as HTMLElement | null)?.closest?.('.ed-ui, [data-gallery-pages], [data-gallery-filters]');
 
   // while editing, links/buttons on the page must not fire — selecting is what a click means
   document.addEventListener('click', (e) => { if (!inUi(e.target) && !(e.target as HTMLElement).closest?.('.wc-lightbox a, .dv')) { e.preventDefault(); e.stopPropagation(); } }, true);
@@ -195,7 +222,7 @@ export async function startEditor(rt: LayoutRuntime) {
       } else {
         o.scale = Math.round(clamp(c0.scale * (Math.hypot(m.clientX - cx, m.clientY - cy) / d0), 0.1, 5) * 100) / 100;
       }
-      rt.layout = layout; applyLayout(layout); refreshBar(); syncGeoFields();
+      rt.layout = layout; applyLayout(layout, rt.legacyWorks); refreshBar(); syncGeoFields();
     };
     const up = () => { box.removeEventListener('pointermove', move); box.removeEventListener('pointerup', up); renderSide(); };
     box.addEventListener('pointermove', move); box.addEventListener('pointerup', up);
@@ -208,7 +235,11 @@ export async function startEditor(rt: LayoutRuntime) {
     if (typing || !sel) return;
     if (e.key === 'Escape') select(null);
     const d = e.shiftKey ? 10 : 1; const dir = { ArrowLeft: [-d, 0], ArrowRight: [d, 0], ArrowUp: [0, -d], ArrowDown: [0, d] }[e.key];
-    if (dir) { e.preventDefault(); ctx.commit(() => { const o: any = cur(); o.x = (o.x ?? 0) + dir[0]; o.y = (o.y ?? 0) + dir[1]; }, { geo: true, coalesce: 'nudge' }); syncGeoFields(); }
+    if (dir && (sel?.kind === 'el' || sel?.kind === 'char')) {
+      e.preventDefault();
+      ctx.commit(() => { const o = cur(); if (o) { o.x = (o.x ?? 0) + dir[0]; o.y = (o.y ?? 0) + dir[1]; } }, { geo: true, coalesce: 'nudge' });
+      syncGeoFields();
+    }
   });
 
   /* ── inspector ── */
@@ -227,6 +258,7 @@ export async function startEditor(rt: LayoutRuntime) {
       button('Reset', () => { ctx.commit(() => { if (sel?.kind === 'el') delete geoOf(layout).elements[sel.id]; }, { geo: true }); renderSide(); }));
   }
   function textInspector(t: Extract<Target, { kind: 'el' }>) {
+    if (t.el.dataset.editType === 'panel') return transform();
     const o = (layout.elements[t.id] ??= {});
     const dev = geoOf(layout).elements[t.id] ?? {};   // size + visibility belong to the current screen (desktop or phone)
     const loc = locale();
@@ -274,7 +306,8 @@ export async function startEditor(rt: LayoutRuntime) {
           el('summary', { text: title }), el('div', { class: 'ed-list' }, ...children)));
       };
       group('Media and content', [
-        button('Works & Gallery', () => select({ kind: 'work', index: 0 })),
+        ...(route === '/' ? [button('Works', () => select({ kind: 'work', index: 0 }))] : []),
+        route === '/gallery' ? button('Gallery', selectGallery) : el('a', { class: 'ed-btn', href: editPage('/gallery'), text: 'Gallery' }),
         button('Skills and tools', () => select({ kind: 'skills' })),
         ...(route === '/' ? [
           button('Hero character and 2D rig', () => { goTo('/', 'hero'); select({ kind: 'char' }); }),
@@ -295,9 +328,12 @@ export async function startEditor(rt: LayoutRuntime) {
       }
       side.append(index);
     } else {
-      const title = sel.kind === 'el' ? (sel.el.dataset.editLabel ?? sel.id) : { char: 'Character', work: 'Works', price: 'Services & pricing', space: 'Space background', skills: 'Skills' }[sel.kind];
+      const title = sel.kind === 'el' ? (sel.el.dataset.editLabel ?? sel.id) : { char: 'Character', work: 'Works', gallery: 'Gallery', price: 'Services & pricing', space: 'Space background', skills: 'Skills' }[sel.kind];
       side.append(el('div', { class: 'ed-side__head' }, el('b', { text: title }), button('✕', () => select(null), 'ed-mini')));
-      side.append(sel.kind === 'el' ? textInspector(sel) : sel.kind === 'char' ? characterPanel(ctx) : sel.kind === 'work' ? worksPanel(ctx) : sel.kind === 'price' ? pricingPanel(ctx) : sel.kind === 'skills' ? skillsPanel(ctx) : spacePanel(ctx));
+      side.append(sel.kind === 'gallery' ? galleryPanel(ctx, sel.index, () => {
+        const grid = document.querySelector<HTMLElement>('[data-gallery]');
+        if (grid && !grid.hidden) select({ kind: 'el', id: grid.dataset.edit!, el: grid });
+      }) : sel.kind === 'el' ? textInspector(sel) : sel.kind === 'char' ? characterPanel(ctx) : sel.kind === 'work' ? worksPanel(ctx) : sel.kind === 'price' ? pricingPanel(ctx) : sel.kind === 'skills' ? skillsPanel(ctx) : spacePanel(ctx));
     }
     side.scrollTop = keep;
   }
@@ -305,7 +341,8 @@ export async function startEditor(rt: LayoutRuntime) {
   let lastScene = scene();
   new MutationObserver(() => { if (scene() !== lastScene) { lastScene = scene(); if (sel?.kind === 'char' && !side.contains(document.activeElement)) renderSide(); } }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-scene'] });
 
-  renderSide(); refreshBar();
+  if (route === '/gallery') selectGallery(); else renderSide();
+  refreshBar();
   mountInbox(ctx);
   // the custom star cursor hides the real one, which makes the editor impossible to use
   document.documentElement.classList.remove('has-cursor');

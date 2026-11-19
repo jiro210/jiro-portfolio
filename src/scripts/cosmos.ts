@@ -19,7 +19,7 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
   let reduced = isCosmicMotionReduced();
   const weak = window.matchMedia('(max-width: 720px)').matches || /Android|iPhone|iPad/i.test(navigator.userAgent);
   const fine = window.matchMedia('(pointer: fine)').matches;
-  const density = weak ? 0.4 : 1;
+  const density = weak ? .38 : .78;
 
   let THREE: typeof import('three');
   try {
@@ -34,7 +34,7 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
     canvas.classList.add('is-fallback');
     return () => {};
   }
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, weak ? 1 : 1.5));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, weak ? .9 : 1.15));
   renderer.autoClear = false;
   const lens = document.querySelector('[data-blackhole]') && !weak ? createGravityLens(THREE) : null;
   const scene = new THREE.Scene();
@@ -704,13 +704,18 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
   let decor = decorAnimations();
   const decorTimer = window.setTimeout(() => { decor = decorAnimations(); }, 1500);
 
-  const clock = new THREE.Clock();
   let flow = 0;
   let activeTime = 0;
   let raf = 0;
   let acc = 0;
-  const frame = () => {
-    const dt = Math.min(clock.getDelta(), 0.05);
+  let lastRender = -Infinity;
+  const frame = (now: number) => {
+    raf = requestAnimationFrame(frame);
+    const interval = isCosmicMotionReduced() ? 128 : weak ? 39 : 32;
+    const sinceRender = now - lastRender;
+    if (sinceRender < interval - 1.5) return;
+    const dt = Math.min(sinceRender / 1000, .05);
+    lastRender = now;
     const oldReduction = reduced;
     reduced = isCosmicMotionReduced();
     if (reduced !== oldReduction) {
@@ -784,20 +789,19 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
     }
 
     solar.update(dt, t, reduced);
-    const warped = lens?.start(renderer, performance.now(), t);
+    const warped = document.documentElement.dataset.scene === 'hero' && lens?.start(renderer, now, t);
     renderer.clear();
     solar.render(renderer);
     renderer.clearDepth();
     renderer.render(scene, camera);
     if (warped) lens?.finish(renderer);
-    raf = requestAnimationFrame(frame);
   };
   const onVisibility = () => {
     if (document.hidden) {
       cancelAnimationFrame(raf);
       raf = 0;
     } else if (!raf) {
-      clock.getDelta();
+      lastRender = -Infinity;
       raf = requestAnimationFrame(frame);
     }
   };

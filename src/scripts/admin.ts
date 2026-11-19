@@ -4,6 +4,7 @@
  * No secret keys live in this file — only the public, browser-safe key.
  */
 import { SUPABASE_KEY, SUPABASE_URL, rest } from '../lib/supabase-public';
+import { localizedPath } from '../lib/localized-path';
 
 type Session = { access_token: string; refresh_token: string; expires_at: number; user: { email?: string } };
 const STORE = 'jiro-admin-session';
@@ -176,7 +177,8 @@ async function enter() {
   fillCharacter(settings.character);
   show(true);
   // The visual editor (the public page itself) is the main admin now; the table dashboard stays at /admin?legacy=1.
-  if (!new URLSearchParams(location.search).has('legacy')) location.replace('/?edit=1');
+  const query = new URLSearchParams(location.search);
+  if (!query.has('legacy')) location.replace(localizedPath(query.get('tab') === 'gallery' ? '/gallery?edit=1' : '/?edit=1', query.get('lang') === 'vi' ? 'vi' : 'en'));
 }
 const loginError = (text: string) => { const el = $('[data-login-error]'); el.textContent = text; el.hidden = !text; };
 
