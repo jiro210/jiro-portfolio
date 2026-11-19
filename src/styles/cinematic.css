@@ -759,3 +759,17 @@ html[data-vtuber="off"] .char-layer__idle, html[data-vtuber="off"] .char-layer__
   background: radial-gradient(ellipse at 60% 50%, rgb(155 117 169 / 9%), transparent 55%) !important;
   transition: none;
 }
+
+/* ═════════ Soft top edge on the hero picture / video (fades in from the top, combined with the existing round mask) ═════════ */
+.char-layer__body {
+  --soft-top: 16%;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, rgb(0 0 0 / 35%) calc(var(--soft-top) * .5), #000 var(--soft-top)),
+    radial-gradient(ellipse 54% 56% at 50% 46%, #000 var(--mask-in, 52%), rgb(0 0 0 / 55%) calc(var(--mask-in, 52%) + 20%), transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0, rgb(0 0 0 / 35%) calc(var(--soft-top) * .5), #000 var(--soft-top)),
+    radial-gradient(ellipse 54% 56% at 50% 46%, #000 var(--mask-in, 52%), rgb(0 0 0 / 55%) calc(var(--mask-in, 52%) + 20%), transparent 100%);
+  -webkit-mask-composite: source-in; mask-composite: intersect;
+}
+@media (max-width: 899px) {
+  .char-layer__body { --soft-top: 20%;
+    -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 var(--soft-top), #000 89%, transparent 100%); mask-image: linear-gradient(180deg, transparent 0, #000 var(--soft-top), #000 89%, transparent 100%); }
+}
