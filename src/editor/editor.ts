@@ -87,7 +87,7 @@ export async function startEditor(rt: LayoutRuntime) {
   const scene = () => document.documentElement.dataset.scene ?? 'hero';
   const ctx: Ctx = {
     rt, get layout() { return layout; }, status, scene,
-    seedWorks: () => readWorksFromDom(), seedPricing: () => readPricingFromDom(),
+    seedWorks: () => rt.legacyWorks ? clone(rt.legacyWorks) : readWorksFromDom(), seedPricing: () => readPricingFromDom(),
     select: (t) => select(t.kind === 'work' ? { kind: 'work', index: t.index ?? 0 } : t.kind === 'price' ? { kind: 'price', index: t.index ?? 0 } : { kind: t.kind } as Target),
     upload: (f, folder, p) => uploadMedia(f, folder, p),
     rerender: () => renderSide(),

@@ -1,5 +1,5 @@
 /** Inspector panels for the Works cards, the Pricing cards and the space background. */
-import { defaultComets, defaultSkills, type PriceItem, type SkillItem, type WorkItem } from '../lib/layout';
+import { defaultComets, defaultSkills, GALLERY_COLLECTION_ID, type PriceItem, type SkillItem, type WorkItem } from '../lib/layout';
 import { ICON_NAMES } from '../scripts/pricing-render';
 import { normalizeUrl } from '../lib/url';
 import type { Ctx } from './ctx';
@@ -51,7 +51,7 @@ export function worksPanel(ctx: Ctx): HTMLElement {
   let newName = '';
   root.append(section('Collections (tabs above the carousel; the Gallery collection publishes its images on /gallery)',
     hint('Visitors pick a tab and the carousel shows only the works ticked into it. “All” is always there. Rename or delete here; tick works into them below.'),
-    ...cols.map((c, i) => el('div', { class: 'ed-listrow' },
+    ...cols.map((c, i) => c.id === GALLERY_COLLECTION_ID ? hint('Gallery is a permanent collection. Tick it on a work to show its cover under /gallery.') : el('div', { class: 'ed-listrow' },
       textField('', c.name, (v) => setCols((l) => { l[i].name = v; }, `col${i}`), { max: 24 }),
       el('button', { type: 'button', class: 'ed-mini', text: '✕', title: 'Delete collection', onClick: () => { ctx.commit((l) => { const id = l.works.collections[i].id; l.works.collections.splice(i, 1); l.works.items?.forEach((w) => { w.collections = (w.collections ?? []).filter((x) => x !== id); }); }); ctx.rerender(); } }))),
     textField('New collection', '', (v) => { newName = v; }, { placeholder: 'e.g. Animation', max: 24 }),

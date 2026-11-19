@@ -67,9 +67,15 @@ if (!editing && chapters.length) {
     const bounds = current?.getBoundingClientRect();
     // A tall chapter, open pricing detail or short mobile viewport can still scroll normally.
     const startingHero = page === 'hero' && index === 0 && scrollY < 25;
-    const canStep = Boolean(current && target && bounds &&
-      (direction > 0 ? startingHero || bounds.bottom <= innerHeight + 40 : bounds.top >= -50));
-    const canRoute = Boolean(direction > 0 && nextPage && scrollY >= maxY() - 3);
+    const fitsDesktop = bounds && innerWidth >= 900 && bounds.height <= innerHeight * 1.32;
+    const readingDetail = Boolean(current?.querySelector('.pricing-detail.is-open'));
+    const canStep = Boolean(current && target && bounds && (direction > 0
+      ? startingHero || bounds.bottom <= innerHeight + 40 || (fitsDesktop && !readingDetail)
+      : bounds.top >= -50));
+    const nextInView = nextPage && nextPage.getBoundingClientRect().bottom <= innerHeight;
+    const pastLastChapter = chapters.at(-1)!.getBoundingClientRect().bottom <= innerHeight + 40;
+    const canRoute = Boolean(direction > 0 && nextPage &&
+      (scrollY >= maxY() - 3 || (nextInView && pastLastChapter && index >= 0)));
     if (!canStep && !canRoute) return;
     event.preventDefault();
     if (now - lastWheel > 150 || Math.sign(wheelEnergy) !== direction) wheelEnergy = 0;

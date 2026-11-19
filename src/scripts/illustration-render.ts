@@ -1,9 +1,8 @@
-import type { WorkItem } from '../lib/layout';
+import { GALLERY_COLLECTION_ID, type WorkItem } from '../lib/layout';
 import { normalizeUrl } from '../lib/url';
 
 // Keep the stored collection ID so existing published artwork stays in the Gallery.
-export const ILLUSTRATION = 'illustration';
-const isIllustration = (work: WorkItem) => (work.collections ?? []).includes(ILLUSTRATION);
+const isIllustration = (work: WorkItem) => (work.collections ?? []).includes(GALLERY_COLLECTION_ID);
 const pageSize = 7;
 const vi = document.documentElement.lang === 'vi';
 let last = '';

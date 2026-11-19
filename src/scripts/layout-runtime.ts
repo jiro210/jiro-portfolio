@@ -4,12 +4,13 @@
  * The visual editor talks to this object through `window.__layoutRuntime`.
  */
 import { rest } from '../lib/supabase-public';
-import { emptyLayout, normalizeLayout, type Layout } from '../lib/layout';
+import { emptyLayout, normalizeLayout, type Layout, type WorkItem } from '../lib/layout';
 import { applyLayout } from './layout-apply';
 import { createHeroFx } from './hero-fx';
 
 export type LayoutRuntime = {
   layout: Layout;
+  legacyWorks: WorkItem[] | null;
   hero: ReturnType<typeof createHeroFx>;
   set(next: Layout, opts?: { script?: boolean }): void;
   ready: Promise<void>;
@@ -19,7 +20,7 @@ export function startLayoutRuntime(): LayoutRuntime {
   const hero = createHeroFx();
   let scriptJs = '';
   const rt: LayoutRuntime = {
-    layout: emptyLayout(), hero,
+    layout: emptyLayout(), legacyWorks: null, hero,
     set(next, opts) {
       rt.layout = next;
       (window as any).__cosmosCfg = next.cosmos.comets;

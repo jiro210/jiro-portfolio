@@ -6,7 +6,7 @@
  * If Supabase is unreachable or empty, the page simply keeps its built-in content.
  */
 import { rest } from '../lib/supabase-public';
-import { startLayoutRuntime } from './layout-runtime';
+import { startLayoutRuntime, type LayoutRuntime } from './layout-runtime';
 import { initStageScroll } from './stage-scroll';
 import { renderWorks } from './works-render';
 import { renderIllustrations } from './illustration-render';
@@ -15,8 +15,8 @@ import { initPricingDetail } from './pricing-detail';
 
 type Row = { key: string; value: any };
 
-async function apply() {
-  await (window as any).__layoutRuntime?.ready;
+async function apply(runtime: LayoutRuntime) {
+  await runtime.ready;
   let rows: Row[] = [];
   try {
     rows = await rest<Row[]>('site_settings?select=key,value');
@@ -26,14 +26,14 @@ async function apply() {
   const settings = Object.fromEntries(rows.map((row) => [row.key, row.value]));
 
   const services = settings.pricing?.services ?? {};
-  if ((window as any).__layoutRuntime?.layout.pricing.items === null) document.querySelectorAll<HTMLElement>('.pricing-card[data-service]').forEach((card) => {
+  if (runtime.layout.pricing.items === null) document.querySelectorAll<HTMLElement>('.pricing-card[data-service]').forEach((card) => {
     const price = String(services[card.dataset.service ?? '']?.price ?? '').trim();
     const label = card.querySelector<HTMLElement>('[data-price-label]');
     if (price && label) label.textContent = price;
   });
 
   // Works saved in the visual editor win; the older `works` setting is only used until the editor saves its own list.
-  if ((window as any).__layoutRuntime?.layout.works.items === null) {
+  if (runtime.layout.works.items === null) {
     const items = Array.isArray(settings.works?.items) ? settings.works.items.filter((item: any) => item?.title) : [];
     const works: WorkItem[] = items.map((i: any) => ({
       title: String(i.title), category: String(i.category ?? ''), description: String(i.description ?? ''),
@@ -41,7 +41,8 @@ async function apply() {
       collections: Array.isArray(i.collections) ? i.collections :
         i.collection === 'illustration' || i.format === 'illustration' ? ['illustration'] : [],
     }));
-    renderWorks(works);
+    runtime.legacyWorks = works;
+    renderWorks(works, runtime.layout.works.collections);
     renderIllustrations(works);
   }
 
@@ -54,8 +55,8 @@ async function apply() {
 if (document.querySelector('[data-stage-scroll]')) initStageScroll();
 initPricingDetail();
 const runtime = startLayoutRuntime();
-void apply();
+const hydrated = apply(runtime);
 // The visual editor is only fetched when the owner opens the page with ?edit=1 and has a saved admin session.
 if (new URLSearchParams(location.search).get('edit') === '1') {
-  void runtime.ready.then(() => import('../editor/editor')).then((m) => m.startEditor(runtime)).catch((e) => console.warn('[editor]', e));
+  void hydrated.then(() => import('../editor/editor')).then((m) => m.startEditor(runtime)).catch((e) => console.warn('[editor]', e));
 }
