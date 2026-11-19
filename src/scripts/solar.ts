@@ -122,23 +122,23 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; reduced: boo
 
   /* ── Moon: the real photo, plus fine crater noise so it stays sharp when it is large ── */
   const moonMat = new THREE.ShaderMaterial({
-    uniforms: { ...common(), uMap: { value: tex('moon.jpg') } },
+    uniforms: { ...common(), uMap: { value: tex('moon.jpg') }, uTint: { value: new THREE.Vector3(1, 1, 1) } },
     vertexShader: VERT,
     fragmentShader: /* glsl */ `
-      uniform sampler2D uMap; uniform vec3 uLight; uniform float uRot; uniform float uExposure; varying vec3 vP; varying vec3 vN; ${UV} ${NOISE}
+      uniform sampler2D uMap; uniform vec3 uLight; uniform vec3 uTint; uniform float uRot; uniform float uExposure; varying vec3 vP; varying vec3 vN; ${UV} ${NOISE}
       void main(){
         vec3 n = normalize(vN); float ndl = dot(n, uLight);
         vec2 uv = lonlat(vP, uRot, 0.0);
         vec3 tcol = texture2D(uMap, uv).rgb;
         float g = dot(tcol, vec3(0.333));
-        float fine = 0.95 + 0.1 * fbm(vP * 22.0);
+        float fine = 0.95 + 0.1 * fbm(vec3(uv * 22.0, 0.0));
         vec3 col = tcol * fine * 1.02;
         col = mix(vec3(g), col, 0.85) * vec3(1.0, 0.985, 0.97);
         float diff = pow(max(ndl, 0.0), 0.85);
         col *= 0.02 + diff * 1.08;
         float fr = pow(1.0 - max(n.z, 0.0), 4.0);
         col += vec3(0.5, 0.5, 0.65) * fr * 0.05 * smoothstep(-0.1, 0.4, ndl);
-        gl_FragColor = vec4(col * uExposure, 1.0);
+        gl_FragColor = vec4(col * uTint * uExposure, 1.0);
       }`,
   });
 
@@ -182,10 +182,29 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; reduced: boo
     bodies[id] = { id, group, mesh, x: start.x, y: start.y, r: start.r, depth: start.depth, rot: Math.random(), ph: Math.random() * 6.28, mat, speed };
   };
   const S0 = SCENES[opts.initial ?? ''] ?? SCENES.hero;
-  make('earth', earthMat, [['#7aa8ff', 1.032, 0.8], ['#3f6fe0', 1.075, 0.3]], 0.0034, S0.earth);
-  make('moon', moonMat, [['#b8b8d8', 1.03, 0.25]], 0.0027, S0.moon);
-  make('mars', marsMat, [['#ff9a5c', 1.03, 0.5]], 0.0031, S0.mars);
+  make('earth', earthMat, [['#7aa8ff', 1.032, 0.8], ['#3f6fe0', 1.075, 0.3]], 0.0062, S0.earth);
+  make('moon', moonMat, [['#b8b8d8', 1.03, 0.25]], 0.0046, S0.moon);
+  make('mars', marsMat, [['#ff9a5c', 1.03, 0.5]], 0.0054, S0.mars);
   bodies.earth.group.renderOrder = 0;
+
+  // Distant worlds cross the edge of the frame independently of chapter navigation.
+  const passages = weak ? [
+    { start: 2.4, duration: 23, period: 43, direction: 1, lane: .73, radius: .043, tint: [.74, 1.12, 1.86] },
+  ] : [
+    { start: 2.4, duration: 23, period: 44, direction: 1, lane: .70, radius: .047, tint: [.74, 1.12, 1.86] },
+    { start: 15, duration: 29, period: 53, direction: -1, lane: -.62, radius: .032, tint: [1.51, .81, 1.55] },
+  ];
+  const passageGeometry = reduced ? null : new THREE.SphereGeometry(1, 32, 20);
+  const visitors = passageGeometry ? passages.map((path) => {
+    const material = moonMat.clone();
+    material.uniforms.uMap = moonMat.uniforms.uMap;
+    material.uniforms.uTint.value.fromArray(path.tint);
+    material.uniforms.uExposure.value = .43;
+    const mesh = new THREE.Mesh(passageGeometry, material);
+    mesh.visible = false;
+    scene.add(mesh);
+    return { path, material, mesh };
+  }) : [];
 
   let target: SolarScene = S0;
   let aspect = 1.6;
@@ -207,13 +226,24 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; reduced: boo
       for (const mesh of b.group.children as T.Mesh<T.BufferGeometry, T.ShaderMaterial>[]) {
         mesh.material.uniforms.uExposure.value = exposure;
       }
-      const drift = reduced ? 0 : THREE.MathUtils.lerp(.014, .004, b.depth);
+      const drift = reduced ? 0 : THREE.MathUtils.lerp(.029, .008, b.depth);
       const dx = Math.sin(t * .21 + b.ph) * drift;
       const dy = Math.cos(t * .16 + b.ph) * drift * .72;
       const R = b.r * 2;
       b.group.position.set((b.x + dx) * aspect, b.y + dy, 0);
       b.group.scale.setScalar(Math.max(0.0001, R));
       b.group.visible = R > 0.004;
+    }
+    for (const { path, material, mesh } of visitors) {
+      const age = t - path.start;
+      const phase = (age % path.period) / path.duration;
+      mesh.visible = age >= 0 && phase <= 1;
+      if (!mesh.visible) continue;
+      const x = path.direction * (-1.28 + phase * 2.56);
+      const y = path.lane + Math.sin(phase * Math.PI) * .16 - (phase - .5) * .10;
+      mesh.position.set(x * aspect, y, -2);
+      mesh.scale.setScalar(path.radius * 2);
+      material.uniforms.uRot.value = (t * .008 + path.lane) % 1;
     }
   };
   const resize = (a: number) => {

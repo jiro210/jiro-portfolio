@@ -1,4 +1,6 @@
 /** Accretion disk and a continuous pool of infalling light particles. */
+import { gravityFlare, setGravityWell } from './gravity-well';
+
 const VERT = 'attribute vec2 a; void main(){ gl_Position = vec4(a, 0.0, 1.0); }';
 const FRAG = /* glsl */ `
 #ifdef GL_FRAGMENT_PRECISION_HIGH
@@ -6,7 +8,7 @@ precision highp float;
 #else
 precision mediump float;
 #endif
-uniform vec2 uRes; uniform vec2 uHC; uniform vec2 uMouse; uniform float uR0; uniform float uTime; uniform float uHover;
+uniform vec2 uRes; uniform vec2 uHC; uniform vec2 uMouse; uniform float uR0; uniform float uTime; uniform float uHover; uniform float uPulse;
 float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 4093.472); }
 float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
@@ -23,7 +25,9 @@ void main(){
   float ang = atan(q.y, q.x);
   float down = smoothstep(-0.35, 1.0, q.y / max(r, 1e-3));
   float sw = fbm(vec2(ang * 2.2 + uTime * 0.22 + r * 1.6, r * 3.0 - uTime * 0.14));
-  float core = exp(-pow(abs(r - 1.0) / (0.032 + 0.012 * uHover), 2.0));
+  float wake = exp(-abs(r - 1.0) * 1.35);
+  float warpedR = r + 0.035 * wake * sin(ang * 5.0 - uTime * 1.3 + r * 5.0) * (0.48 + uHover);
+  float core = exp(-pow(abs(warpedR - 1.0) / (0.032 + 0.012 * uHover), 2.0));
   float inner = exp((min(r, 1.0) - 1.0) * 9.0) * step(r, 1.0);
   float outer = exp(-(max(r, 1.0) - 1.0) * (2.4 - 0.6 * uHover)) * step(1.0, r);
   float halo = exp(-(max(r, 1.0) - 1.0) * 0.95) * step(1.0, r);
@@ -36,7 +40,7 @@ void main(){
   float dark = smoothstep(0.72, 0.96, r);                              // the middle stays almost black
   col *= mix(0.12, 1.0, dark);
   // A narrow disk curves down into the lower rim, with glow spread along the horizon.
-  float plane = q.y - (0.26 + 0.85 * exp(-q.x * q.x * 1.65));
+  float plane = q.y - (0.26 + 0.85 * exp(-q.x * q.x * 1.65) + 0.06 * wake * sin(q.x * 3.6 - uTime * 0.95));
   float sweep = exp(-abs(q.x) * 0.30);
   float disc = exp(-pow(abs(plane) / 0.047, 2.0)) * sweep;
   col += mag * exp(-abs(plane) * 7.0) * sweep * 0.35;
@@ -46,7 +50,8 @@ void main(){
   float strands = pow(0.5 + 0.5 * sin(spiral + sw * 2.6), 4.0);
   float veil = smoothstep(1.0, 1.18, r) * exp(-max(r - 1.15, 0.0) * 0.88);
   col += mix(ind, mag, 0.42) * veil * strands * (0.10 + 0.40 * sw);
-  col *= 1.0 + 0.40 * uHover;
+  col *= 1.0 + 0.32 * uHover;
+  col += mix(mag, white, 0.45) * exp(-abs(r - 1.12) * 6.2) * uPulse * 0.58;
   vec2 uv = gl_FragCoord.xy / uRes;
   col *= smoothstep(0.0, 0.18, uv.x) * (1.0 - smoothstep(0.82, 1.0, uv.x)) * smoothstep(0.0, 0.30, uv.y);
   float a = clamp(max(col.r, max(col.g, col.b)), 0.0, 1.0);
@@ -86,40 +91,42 @@ export function mountBlackHole(canvas: HTMLCanvasElement) {
   }
   const uniform = (name: string) => gl && program && usable ? gl.getUniformLocation(program, name) : null;
   const resolution = uniform('uRes'), center = uniform('uHC'), pointer = uniform('uMouse');
-  const radiusUniform = uniform('uR0'), timeUniform = uniform('uTime'), hoverUniform = uniform('uHover');
+  const radiusUniform = uniform('uR0'), timeUniform = uniform('uTime'), hoverUniform = uniform('uHover'), pulseUniform = uniform('uPulse');
   let dpr = 1, width = 1, height = 1, radius = 100;
   let mouseX = -1000, mouseY = -1000, hover = 0;
   let visible = true, raf = 0, elapsed = 0, lastFrame = 0;
-  const particles = Array.from({ length: innerWidth < 760 ? 50 : 110 }, (_, index) => ({
-    phase: Math.random(), angle: Math.random() * Math.PI * 2,
-    start: 1.7 + Math.random() * 4.2, speed: .14 + Math.random() * .18,
-    size: .65 + Math.pow(Math.random(), 3) * 1.9, brightness: .28 + Math.random() * .72,
-    swirl: 1.9 + Math.random() * 1.6, flat: .46 + Math.random() * .45, blue: index % 3 === 0,
+  const colors = ['#b9eaff', '#ba96ff', '#f9c2ff', '#ffdaca'];
+  const particles = Array.from({ length: innerWidth < 760 ? 86 : 190 }, (_, index) => ({
+    phase: Math.random(), angle: index < 36 ? .35 + Math.random() * 2.4 : Math.random() * Math.PI * 2,
+    start: 1.5 + Math.random() * 3.4, speed: .15 + Math.random() * .22,
+    size: .42 + Math.pow(Math.random(), 2) * 1.68, brightness: .40 + Math.random() * .60,
+    swirl: 1.75 + Math.random() * 1.25, flat: .64 + Math.random() * .27, color: colors[index % colors.length],
   }));
   const point = (p: typeof particles[number], life: number) => {
-    const r = .81 + (p.start - .81) * (1 - Math.pow(life, 1.85));
+    const r = .60 + (p.start - .60) * (1 - Math.pow(life, 1.9));
     const angle = p.angle - Math.log(p.start / r) * p.swirl;
-    return [width / 2 + Math.cos(angle) * r * radius * 1.5, -radius * .23 + Math.sin(angle) * r * radius * p.flat];
+    return [width / 2 + Math.cos(angle) * r * radius * 1.28, -radius * .23 + Math.sin(angle) * r * radius * p.flat];
   };
-  const drawParticles = () => {
+  const drawParticles = (dt: number, pulse: number) => {
     if (!ctx) return;
     ctx.clearRect(0, 0, width, height);
     if (reduced.matches) return;
     ctx.lineCap = 'round';
     for (const p of particles) {
-      const life = (p.phase + elapsed * p.speed) % 1;
-      const fade = Math.min(1, life * 5, (1 - life) * 8);
+      p.phase = (p.phase + dt * p.speed * (1 + hover * .8 + pulse * .65)) % 1;
+      const life = p.phase;
+      const fade = Math.min(1, life * 4.7, (1 - life) * 9);
       const opacity = fade * p.brightness;
-      const [x, y] = point(p, life), [px, py] = point(p, Math.max(0, life - .018));
+      const [x, y] = point(p, life), [px, py] = point(p, Math.max(0, life - .01 - life * .023));
       if (y < -15 || x < -15 || x > width + 15 || y > height + 15) continue;
-      ctx.strokeStyle = p.blue ? '#9c9aff' : '#dfadff';
+      ctx.strokeStyle = p.color;
       ctx.shadowColor = ctx.strokeStyle;
       ctx.shadowBlur = 3 + (1 - life) * 7;
-      ctx.globalAlpha = opacity * .29;
+      ctx.globalAlpha = opacity * .55;
       ctx.lineWidth = p.size * (2.8 - life);
       ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(x, y); ctx.stroke();
       ctx.globalAlpha = opacity * .88;
-      ctx.fillStyle = '#f4e7ff';
+      ctx.fillStyle = life > .6 ? '#fcf2ff' : p.color;
       ctx.beginPath(); ctx.arc(x, y, p.size * (.45 + life * .45), 0, Math.PI * 2); ctx.fill();
     }
     ctx.globalAlpha = 1;
@@ -128,21 +135,24 @@ export function mountBlackHole(canvas: HTMLCanvasElement) {
   function frame(now: number) {
     raf = 0;
     if (!visible || document.hidden) return;
-    if (lastFrame) elapsed += Math.min(.05, (now - lastFrame) / 1000);
+    const dt = lastFrame ? Math.min(.05, (now - lastFrame) / 1000) : 0;
+    elapsed += dt;
     lastFrame = now;
+    const pulse = reduced.matches ? 0 : gravityFlare(now);
+    const distance = Math.hypot(mouseX - width / 2, mouseY + radius * .23);
+    hover += ((reduced.matches ? 0 : Math.max(0, 1 - distance / (radius * 3))) - hover) * .07;
     if (gl && usable) {
-      const distance = Math.hypot(mouseX - width / 2, mouseY + radius * .23);
-      hover += ((reduced.matches ? 0 : Math.max(0, 1 - distance / (radius * 3))) - hover) * .07;
       gl.uniform2f(resolution, canvas.width, canvas.height);
       gl.uniform2f(center, width * dpr / 2, -radius * .23 * dpr);
       gl.uniform2f(pointer, mouseX * dpr, mouseY * dpr);
       gl.uniform1f(radiusUniform, radius * dpr);
       gl.uniform1f(timeUniform, reduced.matches ? 0 : elapsed);
       gl.uniform1f(hoverUniform, hover);
+      gl.uniform1f(pulseUniform, pulse);
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
-    drawParticles();
+    drawParticles(dt, pulse);
     if (!reduced.matches) raf = requestAnimationFrame(frame);
   }
   const kick = () => { if (!raf && visible && !document.hidden) { lastFrame = 0; raf = requestAnimationFrame(frame); } };
@@ -151,6 +161,7 @@ export function mountBlackHole(canvas: HTMLCanvasElement) {
     width = Math.max(1, bounds.width);
     height = Math.max(1, bounds.height);
     radius = Math.min(134, Math.max(59, width * .113));
+    setGravityWell(bounds, radius);
     canvas.style.setProperty('--horizon', radius + 'px');
     dpr = Math.min(devicePixelRatio || 1, 1.35);
     canvas.width = trails.width = Math.round(width * dpr);

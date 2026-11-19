@@ -4,6 +4,8 @@
  * and are gone after about half a second.
  * Only runs for fine pointers; the star tail is skipped when reduced motion is requested.
  */
+import { createGravityCursor } from './gravity-cursor';
+
 const fine = window.matchMedia('(pointer: fine)').matches;
 const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const el = document.querySelector<HTMLElement>('[data-cursor]');
@@ -15,6 +17,12 @@ if (el && fine) {
   let ty = y;
   let raf = 0;
   const interactive = 'a, button, [role="button"], input, textarea, select, [data-character-turntable]';
+  const protectedSurface = interactive + ', dialog, [aria-modal="true"], .ed-ui, [contenteditable]';
+  const motionPreference = matchMedia('(prefers-reduced-motion: reduce)');
+  const editMode = new URLSearchParams(location.search).get('edit') === '1';
+  const gravity = createGravityCursor();
+  let canPull = false;
+  let cursorFrame = 0;
 
   /* ── star tail ── */
   type Star = { x: number; y: number; vx: number; vy: number; born: number; size: number; spin: number; rot: number; hue: number };
@@ -121,12 +129,20 @@ if (el && fine) {
     if (!trailRaf) trailRaf = requestAnimationFrame(trailTick);
   };
 
-  const tick = () => {
-    const ease = reduced ? 1 : 0.28;
-    x += (tx - x) * ease;
-    y += (ty - y) * ease;
-    el.style.transform = `translate3d(${x}px, ${y}px, 0)`;
-    raf = Math.abs(tx - x) + Math.abs(ty - y) > 0.1 ? requestAnimationFrame(tick) : 0;
+  const tick = (now: number) => {
+    const dt = Math.min(34, now - (cursorFrame || now - 16));
+    cursorFrame = now;
+    const decay = Math.exp(-Math.max(0, now - lastMove - 34) / 80);
+    const pull = gravity.step(now, { x: tx, y: ty }, { x: vx * decay, y: vy * decay }, { x, y },
+      canPull && !motionPreference.matches && !editMode);
+    const ease = motionPreference.matches ? 1 : 1 - (1 - pull.follow) ** (dt / 16);
+    x += (pull.x - x) * ease;
+    y += (pull.y - y) * ease;
+    el.style.transform = `translate3d(${x}px, ${y}px, 0) rotate(${pull.rotate}deg) scale(${pull.scale})`;
+    el.style.opacity = pull.alpha === 1 ? '' : String(pull.alpha);
+    if (el.dataset.gravity !== pull.state) el.dataset.gravity = pull.state;
+    if (pull.keepTicking || Math.abs(pull.x - x) + Math.abs(pull.y - y) > .1) raf = requestAnimationFrame(tick);
+    else { raf = 0; cursorFrame = 0; }
   };
 
   window.addEventListener('pointermove', (event) => {
@@ -149,12 +165,28 @@ if (el && fine) {
     }
     tx = event.clientX;
     ty = event.clientY;
+    const hitTarget = event.target instanceof Element ? event.target : null;
+    canPull = !hitTarget?.closest(protectedSurface);
     document.documentElement.classList.add('has-cursor');
     el.classList.add('is-on');
     el.classList.toggle('is-hover', (event.target as Element | null)?.closest(interactive) !== null);
     if (!raf) raf = requestAnimationFrame(tick);
   }, { passive: true });
-  window.addEventListener('pointerdown', () => el.classList.add('is-down'), { passive: true });
+  window.addEventListener('pointerdown', () => {
+    gravity.cancel();
+    el.classList.add('is-down');
+  }, { passive: true });
   window.addEventListener('pointerup', () => el.classList.remove('is-down'), { passive: true });
-  document.documentElement.addEventListener('pointerleave', () => el.classList.remove('is-on'));
+  const stop = () => {
+    if (raf) cancelAnimationFrame(raf);
+    raf = cursorFrame = 0;
+    canPull = false;
+    gravity.cancel();
+    el.style.opacity = '';
+    el.dataset.gravity = '';
+    el.classList.remove('is-on', 'is-down');
+  };
+  document.documentElement.addEventListener('pointerleave', stop);
+  window.addEventListener('blur', stop);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
 }

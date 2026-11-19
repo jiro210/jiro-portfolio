@@ -108,3 +108,9 @@ dialog.gallery-viewer::backdrop { background: #06050bef; }
       #b163fba8 calc(var(--h) * 1.08), #6824bd60 calc(var(--h) * 1.27), transparent calc(var(--h) * 1.9)),
     radial-gradient(ellipse 50% 7% at 50% 9%, #a75aea83, transparent 95%);
 }
+.cursor[data-gravity="pull"] svg,
+.cursor[data-gravity="caught"] svg,
+.cursor[data-gravity="ejected"] svg {
+  fill: #f7dbff;
+  filter: drop-shadow(0 0 5px #cb7bff) drop-shadow(0 0 12px #9764f7);
+}

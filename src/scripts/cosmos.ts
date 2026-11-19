@@ -12,6 +12,7 @@
 type Layer = { count: number; depth: [number, number]; size: [number, number]; opacity: number; color: string };
 
 import { createSolar } from './solar';
+import { createGravityLens } from './gravity-lens';
 
 export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void> {
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -34,6 +35,7 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
   }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, weak ? 1 : 1.5));
   renderer.autoClear = false;
+  const lens = document.querySelector('[data-blackhole]') && !weak ? createGravityLens(THREE) : null;
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 260);
   camera.position.set(0, 0, 10);
@@ -51,7 +53,7 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
         float span = uRange.y - uRange.x;
         p.z = mod(position.z - uFlow - uRange.x, span) + uRange.x;
         float u = (p.z - uRange.x) / span;
-        edge = smoothstep(0.0, 0.12, u) * smoothstep(1.0, 0.82, u);
+        edge = smoothstep(0.0, 0.12, u) * (1.0 - smoothstep(0.82, 1.0, u));
       }
       // slow random wandering, different for every particle (bigger swing for the far ones)
       float k = 0.35 + aPhase * 0.9;
@@ -70,7 +72,7 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
     uniform vec3 uColor; uniform float uOpacity; uniform vec2 uRes; varying float vTw;
     void main() {
       float d = length(gl_PointCoord - 0.5) * 2.0;
-      float a = pow(smoothstep(1.0, 0.0, d), 1.6);
+      float a = pow(1.0 - smoothstep(0.0, 1.0, d), 1.6);
       // darker heart of the screen: light is thinner in the middle, richer toward the rim
       vec2 q = (gl_FragCoord.xy / uRes - 0.5) * vec2(uRes.x / uRes.y, 1.0);
       float centre = smoothstep(0.0, 0.62, length(q * vec2(0.8, 1.0)));
@@ -231,10 +233,10 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
     };
     const wave = (x: number) => Math.sin((x / W) * 5.2 + 0.6) * H * 0.07;   // the band meanders a little, like the real one
     c.globalCompositeOperation = 'lighter';
-    const outer = ['150,128,214', '198,140,196', '120,140,226', '176,158,222'];
-    for (let i = 0; i < 300 * (k + 0.3); i += 1) { const x = Math.random() * W; blob(x, mid + wave(x) + gauss() * H * 0.26, rnd(H * 0.12, H * 0.38), outer[(Math.random() * outer.length) | 0], rnd(0.05, 0.13)); }
-    const core = ['240,206,170', '226,180,150', '214,170,200', '236,214,190'];
-    for (let i = 0; i < 220 * (k + 0.3); i += 1) { const x = W * (0.46 + gauss() * 0.15); blob(x, mid + wave(x) + gauss() * H * 0.11, rnd(H * 0.06, H * 0.24), core[(Math.random() * core.length) | 0], rnd(0.07, 0.2)); }
+    const outer = ['80,100,255', '152,60,245', '69,152,246', '206,80,214'];
+    for (let i = 0; i < 260 * (k + 0.3); i += 1) { const x = Math.random() * W; blob(x, mid + wave(x) + gauss() * H * 0.29, rnd(H * 0.12, H * 0.35), outer[(Math.random() * outer.length) | 0], rnd(0.035, 0.092)); }
+    const core = ['255,183,122', '255,131,172', '207,133,245', '246,210,183'];
+    for (let i = 0; i < 160 * (k + 0.3); i += 1) { const x = W * (0.46 + gauss() * 0.23); blob(x, mid + wave(x) + gauss() * H * 0.12, rnd(H * 0.055, H * 0.20), core[(Math.random() * core.length) | 0], rnd(0.045, 0.12)); }
     c.globalCompositeOperation = 'destination-out'; // dark dust lanes: ragged, branching, mostly just below the middle
     for (let i = 0; i < 260 * (k + 0.3); i += 1) {
       const x = Math.random() * W;
@@ -242,7 +244,7 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
       blob(x, y, rnd(H * 0.015, H * 0.09), '0,0,0', rnd(0.1, 0.32));
     }
     c.globalCompositeOperation = 'lighter';
-    const tint = ['255,244,232', '235,228,250', '255,226,200', '205,216,255'];
+    const tint = ['255,225,190', '223,174,255', '255,203,225', '148,216,255'];
     for (let i = 0; i < 3200 * (k + 0.2); i += 1) {
       const x = Math.random() * W;
       const y = mid + wave(x) + gauss() * H * 0.23;
@@ -276,9 +278,14 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
         vec2 q = (gl_FragCoord.xy / uRes - 0.5) * vec2(uRes.x / uRes.y, 1.0);
         float v = mix(0.3, 1.0, smoothstep(0.0, 0.7, length(q)));
         vec4 t = texture2D(uMap, vUv);
-        float h = fract(sin(dot(floor(vUv * vec2(1400.0, 360.0)), vec2(12.9898, 78.233))) * 43758.5453);
-        float tw = 1.0 + step(0.42, dot(t.rgb, vec3(0.333))) * 0.5 * sin(uTime * (0.7 + h * 1.9) + h * 6.2831);   // fine stars shimmer
-        gl_FragColor = vec4(t.rgb * tw, t.a * uOpacity * v);
+        float luma = dot(t.rgb, vec3(.2126, .7152, .0722));
+        vec3 indigo = vec3(.23, .30, .94), violet = vec3(.70, .27, .97), amber = vec3(1., .68, .43);
+        float curl = .5 + .5 * sin(vUv.x * 12.0 + vUv.y * 6.0);
+        float coreGlow = exp(-pow(abs(vUv.y - .52) * 5.0, 2.0)) * smoothstep(.25, .94, luma);
+        vec3 color = mix(indigo, violet, curl);
+        color = mix(color, amber, coreGlow * .85);
+        color = mix(color * sqrt(max(luma, .015)), t.rgb, .42);
+        gl_FragColor = vec4(color, t.a * uOpacity * v);
       }`,
   });
   const milkyWay = new THREE.Mesh(new THREE.PlaneGeometry(640, 175), mwMat);
@@ -294,6 +301,27 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
   milkyWay2.rotation.z = 0.5;
   milkyWay2.renderOrder = -3;
   scene.add(milkyWay2);
+  // A few individually animated pinpoints keep the galaxy luminous as its dust drifts slowly.
+  for (const color of ['#a4d8ff', '#d7a1ff', '#ffe1b8']) {
+    const count = weak ? 72 : 215;
+    const points = new Float32Array(count * 3);
+    const sizes = new Float32Array(count);
+    const phases = new Float32Array(count);
+    for (let i = 0; i < count; i++) {
+      points[i * 3] = rnd(-144, 144);
+      points[i * 3 + 1] = Math.sin(points[i * 3] * .035) * 6 + gauss() * 44;
+      points[i * 3 + 2] = 2;
+      sizes[i] = rnd(9, 20) + Math.random() ** 5 * 21;
+      phases[i] = Math.random();
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.BufferAttribute(points, 3));
+    geometry.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
+    geometry.setAttribute('aPhase', new THREE.BufferAttribute(phases, 1));
+    const material = makeMat(color, .79, 1, [-1000, 1000], false, 0);
+    mats.push(material);
+    milkyWay.add(new THREE.Points(geometry, material));
+  }
 
   /* ── 4. Far-away planets around the edges (never behind the character's centre) ── */
   type Planet = { holder: import('three').Group; mesh: import('three').Mesh; ndc: [number, number]; z: number; par: number; spin: number };
@@ -419,7 +447,7 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
   /* ── 4b. Far-away rocks drifting across the sky at random (slow, dim, tumbling) ── */
   type Rock = { mesh: import('three').Mesh; on: boolean; t: number; dur: number; from: import('three').Vector3; to: import('three').Vector3; axis: import('three').Vector3; spin: number };
   const rocks: Rock[] = [];
-  let rockWait = rnd(2, 6);
+  let rockWait = 1.2;
   {
     scene.add(new THREE.AmbientLight('#4a4560', 0.9));
     const sun = new THREE.DirectionalLight('#d9cfee', 2.2);
@@ -447,19 +475,25 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
     }
   }
   const spawnRock = (r: Rock) => {
-    const z = -rnd(45, 115);
+    const z = -rnd(40, 108);
     const d = 10 - z;
     const halfH = Math.tan((55 / 2) * (Math.PI / 180)) * d;
     const halfW = halfH * camera.aspect;
     const dir = Math.random() < 0.5 ? 1 : -1;
-    const y0 = rnd(-0.85, 0.85) * halfH;
-    r.from.set(-dir * (halfW + 8), y0, z);
-    r.to.set(dir * (halfW + 8), y0 + rnd(-0.4, 0.4) * halfH, z);
+    const y0 = rnd(.28, .82) * halfH * (Math.random() < .5 ? -1 : 1);
+    const enterHigh = Math.random() < .30;
+    if (enterHigh) {
+      r.from.set(dir * halfW * rnd(.37, .82), halfH + 5, z);
+      r.to.set(-dir * (halfW + 7), -halfH * rnd(.38, .8), z);
+    } else {
+      r.from.set(-dir * (halfW + 5), y0, z);
+      r.to.set(dir * (halfW + 7), y0 + rnd(-.30, .30) * halfH, z);
+    }
     r.axis.set(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).normalize();
     r.spin = rnd(0.06, 0.3);
-    r.dur = rnd(34, 64);
+    r.dur = rnd(19, 33);
     r.t = 0;
-    r.mesh.scale.setScalar(rnd(1.1, 3.4) * (d / 90));
+    r.mesh.scale.setScalar(rnd(.8, 2.5) * (d / 90));
     r.mesh.position.copy(r.from);
     r.mesh.visible = true;
     r.on = true;
@@ -470,7 +504,7 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
     if (rockWait <= 0) {
       const free = rocks.find((r) => !r.on);
       if (free && rocks.filter((r) => r.on).length < (weak ? 1 : 3)) spawnRock(free);
-      rockWait = rnd(5, 14);
+      rockWait = rnd(5, 10);
     }
     for (const r of rocks) {
       if (!r.on) continue;
@@ -617,6 +651,7 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
     const w = window.innerWidth;
     const h = window.innerHeight;
     renderer.setSize(w, h, false);
+    lens?.resize(renderer, w, h);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     const scale = (h / 800) * renderer.getPixelRatio();
@@ -656,7 +691,7 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
   };
   const onScroll = () => {
     const max = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-    scrollTarget = window.scrollY / max;
+    scrollTarget = reduced ? 0 : window.scrollY / max;
   };
   if (fine && !reduced) window.addEventListener('pointermove', onMove, { passive: true });
   window.addEventListener('scroll', onScroll, { passive: true });
@@ -674,7 +709,7 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
   let acc = 0;
   const frame = () => {
     const dt = Math.min(clock.getDelta(), 0.05);
-    const t = clock.elapsedTime;
+    const t = reduced ? 0 : clock.elapsedTime;
 
     const dy = window.scrollY - lastScrollY;
     lastScrollY = window.scrollY;
@@ -701,11 +736,11 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
     milkyWay.rotation.z = 0.42 + Math.sin(t * 0.07) * 0.03 + scrollP * 0.12;
     milkyWay.position.x += Math.sin(t * 0.09) * 5;
     mwMat.uniforms.uTime.value = t;
-    mwMat.uniforms.uOpacity.value = 0.17 + Math.sin(t * 0.35) * 0.04;
+    mwMat.uniforms.uOpacity.value = .35 + Math.sin(t * .21) * .026;
     milkyWay2.position.x = pos.x * 1.6 + Math.cos(t * 0.06) * 9;
     milkyWay2.position.y = 18 + scrollP * 9 + Math.sin(t * 0.08) * 3;
     milkyWay2.rotation.z = 0.5 - Math.sin(t * 0.05) * 0.035;
-    mwMat2.uniforms.uOpacity.value = 0.11 + Math.sin(t * 0.27 + 1.7) * 0.03;
+    mwMat2.uniforms.uOpacity.value = .16 + Math.sin(t * .24 + 1.7) * .02;
     for (const p of planets) {
       const base = p.holder.userData.base as [number, number] | undefined;
       if (!base) continue;
@@ -740,10 +775,12 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
     }
 
     solar.update(dt, t);
+    const warped = lens?.start(renderer, performance.now(), t);
     renderer.clear();
     solar.render(renderer);
     renderer.clearDepth();
     renderer.render(scene, camera);
+    if (warped) lens?.finish(renderer);
     raf = requestAnimationFrame(frame);
   };
   const onVisibility = () => {
@@ -766,6 +803,7 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
     window.removeEventListener('pointermove', onMove);
     window.removeEventListener('scroll', onScroll);
     mwTexture.dispose();
+    lens?.dispose();
     document.removeEventListener('visibilitychange', onVisibility);
     renderer.dispose();
   };
