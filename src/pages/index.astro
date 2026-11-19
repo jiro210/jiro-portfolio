@@ -33,7 +33,6 @@ const serviceCopy: Record<string, { en: string; vi: string }> = {
     <a href="#selected-work" data-scene-link="works">{locale === 'vi' ? 'Tác phẩm' : 'Works'}</a>
     <a href="#services" data-scene-link="services">{locale === 'vi' ? 'Báo giá' : 'Pricing'}</a>
     <a href="#character" data-scene-link="character">{locale === 'vi' ? 'Giới thiệu' : 'About'}</a>
-    <a href="#contact" data-scene-link="contact">{locale === 'vi' ? 'Liên hệ' : 'Contact'}</a>
   </nav>
 
   <section class="hero frame scene-hero" id="hero" aria-labelledby="hero-title" data-motion-section="hero">
@@ -50,7 +49,7 @@ const serviceCopy: Record<string, { en: string; vi: string }> = {
   <section class="section frame scene-chapter scene-chapter--works" id="selected-work" aria-labelledby="work-heading" data-motion-section="works">
     <div class="section-heading scene-heading" data-reveal>
       <div><h2 id="work-heading" class="display" data-edit="works.title" data-edit-type="text" data-edit-label="Works title">{locale === 'vi' ? 'Tác phẩm' : 'My Works'}</h2>
-        <p>{locale === 'vi' ? 'Các khung đang là ảnh minh họa; tác phẩm thật sẽ xuất hiện khi được duyệt.' : 'These frames are placeholders; approved artwork will replace them.'}</p></div>
+        <p>{locale === 'vi' ? 'Tác phẩm 3D, video và công cụ của Jiro.' : '3D work, videos and tools by Jiro.'}</p></div>
         <a class="button" href="https://linktr.ee/jiro210" target="_blank" rel="noreferrer">{locale === 'vi' ? 'Xem thêm trên Linktree' : 'More on Linktree'} <span class="arrow" aria-hidden="true">↗</span></a>
       </div>
     <WorksCarousel locale={locale} items={worksItems} />

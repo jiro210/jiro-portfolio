@@ -21,13 +21,13 @@ void main(){
   q += (d / dist) * sin(dist * 11.0 - uTime * 4.0) * 0.014 * uHover * exp(-dist * 0.7);
   float r = length(q);
   float ang = atan(q.y, q.x);
-  float down = smoothstep(-0.35, 1.0, -q.y / max(r, 1e-3));            // brighter along the lower rim, like the reference
+  float down = smoothstep(-0.35, 1.0, q.y / max(r, 1e-3));
   float sw = fbm(vec2(ang * 2.2 + uTime * 0.22 + r * 1.6, r * 3.0 - uTime * 0.14));
-  float core = exp(-pow((r - 1.0) / (0.032 + 0.012 * uHover), 2.0));
+  float core = exp(-pow(abs(r - 1.0) / (0.032 + 0.012 * uHover), 2.0));
   float inner = exp((min(r, 1.0) - 1.0) * 9.0) * step(r, 1.0);
   float outer = exp(-(max(r, 1.0) - 1.0) * (2.4 - 0.6 * uHover)) * step(1.0, r);
   float halo = exp(-(max(r, 1.0) - 1.0) * 0.95) * step(1.0, r);
-  float lens = exp(-pow((r - 1.18 - 0.05 * sw) / 0.1, 2.0)) * (0.35 + 0.65 * down);
+  float lens = exp(-pow(abs(r - 1.18 - 0.05 * sw) / 0.1, 2.0)) * (0.35 + 0.65 * down);
   vec3 white = vec3(1.0, 0.9, 1.0), mag = vec3(0.78, 0.3, 1.0), ind = vec3(0.3, 0.12, 0.85);
   vec3 col = white * core * (1.15 + 0.5 * down);
   col += mag * (outer * (0.5 + 0.75 * down) * (0.7 + 0.6 * sw) + inner * 0.55 + lens * 0.55);
@@ -35,8 +35,18 @@ void main(){
   col += vec3(0.42, 0.12, 0.95) * exp(-pow(length(q - vec2(0.0, 0.55)) * 1.5, 2.0)) * step(r, 1.0) * 0.5;   // the violet "eye" inside
   float dark = smoothstep(0.72, 0.96, r);                              // the middle stays almost black
   col *= mix(0.12, 1.0, dark);
-  col *= 1.0 + 0.9 * uHover + 1.6 * uFlash;
-  col += white * uFlash * exp(-r * r * 2.0) * 0.9;
+  // A narrow disk curves down into the lower rim, with glow spread along the horizon.
+  float plane = q.y - (0.26 + 0.85 * exp(-q.x * q.x * 1.65));
+  float sweep = exp(-abs(q.x) * 0.30);
+  float disc = exp(-pow(abs(plane) / 0.047, 2.0)) * sweep;
+  col += mag * exp(-abs(plane) * 7.0) * sweep * 0.35;
+  col += mix(mag, white, 0.58) * disc * 0.55;
+  // Logarithmic wisps converge on the horizon as the disk turns.
+  float spiral = ang * 5.0 - 14.0 * log(max(r, 0.5)) - uTime * 1.35;
+  float strands = pow(0.5 + 0.5 * sin(spiral + sw * 2.6), 4.0);
+  float veil = smoothstep(1.0, 1.18, r) * exp(-max(r - 1.15, 0.0) * 0.88);
+  col += mix(ind, mag, 0.42) * veil * strands * (0.10 + 0.40 * sw);
+  col *= 1.0 + 0.40 * uHover;
   vec2 uv = gl_FragCoord.xy / uRes;
   col *= smoothstep(0.0, 0.18, uv.x) * (1.0 - smoothstep(0.82, 1.0, uv.x)) * smoothstep(0.0, 0.30, uv.y);
   float a = clamp(max(col.r, max(col.g, col.b)), 0.0, 1.0);
@@ -141,6 +151,7 @@ export function mountBlackHole(canvas: HTMLCanvasElement) {
     width = Math.max(1, bounds.width);
     height = Math.max(1, bounds.height);
     radius = Math.min(134, Math.max(59, width * .113));
+    canvas.style.setProperty('--horizon', radius + 'px');
     dpr = Math.min(devicePixelRatio || 1, 1.35);
     canvas.width = trails.width = Math.round(width * dpr);
     canvas.height = trails.height = Math.round(height * dpr);
