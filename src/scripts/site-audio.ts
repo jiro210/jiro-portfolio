@@ -2,7 +2,11 @@ export const DEFAULT_TRACK = '/audio/jiro-orbit.mp3';
 export const musicSource = (url: string) => /^https:\/\//i.test(url) ? url : DEFAULT_TRACK;
 
 let changeTrack: ((url: string) => void) | undefined;
-export function setSiteAudio(url: string) { changeTrack?.(musicSource(url)); }
+let setVolume: ((volume: number) => void) | undefined;
+export function setSiteAudio(url: string, volume: number) {
+  setVolume?.(volume);
+  changeTrack?.(musicSource(url));
+}
 
 const button = document.querySelector<HTMLButtonElement>('[data-music-toggle]');
 if (button) {
@@ -10,6 +14,7 @@ if (button) {
   audio.loop = true;
   audio.preload = 'none';
   audio.volume = 0.28;
+  setVolume = (volume) => { audio.volume = volume; };
   const key = 'jiro-music';
   let enabled = false;
   let offset = 0;

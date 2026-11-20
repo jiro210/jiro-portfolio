@@ -29,18 +29,19 @@
 .motion-toggle:hover { color: white; }
 
 #gallery { display: block; min-height: auto; }
-#gallery .section-heading { margin-bottom: clamp(20px, 4vw, 45px); }
-#gallery .gallery { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: clamp(6px, 1vw, 15px);
-  padding: clamp(8px, 1.2vw, 17px); border: 1px solid #c7b8e339; background: #161323ab; align-content: start; }
+#gallery .section-heading { display: grid; justify-items: center; text-align: center; gap: 16px; margin-bottom: clamp(20px, 4vw, 45px); }
+#gallery .gallery { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-auto-rows: clamp(76px, 15vw, 180px);
+  gap: clamp(6px, 1vw, 15px); padding: clamp(8px, 1.2vw, 17px); border: 1px solid #c7b8e339; background: #161323ab; }
 #gallery .gallery[hidden], #gallery .gallery-pagination[hidden], #gallery .gallery-filters[hidden] { display: none; }
-#gallery .gallery__item { grid-column: span 3; border-radius: 0; transform: none; aspect-ratio: 16 / 9; background: #151023; }
+.gallery__slot { position: relative; grid-column: span 3; min-width: 0; }
+#gallery .gallery__item { display: block; width: 100%; height: 100%; margin: 0; border-radius: 0; transform: none; background: #151023; }
 #gallery .gallery__item img { height: 100%; object-fit: cover; }
-#gallery .gallery[data-featured="true"] .gallery__item:nth-child(1) { grid-column: span 8; grid-row: span 2; aspect-ratio: auto; }
-#gallery .gallery[data-featured="true"] .gallery__item:nth-child(2),
-#gallery .gallery[data-featured="true"] .gallery__item:nth-child(3) { grid-column: span 4; }
-#gallery .gallery[data-featured="false"] .gallery__item { grid-column: span 6; }
-#gallery .gallery[data-single="true"] .gallery__item { grid-column: 1 / -1; max-height: 62vh; }
-.gallery-filters { display: flex; flex-wrap: wrap; gap: 7px; margin: 0 0 16px; }
+.gallery[data-gallery-layout="mosaic"] .gallery__slot:first-child { grid-column: span 8; grid-row: span 2; }
+.gallery[data-gallery-layout="mosaic"] .gallery__slot:nth-child(2), .gallery[data-gallery-layout="mosaic"] .gallery__slot:nth-child(3),
+.gallery[data-gallery-layout="wide"] .gallery__slot, .gallery[data-gallery-layout="grid"] .gallery__slot { grid-column: span 4; }
+.gallery[data-gallery-layout="wide"] .gallery__slot:first-child { grid-column: 1 / -1; grid-row: span 2; }
+.gallery__lock { display: none; }
+.gallery-filters { display: flex; justify-content: center; flex-wrap: wrap; gap: 7px; margin: 0 0 16px; }
 .gallery-filters button, .gallery-pagination button {
   min-width: 39px; min-height: 39px; padding-inline: 8px; color: #d5c9e6; background: #110d1c;
   border: 1px solid #b6a2d34a; cursor: pointer;
@@ -77,10 +78,8 @@ dialog.gallery-viewer::backdrop { background: #06050bef; }
 
 @media (max-width: 700px) {
   .route-chapter { padding-block: 35px; }
-  #gallery .gallery .gallery__item { grid-column: span 6; }
-  #gallery .gallery[data-featured="true"] .gallery__item:nth-child(1) { grid-column: 1 / -1; grid-row: auto; aspect-ratio: 16 / 9; }
-  #gallery .gallery[data-featured="true"] .gallery__item:nth-child(2),
-  #gallery .gallery[data-featured="true"] .gallery__item:nth-child(3) { grid-column: span 6; }
+  #gallery .gallery .gallery__slot { grid-column: span 6; }
+  #gallery .gallery:is([data-gallery-layout="mosaic"],[data-gallery-layout="wide"]) .gallery__slot:first-child { grid-column: 1 / -1; grid-row: span 2; }
 }
 :root[data-cosmic-motion="off"]::view-transition-group(*),
 :root[data-cosmic-motion="off"]::view-transition-old(*),
@@ -119,7 +118,7 @@ dialog.gallery-viewer::backdrop { background: #06050bef; }
 #gallery .gallery { width: 100%; margin: 0; }
 #gallery .gallery__item { margin: 0; }
 #gallery .gallery__item:hover { transform: none; }
-#gallery .gallery-empty { width: auto; margin-inline: 0; }
+#gallery .gallery-empty { width: auto; margin-inline: auto; text-align: center; }
 #gallery:has(.gallery[hidden]) { min-height: min(62svh, 530px); }
 [data-orbit]:not([data-orbit="hero"]) .nav { min-height: 86px; }
 [data-orbit]:not([data-orbit="hero"]) :is(.nav .brand,.nav-tools,.nav-pill) { margin-top: 0; }

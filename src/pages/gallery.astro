@@ -12,7 +12,7 @@ const locale = Astro.url.pathname === '/vi' || Astro.url.pathname.startsWith('/v
       <a class="button" href="https://linktr.ee/jiro210" target="_blank" rel="noreferrer">{locale === 'vi' ? 'Xem thêm trên Linktree' : 'More on Linktree'} <span class="arrow" aria-hidden="true">↗</span></a>
     </div>
     <div class="gallery-filters" data-gallery-filters role="group" aria-label={locale === 'vi' ? 'Lọc tác phẩm' : 'Filter artwork'} hidden></div>
-    <div class="gallery" data-gallery data-edit="illustration.grid" data-edit-type="panel" data-edit-label="Gallery layout" hidden></div>
+    <div class="gallery" data-gallery hidden></div>
     <nav class="gallery-pagination" data-gallery-pages aria-label={locale === 'vi' ? 'Các trang thư viện' : 'Gallery pages'} hidden></nav>
     <p class="gallery-empty" data-gallery-empty>{locale === 'vi' ? 'Thư viện đang được cập nhật.' : 'The gallery is being updated.'} <a href="https://linktr.ee/jiro210" target="_blank" rel="noreferrer">Linktree ↗</a></p>
   </section>

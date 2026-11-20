@@ -14,6 +14,8 @@ export function createGravityLens(THREE: typeof Three) {
   };
   const material = new THREE.ShaderMaterial({
     uniforms,
+    transparent: true,
+    premultipliedAlpha: true,
     depthTest: false,
     depthWrite: false,
     vertexShader: 'varying vec2 view; void main(){ view = uv; gl_Position = vec4(position.xy, 0., 1.); }',

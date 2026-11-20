@@ -43,7 +43,7 @@ async function apply(runtime: LayoutRuntime) {
     }));
     runtime.legacyWorks = works;
     renderWorks(works, runtime.layout.works.collections);
-    renderIllustrations(works);
+    renderIllustrations(works, runtime.layout.galleryLayout);
   }
 
   const images = settings.character?.sectionImages;

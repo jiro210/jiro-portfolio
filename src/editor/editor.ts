@@ -10,14 +10,14 @@ import { rest } from '../lib/supabase-public';
 import { applyLayout, FONT_STACKS, locale } from '../scripts/layout-apply';
 import type { LayoutRuntime } from '../scripts/layout-runtime';
 import { characterPanel } from './panel-character';
-import { galleryPanel } from './panel-gallery';
+import { galleryPanel, moveGalleryTile } from './panel-gallery';
 import { pickPrice, pickWork, pricingPanel, skillsPanel, spacePanel, worksPanel } from './panel-content';
 import { mountInbox } from './inbox';
 import { readPricingFromDom } from '../scripts/pricing-render';
 import { readWorksFromDom } from '../scripts/works-render';
 import type { Ctx } from './ctx';
 import { clamp, clone, el } from './dom';
-import { button, checkField, colorField, dropZone, hint, numField, section, selectField, textArea, textField } from './fields';
+import { button, checkField, colorField, dropZone, hint, numField, rangeField, section, selectField, textArea, textField } from './fields';
 import { localizedPath } from '../lib/localized-path';
 import { currentBody } from '../scripts/character-layers';
 import { musicSource } from '../scripts/site-audio';
@@ -188,9 +188,62 @@ export async function startEditor(rt: LayoutRuntime) {
   const inUi = (t: EventTarget | null) => !!(t as HTMLElement | null)?.closest?.('.ed-ui, [data-gallery-pages], [data-gallery-filters]');
 
   // while editing, links/buttons on the page must not fire — selecting is what a click means
-  document.addEventListener('click', (e) => { if (!inUi(e.target) && !(e.target as HTMLElement).closest?.('.wc-lightbox a, .dv')) { e.preventDefault(); e.stopPropagation(); } }, true);
+  const galleryTile = (target: EventTarget | null) => (target as Element | null)?.closest?.<HTMLElement>('[data-gallery-edit-index]');
+  document.addEventListener('click', (e) => {
+    if (inUi(e.target) || (e.target as HTMLElement).closest?.('.wc-lightbox a, .dv')) return;
+    const lock = (e.target as HTMLElement).closest?.('[data-gallery-lock]');
+    const tile = lock && galleryTile(lock);
+    if (tile) {
+      const index = Number(tile.dataset.galleryEditIndex);
+      const works = layout.works.items ?? ctx.seedWorks();
+      if (works[index]) {
+        ctx.commit((l) => {
+          const gallery = ((l.works.items ??= works)[index].gallery ??= {});
+          gallery.locked = !gallery.locked;
+        });
+        select({ kind: 'gallery', index });
+        document.querySelector<HTMLElement>(`[data-gallery-edit-index="${index}"] [data-gallery-lock]`)?.focus({ preventScroll: true });
+      }
+    } else if (e.detail === 0 && galleryTile(e.target)) {
+      select({ kind: 'gallery', index: Number(galleryTile(e.target)?.dataset.galleryEditIndex) });
+    }
+    e.preventDefault(); e.stopPropagation();
+  }, true);
+  const startTileDrag = (tile: HTMLElement, start: PointerEvent) => {
+    let dragged = false;
+    let hover: HTMLElement | null | undefined;
+    const index = Number(tile.dataset.galleryEditIndex);
+    const move = (event: PointerEvent) => {
+      if (event.pointerId !== start.pointerId || (!dragged && Math.hypot(event.clientX - start.clientX, event.clientY - start.clientY) < 8)) return;
+      dragged = true;
+      tile.classList.add('is-drag-source');
+      const next = galleryTile(document.elementFromPoint(event.clientX, event.clientY));
+      if (next !== hover) { hover?.classList.remove('is-drop-target'); next?.classList.add('is-drop-target'); hover = next; }
+    };
+    const finish = (event: PointerEvent) => {
+      if (event.pointerId !== start.pointerId) return;
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', finish);
+      window.removeEventListener('pointercancel', finish);
+      tile.classList.remove('is-drag-source');
+      hover?.classList.remove('is-drop-target');
+      if (!dragged || event.type === 'pointercancel') return;
+      const destination = galleryTile(document.elementFromPoint(event.clientX, event.clientY));
+      const box = destination?.getBoundingClientRect();
+      if (!destination || !box || box.width < 112 || box.height < 76) {
+        status(locale() === 'vi' ? 'Không đủ chỗ trống cho ảnh ở vị trí này.' : 'Not enough space for an image in this position.', true);
+        return;
+      }
+      moveGalleryTile(ctx, index, Number(destination.dataset.galleryEditIndex));
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', finish);
+    window.addEventListener('pointercancel', finish);
+  };
   document.addEventListener('pointerdown', (e) => {
     if (inUi(e.target) || e.button !== 0) return;
+    const tile = galleryTile(e.target);
+    if (tile && !(e.target as Element).closest('[data-gallery-lock]')) startTileDrag(tile, e);
     e.stopPropagation();
     select(hit(e.clientX, e.clientY, e.target));
   }, true);
@@ -298,20 +351,27 @@ export async function startEditor(rt: LayoutRuntime) {
   function musicPanel() {
     const vi = locale() === 'vi';
     const src = layout.audio.src;
+    const preview = el('audio', { controls: true, preload: 'none', src: musicSource(src), style: 'width:100%' });
+    preview.volume = layout.audio.volume;
     return section(vi ? 'Nhạc nền toàn website' : 'Site background music',
-      hint(vi ? 'Tải MP3 và bấm Save để áp dụng. Bản nhạc phát khi khách bật nút nhạc.' : 'Upload an MP3 and choose Save to publish. The track plays when visitors turn on music.'),
-      el('audio', { controls: true, preload: 'none', src: musicSource(src), style: 'width:100%' }),
-      dropZone({ accept: '.mp3,audio/mpeg', title: vi ? 'Tải nhạc nền' : 'Upload a soundtrack', sub: 'MP3 · 50 MB',
+      hint(vi ? 'Tải nhạc và bấm Save để áp dụng. Khách có thể bật nhạc trên website.' : 'Upload a track and choose Save to publish. Visitors can turn on music on the site.'),
+      preview,
+      rangeField(vi ? 'Âm lượng chung' : 'Master volume', Math.round(layout.audio.volume * 100), (value) => {
+        preview.volume = value / 100;
+        ctx.commit((l) => { l.audio.volume = value / 100; }, { coalesce: 'music-volume' });
+      }, { min: 0, max: 100, step: 1 }, (value) => value + '%'),
+      dropZone({ accept: '.mp3,.wav,audio/mpeg,audio/wav,audio/x-wav', title: vi ? 'Tải nhạc nền' : 'Upload a soundtrack', sub: 'MP3 · WAV · 50 MB',
         onFiles: async ([file]) => {
           if (uploadingMusic) return;
-          if (!/\.mp3$/i.test(file.name) || !file.size || file.size > 50_000_000) {
-            status(vi ? 'Chọn một tệp MP3 dưới 50 MB.' : 'Choose an MP3 file under 50 MB.', true);
+          const mime = /\.wav$/i.test(file.name) ? 'audio/wav' : /\.mp3$/i.test(file.name) ? 'audio/mpeg' : '';
+          if (!mime || !file.size || file.size > 50_000_000) {
+            status(vi ? 'Chọn tệp MP3 hoặc WAV tối đa 50 MB.' : 'Choose an MP3 or WAV file up to 50 MB.', true);
             return;
           }
           uploadingMusic = true;
           try {
-            const mp3 = file.type === 'audio/mpeg' ? file : new File([file], file.name, { type: 'audio/mpeg' });
-            const src = await ctx.upload(mp3, 'audio', (p) => status(`${vi ? 'Đang tải' : 'Uploading'} · ${Math.round(p * 100)}%`));
+            const track = file.type === mime ? file : new File([file], file.name, { type: mime });
+            const src = await ctx.upload(track, 'audio', (p) => status(`${vi ? 'Đang tải' : 'Uploading'} · ${Math.round(p * 100)}%`));
             ctx.commit((l) => { l.audio.src = src; });
             status(vi ? 'Đã tải nhạc. Bấm Save để xuất bản.' : 'Track uploaded. Choose Save to publish.');
             if (sel?.kind === 'audio') renderSide();
@@ -361,10 +421,8 @@ export async function startEditor(rt: LayoutRuntime) {
     } else {
       const title = sel.kind === 'el' ? (sel.el.dataset.editLabel ?? sel.id) : { char: 'Character', work: 'Works', gallery: 'Gallery', price: 'Services & pricing', space: 'Space background', skills: 'Skills', audio: locale() === 'vi' ? 'Nhạc nền' : 'Music' }[sel.kind];
       side.append(el('div', { class: 'ed-side__head' }, el('b', { text: title }), button('✕', () => select(null), 'ed-mini')));
-      side.append(sel.kind === 'audio' ? musicPanel() : sel.kind === 'gallery' ? galleryPanel(ctx, sel.index, () => {
-        const grid = document.querySelector<HTMLElement>('[data-gallery]');
-        if (grid && !grid.hidden) select({ kind: 'el', id: grid.dataset.edit!, el: grid });
-      }) : sel.kind === 'el' ? textInspector(sel) : sel.kind === 'char' ? characterPanel(ctx) : sel.kind === 'work' ? worksPanel(ctx) : sel.kind === 'price' ? pricingPanel(ctx) : sel.kind === 'skills' ? skillsPanel(ctx) : spacePanel(ctx));
+      side.append(sel.kind === 'audio' ? musicPanel() : sel.kind === 'gallery' ? galleryPanel(ctx, sel.index)
+        : sel.kind === 'el' ? textInspector(sel) : sel.kind === 'char' ? characterPanel(ctx) : sel.kind === 'work' ? worksPanel(ctx) : sel.kind === 'price' ? pricingPanel(ctx) : sel.kind === 'skills' ? skillsPanel(ctx) : spacePanel(ctx));
     }
     side.scrollTop = keep;
   }

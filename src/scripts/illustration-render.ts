@@ -1,4 +1,4 @@
-import { GALLERY_COLLECTION_ID, type WorkItem } from '../lib/layout';
+import { GALLERY_COLLECTION_ID, type Layout, type WorkItem } from '../lib/layout';
 import { normalizeUrl } from '../lib/url';
 
 // Keep the stored collection ID so existing published artwork stays in the Gallery.
@@ -55,7 +55,7 @@ function lightbox(items: WorkItem[], initial: number, trigger: HTMLElement) {
   close.focus();
 }
 
-export function renderIllustrations(works: WorkItem[] | null) {
+export function renderIllustrations(works: WorkItem[] | null, layout: Layout['galleryLayout'] = 'mosaic') {
   const grid = document.querySelector<HTMLElement>('[data-gallery]');
   const pagination = document.querySelector<HTMLElement>('[data-gallery-pages]');
   const filters = document.querySelector<HTMLElement>('[data-gallery-filters]');
@@ -68,9 +68,10 @@ export function renderIllustrations(works: WorkItem[] | null) {
     image: normalizeUrl(work.image || ''),
   }] : [])
     .filter((work) => /^https?:\/\//i.test(work.image));
-  const key = JSON.stringify(all);
+  const key = JSON.stringify([layout, all]);
   if (key === last) return;
   last = key;
+  grid.dataset.galleryLayout = layout;
   const categories = [...new Set(all.map((item) => item.category).filter(Boolean))];
   if (!categories.includes(category)) category = '';
   grid.hidden = !all.length;
@@ -104,7 +105,6 @@ export function renderIllustrations(works: WorkItem[] | null) {
     grid!.replaceChildren(...visible.map((item, index) => {
       const tile = button('', item.title || (vi ? 'Xem ảnh' : 'View artwork'), () => lightbox(items, offset + index, tile));
       tile.className = 'gallery__item';
-      tile.dataset.galleryEditIndex = String(item.originalIndex);
       const img = document.createElement('img');
       img.src = item.image;
       img.alt = '';
@@ -116,7 +116,17 @@ export function renderIllustrations(works: WorkItem[] | null) {
       title.className = 'gallery__cap';
       title.textContent = item.title;
       tile.append(img, title);
-      return tile;
+      const slot = document.createElement('div');
+      slot.className = 'gallery__slot';
+      slot.dataset.galleryEditIndex = String(item.originalIndex);
+      slot.dataset.locked = String(item.gallery?.locked === true);
+      const lock = button(item.gallery?.locked ? '🔒' : '🔓',
+        item.gallery?.locked ? (vi ? 'Mở khóa vị trí' : 'Unlock position') : (vi ? 'Khóa vị trí' : 'Lock position'), () => {});
+      lock.className = 'gallery__lock';
+      lock.dataset.galleryLock = '';
+      lock.setAttribute('aria-pressed', slot.dataset.locked);
+      slot.append(tile, lock);
+      return slot;
     }));
     const jump = (next: number) => { page = next; render(true); };
     const previous = button('‹', vi ? 'Trang trước' : 'Previous page', () => jump(page - 1));

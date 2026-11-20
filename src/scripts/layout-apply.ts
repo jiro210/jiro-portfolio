@@ -82,7 +82,7 @@ export function applyEl(el: HTMLElement, o: ElOverride | undefined, m?: ElOverri
 }
 
 export function applyLayout(layout: Layout, legacyWorks: WorkItem[] | null = null) {
-  setSiteAudio(layout.audio.src);
+  setSiteAudio(layout.audio.src, layout.audio.volume);
   document.querySelectorAll<HTMLElement>('[data-edit]').forEach((el) => applyEl(el, layout.elements[el.dataset.edit!], layout.mobile.elements[el.dataset.edit!]));
   document.querySelectorAll<HTMLElement>('.about-doc').forEach((b) => {
     const url = layout.docs[b.dataset.doc as 'cv' | 'portfolio'] ?? '';
@@ -91,7 +91,7 @@ export function applyLayout(layout: Layout, legacyWorks: WorkItem[] | null = nul
     if (b.hidden !== hide) b.hidden = hide;
   });
   renderWorks(layout.works.items ?? legacyWorks, layout.works.collections);
-  renderIllustrations(layout.works.items ?? legacyWorks);
+  renderIllustrations(layout.works.items ?? legacyWorks, layout.galleryLayout);
   renderSkills(layout.skills.items);
   renderPricing(layout.pricing.items);
   applyLayerVars(layout);

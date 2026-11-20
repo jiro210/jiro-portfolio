@@ -1,5 +1,5 @@
 /**
- * Moon, Earth and Mars: three real-looking bodies that live in the space background.
+ * Moon, Earth and Jupiter: three real-looking bodies that live in the space background.
  * They are drawn in their own pass with an orthographic camera, so a huge planet is never stretched by perspective.
  * Each page ("scene") gives every body a target place and size; the bodies glide there (never snap), so scrolling
  * from one page to the next feels like the camera swinging toward another world.
@@ -13,10 +13,10 @@ export type SolarScene = Record<BodyId, Spot>;
 
 /** Where every body sits on each page. Left to right and bottom to top by default: Moon, Earth, Mars. */
 export const SCENES: Record<string, SolarScene> = {
-  hero: { moon: { x: -0.78, y: -0.58, r: 0.098, depth: .70 }, earth: { x: .37, y: -1.96, r: .88, depth: .16 }, mars: { x: .82, y: .52, r: .065, depth: .85 } },
-  skills: { moon: { x: .78, y: .57, r: .073, depth: .80 }, earth: { x: .88, y: -.72, r: .11, depth: .69 }, mars: { x: -.99, y: -.12, r: .38, depth: .14 } },
-  gallery: { moon: { x: .88, y: .73, r: .07, depth: .84 }, earth: { x: -.96, y: -.74, r: .65, depth: .23 }, mars: { x: .85, y: -.71, r: .052, depth: .91 } },
-  contact: { moon: { x: -.82, y: .32, r: .14, depth: .51 }, earth: { x: .51, y: -2.15, r: .91, depth: .22 }, mars: { x: .87, y: .62, r: .07, depth: .83 } },
+  hero: { moon: { x: -0.78, y: -0.58, r: 0.098, depth: .70 }, earth: { x: .37, y: -1.96, r: .88, depth: .16 }, jupiter: { x: .82, y: .52, r: .065, depth: .85 } },
+  skills: { moon: { x: .78, y: .57, r: .073, depth: .80 }, earth: { x: .88, y: -.72, r: .11, depth: .69 }, jupiter: { x: -.99, y: -.12, r: .38, depth: .14 } },
+  gallery: { moon: { x: .88, y: .73, r: .07, depth: .84 }, earth: { x: -.96, y: -.74, r: .65, depth: .23 }, jupiter: { x: .85, y: -.71, r: .052, depth: .91 } },
+  contact: { moon: { x: -.82, y: .32, r: .14, depth: .51 }, earth: { x: .51, y: -2.15, r: .91, depth: .22 }, jupiter: { x: .87, y: .62, r: .07, depth: .83 } },
 };
 
 const NOISE = /* glsl */ `
@@ -25,10 +25,6 @@ const NOISE = /* glsl */ `
     return mix(mix(mix(h31(i+vec3(0,0,0)),h31(i+vec3(1,0,0)),f.x), mix(h31(i+vec3(0,1,0)),h31(i+vec3(1,1,0)),f.x),f.y),
                mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x), mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x),f.y),f.z); }
   float fbm(vec3 p){ float a = 0.5, v = 0.0; for (int i = 0; i < 5; i++) { v += a * n3(p); p *= 2.03; a *= 0.5; } return v; }
-  float crat(vec3 p){ vec3 q = p * 9.0; vec3 id = floor(q); vec3 f = fract(q); float best = 1.5;
-      for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++) { vec3 g = vec3(float(x), float(y), float(z)); vec3 off = vec3(h31(id + g), h31(id + g + 7.3), h31(id + g + 13.1)); best = min(best, length(g + off - f)); }
-      float rim = smoothstep(0.28, 0.4, best) - smoothstep(0.4, 0.6, best); float bowl = 1.0 - smoothstep(0.0, 0.34, best);
-      return rim * 0.55 - bowl * 0.6; }
 `;
 
 const VERT = /* glsl */ `
@@ -105,7 +101,6 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
         float mask = smoothstep(.005, .095, border) * smoothstep(-.23, -.04, photo.z) * uReferenceReady;
         vec3 referenceColor = texture2D(uReference, vec2(plate.x, 1.0 - plate.y)).rgb * vec3(.94, .97, 1.0);
         referenceColor *= mix(.73, .97, smoothstep(.12, .99, photo.y));
-        referenceColor = mix(referenceColor, referenceColor * vec3(1.24, .76, 1.12) + vec3(.026, .004, .03), .43);
         if (mask > .998) { gl_FragColor = vec4(referenceColor * uExposure, 1.0); return; }
         vec3 n = normalize(vN); vec3 V = vec3(0.0, 0.0, 1.0);
         // Equirectangular map, latitude and longitude from the tilted globe.
@@ -169,32 +164,19 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
       }`,
   });
 
-  /* ── Mars: rust-coloured dust, dark basalt regions, bright polar caps, a faint butterscotch haze ── */
-  const marsMat = new THREE.ShaderMaterial({
-    uniforms: { ...common() },
+  // Cassini's cylindrical Jupiter mosaic, shaded on an oblate globe.
+  const jupiterMat = new THREE.ShaderMaterial({
+    uniforms: { ...common(), uMap: { value: tex('jupiter-cassini.webp', true) } },
     vertexShader: VERT,
     fragmentShader: /* glsl */ `
-      uniform vec3 uLight; uniform float uRot; uniform float uExposure; varying vec3 vP; varying vec3 vN; ${UV} ${NOISE}
+      uniform sampler2D uMap; uniform vec3 uLight; uniform float uRot, uExposure;
+      varying vec3 vP; varying vec3 vN; ${UV}
       void main(){
-        vec3 n = normalize(vN); float ndl = dot(n, uLight);
-        float a = uRot * 2.0 * PI; float ca = cos(a), sa = sin(a);
-        vec3 p = vec3(vP.x * ca - vP.z * sa, vP.y, vP.x * sa + vP.z * ca);
-        float big = fbm(p * 2.2 + 3.0);
-        float mid = fbm(p * 6.0 + 9.0);
-        float fine = fbm(p * 34.0);
-        vec3 dust = mix(vec3(0.62, 0.30, 0.16), vec3(0.80, 0.50, 0.30), mid);
-        vec3 basalt = vec3(0.24, 0.15, 0.12);
-        float dark = smoothstep(0.52, 0.66, big + 0.18 * mid - 0.1 * abs(p.y));
-        vec3 col = mix(dust, basalt, dark * 0.78);
-        float c = crat(p * 0.8);
-        col *= 0.9 + 0.22 * c; col *= 0.82 + 0.3 * fine;
-        float cap = smoothstep(0.84, 0.92, abs(p.y) + 0.04 * mid);
-        col = mix(col, vec3(0.92, 0.9, 0.88), cap * 0.9);
-        float diff = max(ndl, 0.0);
-        col *= 0.025 + diff * 1.1;
-        float fr = pow(1.0 - max(n.z, 0.0), 3.4);
-        col += vec3(0.95, 0.55, 0.32) * fr * 0.34 * smoothstep(-0.1, 0.5, ndl);
-        gl_FragColor = vec4(col * uExposure, 1.0);
+        vec3 n = normalize(vec3(vN.x, vN.y / .935, vN.z));
+        float light = smoothstep(-.18, .96, dot(n, uLight));
+        vec3 clouds = texture2D(uMap, lonlat(normalize(vP), uRot, -.09)).rgb;
+        vec3 color = clouds * vec3(1.08, 1.00, .93) * (.07 + light * 1.05);
+        gl_FragColor = vec4(color * uExposure, 1.0);
       }`,
   });
 
@@ -211,7 +193,9 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
   const S0 = SCENES[opts.initial ?? ''] ?? SCENES.hero;
   make('earth', earthMat, [['#58b9f8', 1.018, .72], ['#396cb5', 1.043, .20]], 0.0062);
   make('moon', moonMat, [['#b8b8d8', 1.03, 0.25]], 0.0046);
-  make('mars', marsMat, [['#ff9a5c', 1.03, 0.5]], 0.0054);
+  make('jupiter', jupiterMat, [], .0046);
+  bodies.jupiter.group.children[0].scale.y = .935;
+  bodies.jupiter.rot = .66;
   bodies.earth.group.renderOrder = 0;
   bodies.earth.rot = .965;
   let cloudRotation = .98;
@@ -266,7 +250,7 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
     earthMat.uniforms.uReferenceTurn.value = Math.sin(t * .19) * .095;
     elapsed = reduced ? duration : Math.min(duration, elapsed + dt);
     const layout = elapsed < duration && transfer ? transfer(elapsed / duration) : {
-      earth: { ...destination.earth }, moon: { ...destination.moon }, mars: { ...destination.mars },
+      earth: { ...destination.earth }, moon: { ...destination.moon }, jupiter: { ...destination.jupiter },
     };
     for (const id of bodyIds) {
       const s = layout[id], b = bodies[id];

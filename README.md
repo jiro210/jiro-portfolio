@@ -79,3 +79,5 @@ This public frontend can be built as static output with Astro. A production enqu
 ## Earth imagery
 
 The visible face of Earth uses the reference image supplied by Jiro, projected onto the globe. The portions outside that projection use a 2048 × 1024 WebP of the [Blue Marble Next Generation dataset](https://svs.gsfc.nasa.gov/3487/) from NASA Goddard Space Flight Center Scientific Visualization Studio, Reto Stöckli and NASA Earth Observatory.
+
+Jupiter uses the [Cassini cylindrical map PIA07782](https://www.jpl.nasa.gov/images/pia07782-cassinis-best-maps-of-jupiter-cylindrical-map/) from NASA/JPL/Space Science Institute, resized to 2048 × 1024 and encoded as WebP.

@@ -3,17 +3,39 @@ import { normalizeUrl } from '../lib/url';
 import { locale } from '../scripts/layout-apply';
 import type { Ctx } from './ctx';
 import { el } from './dom';
-import { button, dropZone, hint, rangeField, section, textField } from './fields';
+import { button, dropZone, hint, rangeField, section, selectField, textField } from './fields';
 
 const types = ['image/jpeg', 'image/png', 'image/webp', 'image/avif'];
 const inGallery = (item: WorkItem) => item.collections?.includes(GALLERY_COLLECTION_ID);
+const editableIndices = (works: WorkItem[]) => works.flatMap((item, i) => item && inGallery(item) && !item.gallery?.locked ? [i] : []);
 
+function reorder(works: WorkItem[], from: number, to: number) {
+  const indices = editableIndices(works);
+  const source = indices.indexOf(from), target = indices.indexOf(to);
+  if (source < 0 || target < 0 || source === target) return;
+  const queue = indices.map((index) => works[index]);
+  const [item] = queue.splice(source, 1);
+  queue.splice(target, 0, item);
+  indices.forEach((index, i) => { works[index] = queue[i]; });
+}
+
+export function moveGalleryTile(ctx: Ctx, from: number, to: number) {
+  if (from === to) return;
+  const seed = ctx.layout.works.items ?? ctx.seedWorks();
+  const movable = editableIndices(seed);
+  if (!movable.includes(from) || !movable.includes(to)) {
+    ctx.status(locale() === 'vi' ? 'Không đủ chỗ trống. Hãy chọn một ô chưa khóa.' : 'Not enough space. Choose an unlocked slot.', true);
+    return;
+  }
+  ctx.commit((layout) => reorder(layout.works.items ??= seed, from, to));
+  ctx.select({ kind: 'gallery', index: to });
+}
 function validate(file: File) {
   if (!types.includes(file.type)) throw new Error('Use a JPG, PNG, WebP or AVIF image.');
   if (!file.size || file.size > 50_000_000) throw new Error('Each image must be between 1 byte and 50 MB.');
 }
 
-export function galleryPanel(ctx: Ctx, index: number, editGrid: () => void) {
+export function galleryPanel(ctx: Ctx, index: number) {
   const t = (en: string, vi: string) => locale() === 'vi' ? vi : en;
   const seed = ctx.seedWorks();
   const read = () => ctx.layout.works.items ?? seed;
@@ -41,6 +63,9 @@ export function galleryPanel(ctx: Ctx, index: number, editGrid: () => void) {
           const works = layout.works.items ??= seed;
           added = works.push({ title: file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' '),
             category: '', description: '', image, video: '', links: [], collections: [GALLERY_COLLECTION_ID] }) - 1;
+          const firstOpen = editableIndices(works)[0];
+          reorder(works, added, firstOpen);
+          added = firstOpen;
         }, { coalesce: 'gallery-import' });
       }
     } catch (e) { error = (e as Error).message; }
@@ -49,28 +74,32 @@ export function galleryPanel(ctx: Ctx, index: number, editGrid: () => void) {
   };
   const importBox = dropZone({ accept, multiple: true, title: t('Add images', 'Thêm ảnh'),
     sub: 'JPG · PNG · WebP · AVIF · 50 MB', onFiles: (files) => void add(files) });
+  const movable = editableIndices(read());
+  const hasLocks = indices.some((i) => read()[i].gallery?.locked);
   const list = el('div', { class: 'ed-list' }, ...indices.map((i, position) => {
     const control = button(`${position + 1}. ${read()[i].title || t('Untitled', 'Chưa có tên')}`, () => select(i), i === active ? 'is-on' : '');
     control.setAttribute('aria-pressed', String(i === active));
-    return control;
+    const order = movable.indexOf(i);
+    const up = button('↑', () => moveGalleryTile(ctx, i, movable[order - 1]));
+    const down = button('↓', () => moveGalleryTile(ctx, i, movable[order + 1]));
+    up.setAttribute('aria-label', t('Move up', 'Đưa ảnh lên'));
+    down.setAttribute('aria-label', t('Move down', 'Đưa ảnh xuống'));
+    up.disabled = order <= 0;
+    down.disabled = order < 0 || order >= movable.length - 1;
+    return el('div', { class: 'ed-gallery__listrow' }, control, up, down);
   }));
-  const layoutTools = () => button(t('Move or scale the grid', 'Di chuyển hoặc đổi kích thước lưới'), editGrid);
   const panel = el('div', { class: 'ed-panel ed-gallery' },
-    section(t('Library', 'Thư viện ảnh'), importBox, indices.length ? list : hint(t('Add your first image to begin.', 'Thêm ảnh đầu tiên để bắt đầu.')), indices.length ? layoutTools() : null));
+    section(t('Library', 'Thư viện ảnh'), importBox, indices.length ? list : hint(t('Add your first image to begin.', 'Thêm ảnh đầu tiên để bắt đầu.')),
+      selectField(t('Layout', 'Bố cục'), ctx.layout.galleryLayout, [
+        { value: 'mosaic', label: t('Mosaic', 'Ảnh lớn và ảnh phụ') }, { value: 'grid', label: t('Even grid', 'Lưới đều') },
+        { value: 'wide', label: t('Wide feature', 'Ảnh ngang nổi bật') },
+      ], (value) => {
+        if (hasLocks) ctx.status(t('Unlock images before changing the grid layout.', 'Mở khóa ảnh trước khi đổi bố cục.'), true);
+        else ctx.commit((layout) => { layout.galleryLayout = value; });
+        ctx.rerender();
+      })));
   if (!item) return panel;
 
-  const position = indices.indexOf(active);
-  const reorder = (next: number) => {
-    if (next < 0 || next >= indices.length || next === position) return;
-    const galleryItems = indices.map((i) => read()[i]);
-    galleryItems.splice(position, 1);
-    galleryItems.splice(next, 0, item);
-    ctx.commit((layout) => {
-      const works = layout.works.items ??= seed;
-      indices.forEach((i, n) => { works[i] = galleryItems[n]; });
-    });
-    select(indices[next]);
-  };
   const replace = async ([file]: File[]) => {
     try {
       const image = await doUpload(file);
@@ -82,6 +111,10 @@ export function galleryPanel(ctx: Ctx, index: number, editGrid: () => void) {
     } catch (e) { ctx.status((e as Error).message, true); }
   };
   const remove = () => {
+    if (item.gallery?.locked || indices.some((i) => i > active && read()[i].gallery?.locked)) {
+      ctx.status(t('Unlock affected slots before removing this image.', 'Mở khóa các ô liên quan trước khi gỡ ảnh.'), true);
+      return;
+    }
     ctx.commit((layout) => {
       const works = layout.works.items ??= seed;
       const other = (works[active].collections ?? []).filter((id) => id !== GALLERY_COLLECTION_ID);
@@ -94,16 +127,10 @@ export function galleryPanel(ctx: Ctx, index: number, editGrid: () => void) {
     (value) => update(key, (work) => { (work.gallery ??= {})[key] = value; }), { min: 0, max: 100, step: 1 }, (n) => n + '%');
   const imageUrl = normalizeUrl(item.image || '');
   const preview = /^https?:\/\//i.test(imageUrl) ? el('img', { class: 'ed-gallery__preview', src: imageUrl, alt: item.title }) : null;
-  const up = button(t('Earlier', 'Chuyển lên'), () => reorder(position - 1));
-  const down = button(t('Later', 'Chuyển xuống'), () => reorder(position + 1));
-  const feature = button(t('Make featured', 'Đưa lên đầu'), () => reorder(0));
-  up.disabled = feature.disabled = position === 0;
-  down.disabled = position === indices.length - 1;
   panel.append(
     section(t('Image and position', 'Ảnh và vị trí'), preview,
       dropZone({ accept, title: t('Replace image', 'Thay ảnh'), sub: 'JPG · PNG · WebP · AVIF', onFiles: (files) => void replace(files) }),
-      crop('cropX', t('Horizontal focus', 'Điểm lấy nét ngang')), crop('cropY', t('Vertical focus', 'Điểm lấy nét dọc')),
-      el('div', { class: 'ed-gallery__actions' }, up, down, feature)),
+      crop('cropX', t('Horizontal focus', 'Điểm lấy nét ngang')), crop('cropY', t('Vertical focus', 'Điểm lấy nét dọc'))),
     section(t('Artwork details', 'Thông tin tác phẩm'),
       textField(t('Title (EN)', 'Tên (EN)'), item.title, (v) => update('title', (w) => { w.title = v; })),
       textField(t('Title (VI)', 'Tên (VI)'), item.gallery?.titleVi ?? '', (v) => update('title-vi', (w) => { (w.gallery ??= {}).titleVi = v; })),

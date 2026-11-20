@@ -1,5 +1,5 @@
-export type BodyId = 'earth' | 'moon' | 'mars';
-export const bodyIds = ['earth', 'moon', 'mars'] as const;
+export type BodyId = 'earth' | 'moon' | 'jupiter';
+export const bodyIds = ['earth', 'moon', 'jupiter'] as const;
 export type Pose = { x: number; y: number; radius: number; depth: number };
 export type Layout = Record<BodyId, Pose>;
 type Arc = { from: Pose; to: Pose; bend: number; normal: { x: number; y: number } };
@@ -51,7 +51,7 @@ export function planPlanetArcs(from: Layout, to: Layout) {
     if (value > score) { score = value; chosen = [a.arc, b.arc, c.arc]; }
   }
   return (t: number): Layout => ({
-    earth: sample(chosen[0], t), moon: sample(chosen[1], t), mars: sample(chosen[2], t),
+    earth: sample(chosen[0], t), moon: sample(chosen[1], t), jupiter: sample(chosen[2], t),
   });
 }
 
