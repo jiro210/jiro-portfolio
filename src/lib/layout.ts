@@ -24,7 +24,7 @@ export type Fade = { on: boolean; from: number; to: number; min: number; ease: '
 export const defaultFade = (): Fade => ({ on: false, from: 20, to: 70, min: 0, ease: 'smooth' });
 export const SECTION_IDS: Record<string, string> = { hero: 'hero', works: 'selected-work', services: 'services', character: 'character', contact: 'contact', skills: 'skills', gallery: 'gallery' };
 export type WorkItem = { title: string; category: string; description: string; image: string; video: string; links: { label: string; url: string }[]; collections?: string[];
-  gallery?: { titleVi?: string; descriptionVi?: string; cropX?: number; cropY?: number; locked?: boolean };
+  gallery?: { titleVi?: string; descriptionVi?: string; cropX?: number; cropY?: number; locked?: boolean; uploadedAt?: number; manualOrder?: boolean };
 };
 /** A tool / app in the Skills section. `level` 0–100 draws the proficiency bar; empty = no bar (nothing is claimed). */
 export type SkillItem = { id: string; name: string; category: string; categoryVi?: string; level: number | null; note?: string; noteVi?: string; icon?: string };
@@ -34,6 +34,22 @@ export const defaultSkills = (): SkillItem[] => [
 ];
 export type Collection = { id: string; name: string };
 export const GALLERY_COLLECTION_ID = 'illustration';
+
+function galleryUploadTime(item: WorkItem): number {
+  const legacy = typeof item.image === 'string' && /\/storage\/v1\/object\/public\/media\/gallery\/([a-z0-9]+)-/i.exec(item.image);
+  const value = item.gallery?.uploadedAt ?? (legacy ? Number.parseInt(legacy[1], 36) : 0);
+  return Number.isFinite(value) && value >= 1_500_000_000_000 && value < 4_000_000_000_000 ? value : 0;
+}
+
+/** Keep manually positioned and locked slots fixed when sorting automatic uploads. */
+export function sortGalleryUploads(works: WorkItem[]): WorkItem[] {
+  const slots = works.flatMap((item, index) => item?.collections?.includes(GALLERY_COLLECTION_ID)
+    && !item.gallery?.locked && !item.gallery?.manualOrder ? [index] : []);
+  const sorted = slots.map((index) => works[index]).sort((a, b) => galleryUploadTime(b) - galleryUploadTime(a));
+  const reordered = [...works];
+  slots.forEach((index, order) => { reordered[index] = sorted[order]; });
+  return reordered;
+}
 export const defaultCollections = (): Collection[] => [{ id: 'video', name: 'Video' }, { id: 'addon', name: 'Addon' }, { id: GALLERY_COLLECTION_ID, name: 'Gallery' }];
 function normalizeCollections(raw: unknown): Collection[] {
   if (!Array.isArray(raw)) return defaultCollections();
@@ -99,7 +115,7 @@ export function normalizeLayout(raw: any): Layout {
     mobile: { elements: m.elements ?? {}, character: m.character ?? {}, fade: m.fade && typeof m.fade === 'object' ? m.fade : {} },
     motion: { mouse: l.motion?.mouse === true, scroll: l.motion?.scroll !== false, breathe: l.motion?.breathe !== false, strength: typeof l.motion?.strength === 'number' ? l.motion.strength : 1 },
     skills: { items: Array.isArray(l.skills?.items) ? l.skills.items.filter((x: any) => x && typeof x.name === 'string').map((x: any, i: number) => ({ id: String(x.id ?? `skill-${i}`), name: String(x.name), category: String(x.category ?? ''), categoryVi: x.categoryVi ? String(x.categoryVi) : undefined, level: typeof x.level === 'number' ? Math.max(0, Math.min(100, x.level)) : null, note: x.note ? String(x.note) : undefined, noteVi: x.noteVi ? String(x.noteVi) : undefined, icon: typeof x.icon === 'string' ? x.icon : undefined })) : null },
-    works: { items: Array.isArray(l.works?.items) ? l.works.items : null, collections: normalizeCollections(l.works?.collections) }, pricing: { items: Array.isArray(l.pricing?.items) ? l.pricing.items : null },
+    works: { items: Array.isArray(l.works?.items) ? sortGalleryUploads(l.works.items) : null, collections: normalizeCollections(l.works?.collections) }, pricing: { items: Array.isArray(l.pricing?.items) ? l.pricing.items : null },
     cosmos: { comets: { ...defaultComets(), ...(l.cosmos?.comets ?? {}) } },
     audio: { src: typeof l.audio?.src === 'string' ? l.audio.src : '', volume: Number.isFinite(l.audio?.volume) ? Math.min(1, Math.max(0, l.audio.volume)) : .28 },
     galleryLayout: l.galleryLayout === 'grid' || l.galleryLayout === 'wide' ? l.galleryLayout : 'mosaic',

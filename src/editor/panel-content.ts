@@ -188,8 +188,8 @@ export function skillsPanel(ctx: Ctx): HTMLElement {
           ctx.status('Đã tải biểu tượng. Bấm Save để xuất bản.'); ctx.rerender();
         } catch (error) { ctx.status((error as Error).message, true); }
       } }),
-      el('a', { class: 'ed-btn', href: 'https://www.magnific.com/ai', target: '_blank', rel: 'noopener noreferrer', text: 'Mở Magnific ↗' }),
-      hint('Tải ảnh đã xuất từ Magnific hoặc dán URL HTTPS trực tiếp của ảnh.'),
+      el('a', { class: 'ed-btn', href: `https://www.flaticon.com/search?word=${encodeURIComponent(s.name)}`, target: '_blank', rel: 'noopener noreferrer', text: 'Tìm trên Flaticon ↗' }),
+      hint('Tải PNG từ Flaticon rồi đưa vào đây, hoặc dán URL HTTPS trực tiếp của ảnh.'),
       textField('URL ảnh', s.icon ?? '', set('icon'), { placeholder: 'https://…', max: 2048 }),
       s.icon ? button('Gỡ biểu tượng', () => { set('icon')(''); ctx.rerender(); }) : null),
     section('Proficiency',

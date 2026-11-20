@@ -6,11 +6,7 @@ const locale = Astro.url.pathname === '/vi' || Astro.url.pathname.startsWith('/v
 ---
 <BaseLayout title={locale === 'vi' ? 'Thư viện · Jiro' : 'Gallery · Jiro'} currentPath="/gallery">
   <section class="route-chapter section frame scene-chapter scene-chapter--illustration" id="gallery" aria-labelledby="illustration-heading" data-motion-section="gallery">
-    <div class="section-heading scene-heading" data-reveal>
-      <div><h1 id="illustration-heading" class="display" data-edit="illustration.title" data-edit-type="text" data-edit-label="Gallery title">{locale === 'vi' ? 'Thư viện' : 'Gallery'}</h1>
-        <p data-edit="illustration.text" data-edit-type="text" data-edit-label="Gallery text">{locale === 'vi' ? 'Tranh minh họa và digital art.' : 'Illustrations and digital art.'}</p></div>
-      <a class="button" href="https://linktr.ee/jiro210" target="_blank" rel="noreferrer">{locale === 'vi' ? 'Xem thêm trên Linktree' : 'More on Linktree'} <span class="arrow" aria-hidden="true">↗</span></a>
-    </div>
+    <h1 id="illustration-heading" class="gallery-label">{locale === 'vi' ? 'Thư viện' : 'Gallery'}</h1>
     <div class="gallery-filters" data-gallery-filters role="group" aria-label={locale === 'vi' ? 'Lọc tác phẩm' : 'Filter artwork'} hidden></div>
     <div class="gallery-stage">
       <div class="gallery" data-gallery hidden></div>
@@ -18,6 +14,7 @@ const locale = Astro.url.pathname === '/vi' || Astro.url.pathname.startsWith('/v
     </div>
     <div class="gallery-controls">
       <nav class="gallery-pagination" data-gallery-pages aria-label={locale === 'vi' ? 'Các trang thư viện' : 'Gallery pages'} hidden></nav>
+      <a class="button" href="https://linktr.ee/jiro210" target="_blank" rel="noreferrer">Linktree <span aria-hidden="true">↗</span></a>
       <a class="button" data-next-page href={localizedPath('/contact', locale)}>{locale === 'vi' ? 'Liên hệ Jiro' : 'Next: Contact'} <span aria-hidden="true">→</span></a>
     </div>
   </section>

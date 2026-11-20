@@ -8,7 +8,7 @@
 import { rest } from '../lib/supabase-public';
 import { startLayoutRuntime, type LayoutRuntime } from './layout-runtime';
 import { initStageScroll } from './stage-scroll';
-import { normalizeLayout, type WorkItem } from '../lib/layout';
+import { normalizeLayout, sortGalleryUploads, type WorkItem } from '../lib/layout';
 import { initPricingDetail } from './pricing-detail';
 
 type Row = { key: string; value: any };
@@ -30,7 +30,7 @@ async function apply(runtime: LayoutRuntime) {
       collections: Array.isArray(i.collections) ? i.collections :
         i.collection === 'illustration' || i.format === 'illustration' ? ['illustration'] : [],
     }));
-    runtime.legacyWorks = works;
+    runtime.legacyWorks = sortGalleryUploads(works);
   }
   runtime.set(layout, { script: true });
   const services = settings.pricing?.services ?? {};

@@ -37,10 +37,7 @@ html[data-orbit="gallery"] body { display: flex; flex-direction: column; }
 [data-orbit="gallery"] #main { flex: 1; min-height: 0; }
 [data-orbit="gallery"] .site-footer { display: none; }
 #gallery { display: flex; align-items: center; justify-content: flex-start; flex-direction: column; height: 100%; min-height: 0; padding-block: clamp(8px, 2dvh, 22px); text-align: center; }
-#gallery .section-heading { display: grid; flex: none; justify-items: center; text-align: center; gap: 4px; margin: 0 0 8px; }
-#gallery .section-heading h1 { font-size: clamp(32px, 6dvh, 78px); line-height: 1.02; }
-#gallery .section-heading p { margin: 4px 0; }
-#gallery .section-heading .button { min-height: 29px; padding-inline: 10px; background: transparent; }
+.gallery-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .gallery-stage { flex: 1; min-height: 0; display: grid; place-items: center; container-type: size; width: 100%; }
 #gallery .gallery { --gallery-ratio: 2.25; position: relative; display: block; overflow: hidden;
   width: min(100cqw, calc(100cqh * var(--gallery-ratio)), 1120px); aspect-ratio: var(--gallery-ratio);
@@ -180,6 +177,4 @@ html:has(dialog.gallery-viewer[open]) .cursor { visibility: hidden; }
   [data-orbit="gallery"] .site-header { padding-bottom: 27px; }
   [data-orbit="gallery"] .nav { min-height: 84px; }
   [data-orbit="gallery"] .nav-pill { margin-top: 44px; }
-  #gallery .section-heading .button { display: none; }
-  #gallery .section-heading p { font-size: 12px; }
 }

@@ -39,6 +39,9 @@ const UV = /* glsl */ `
     return vec2(fract(atan(p.z, p.x) / (2.0 * PI) + 0.5 + rot), asin(clamp(p.y, -1.0, 1.0)) / PI + 0.5);
   }
 `;
+const TAU = Math.PI * 2;
+const wrapTurn = (value: number) => ((value % 1) + 1) % 1;
+const earthStart = .965;
 
 export type Solar = {
   render: (renderer: T.WebGLRenderer) => void;
@@ -86,30 +89,33 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
       uCloudRot: { value: 0 },
       uReference: { value: reference },
       uReferenceReady: referenceReady,
-      uReferenceTurn: { value: 0 },
     },
     vertexShader: VERT,
     fragmentShader: /* glsl */ `
       uniform sampler2D uDay; uniform sampler2D uNight; uniform sampler2D uSpec; uniform sampler2D uClouds;
       uniform vec3 uLight; uniform float uRot, uCloudRot, uExposure;
-      uniform sampler2D uReference; uniform float uReferenceReady, uReferenceTurn;
+      uniform sampler2D uReference; uniform float uReferenceReady;
       varying vec3 vP; varying vec3 vN; ${UV}
       void main(){
-        // Project the supplied reference onto the visible side. Outside its frame the globe uses satellite maps.
-        float s = sin(uReferenceTurn), c = cos(uReferenceTurn);
-        vec3 photo = normalize(vP);
+        float tilt = radians(23.44);
+        float ct = cos(tilt), st = sin(tilt);
+        mat2 alignPole = mat2(ct, st, -st, ct);
+        vec3 sphere = normalize(vP);
+        sphere.xy = alignPole * sphere.xy;
+        // The portrait and the world map use the same fixed polar axis.
+        float turn = (uRot - ${earthStart}) * 2.0 * PI;
+        float s = sin(turn), c = cos(turn);
+        vec3 photo = sphere;
         photo.xz = mat2(c, -s, s, c) * photo.xz;
+        photo.xy = mat2(ct, -st, st, ct) * photo.xy;
         vec2 plate = (vec2(1394.0, 1276.0) + vec2(photo.x, -photo.y) * 1010.0) / vec2(2100.0, 1575.0);
         float border = min(min(plate.x, 1.0 - plate.x), min(plate.y, 1.0 - plate.y));
-        float mask = smoothstep(.005, .095, border) * smoothstep(-.23, -.04, photo.z) * uReferenceReady;
+        float mask = smoothstep(.005, .095, border) * smoothstep(-.23, -.04, photo.z) * smoothstep(.30, .82, c) * uReferenceReady;
         vec3 referenceColor = texture2D(uReference, vec2(plate.x, 1.0 - plate.y)).rgb * vec3(.94, .97, 1.0);
         referenceColor *= mix(.73, .97, smoothstep(.12, .99, photo.y));
         if (mask > .998) { gl_FragColor = vec4(referenceColor * uExposure, 1.0); return; }
         vec3 n = normalize(vN); vec3 V = vec3(0.0, 0.0, 1.0);
         // Equirectangular map, latitude and longitude from the tilted globe.
-        vec3 sphere = normalize(vP);
-        sphere.xy = mat2(.92, .392, -.392, .92) * sphere.xy;
-        sphere.yz = mat2(.969, .247, -.247, .969) * sphere.yz;
         vec2 globe = vec2(.5 + atan(sphere.x, sphere.z) / (2.0 * PI), asin(clamp(sphere.y, -1.0, 1.0)) / PI + .5);
         vec2 uv = globe + vec2(uRot, 0.0);
         vec2 uc = globe + vec2(uCloudRot, 0.0);
@@ -153,7 +159,7 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
       uniform sampler2D uMap; uniform vec3 uLight; uniform vec3 uTint; uniform float uRot; uniform float uExposure; varying vec3 vP; varying vec3 vN; ${UV} ${NOISE}
       void main(){
         vec3 n = normalize(vN); float ndl = dot(n, uLight);
-        vec2 uv = lonlat(vP, uRot, 0.0);
+        vec2 uv = lonlat(vP, uRot, radians(-1.54));
         vec3 tcol = texture2D(uMap, uv).rgb;
         float g = dot(tcol, vec3(0.333));
         float fine = 0.95 + 0.1 * fbm(vec3(uv * 22.0, 0.0));
@@ -177,7 +183,7 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
       void main(){
         vec3 n = normalize(vec3(vN.x, vN.y / .935, vN.z));
         float light = smoothstep(-.18, .96, dot(n, uLight));
-        vec3 clouds = texture2D(uMap, lonlat(normalize(vP), uRot, -.09)).rgb;
+        vec3 clouds = texture2D(uMap, lonlat(normalize(vP), uRot, radians(-3.13))).rgb;
         vec3 color = clouds * vec3(1.08, 1.00, .93) * (.07 + light * 1.05);
         gl_FragColor = vec4(color * uExposure, 1.0);
       }`,
@@ -200,8 +206,8 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
   bodies.jupiter.group.children[0].scale.y = .935;
   bodies.jupiter.rot = .66;
   bodies.earth.group.renderOrder = 0;
-  bodies.earth.rot = .965;
-  let cloudRotation = .98;
+  bodies.earth.rot = earthStart;
+  let cloudDrift = .015;
 
   // Distant worlds cross the edge of the frame independently of chapter navigation.
   const passages = weak ? [
@@ -250,9 +256,7 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
   const setScene = (name: string) => { target = SCENES[name] ?? SCENES.hero; interactive = interactives[name]; elapsed = 0; plan(); };
 
   const update: Solar['update'] = (dt, t, reduced) => {
-    if (!reduced) cloudRotation = (cloudRotation + dt * .0066) % 1;
-    earthMat.uniforms.uCloudRot.value = cloudRotation;
-    earthMat.uniforms.uReferenceTurn.value = Math.sin(t * .19) * .095;
+    if (!reduced) cloudDrift = wrapTurn(cloudDrift + dt * .0004);
     elapsed = reduced ? duration : Math.min(duration, elapsed + dt);
     const layout = elapsed < duration && transfer ? transfer(elapsed / duration) : {
       earth: { ...destination.earth }, moon: { ...destination.moon }, jupiter: { ...destination.jupiter },
@@ -267,11 +271,11 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
     for (const id of bodyIds) {
       const b = bodies[id], s = layout[id];
       if (b.momentum) {
-        b.group.rotation.z = (b.group.rotation.z + b.momentum * dt) % (Math.PI * 2);
+        b.rot += (b.momentum / TAU) * dt;
         b.momentum *= Math.exp(-3.3 * dt);
         if (Math.abs(b.momentum) < .015) b.momentum = 0;
       }
-      b.rot = (b.rot + (reduced ? 0 : dt * b.speed)) % 1;
+      b.rot = wrapTurn(b.rot + (reduced ? 0 : dt * b.speed));
       b.mat.uniforms.uRot.value = b.rot;
       const exposure = THREE.MathUtils.lerp(1.06, .22, s.depth);
       for (const mesh of b.group.children as T.Mesh<T.BufferGeometry, T.ShaderMaterial>[]) {
@@ -281,6 +285,7 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
       b.group.scale.setScalar(Math.max(.0001, s.radius));
       b.group.visible = s.radius > .004;
     }
+    earthMat.uniforms.uCloudRot.value = wrapTurn(bodies.earth.rot + cloudDrift);
     for (const { path, material, mesh, arc } of visitors) {
       const age = t - path.start - (transfer ? duration : 0);
       const phase = (age % path.period) / path.duration;
@@ -309,7 +314,7 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
     turnPlanet(id, angle) {
       const body = bodies[id];
       body.momentum = 0;
-      body.group.rotation.z = (body.group.rotation.z + angle) % (Math.PI * 2);
+      body.rot = wrapTurn(body.rot + angle / TAU);
     },
     releasePlanet(id, velocity) { bodies[id].momentum = velocity; },
   };

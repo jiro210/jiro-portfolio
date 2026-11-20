@@ -1,4 +1,4 @@
-import { GALLERY_COLLECTION_ID, type WorkItem } from '../lib/layout';
+import { GALLERY_COLLECTION_ID, sortGalleryUploads, type WorkItem } from '../lib/layout';
 import { normalizeUrl } from '../lib/url';
 import { locale } from '../scripts/layout-apply';
 import type { Ctx } from './ctx';
@@ -27,7 +27,12 @@ export function moveGalleryTile(ctx: Ctx, from: number, to: number) {
     ctx.status(locale() === 'vi' ? 'Không đủ chỗ trống. Hãy chọn một ô chưa khóa.' : 'Not enough space. Choose an unlocked slot.', true);
     return;
   }
-  ctx.commit((layout) => reorder(layout.works.items ??= seed, from, to));
+  ctx.commit((layout) => {
+    const works = layout.works.items ??= seed;
+    reorder(works, from, to);
+    (works[to].gallery ??= {}).manualOrder = true;
+    layout.works.items = sortGalleryUploads(works);
+  });
   ctx.select({ kind: 'gallery', index: to });
 }
 function validate(file: File) {
@@ -61,11 +66,10 @@ export function galleryPanel(ctx: Ctx, index: number) {
         const image = await doUpload(file);
         ctx.commit((layout) => {
           const works = layout.works.items ??= seed;
-          added = works.push({ title: file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' '),
-            category: '', description: '', image, video: '', links: [], collections: [GALLERY_COLLECTION_ID] }) - 1;
-          const firstOpen = editableIndices(works)[0];
-          reorder(works, added, firstOpen);
-          added = firstOpen;
+          const uploaded: WorkItem = { title: file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' '),
+            category: '', description: '', image, video: '', links: [], collections: [GALLERY_COLLECTION_ID], gallery: { uploadedAt: Date.now() } };
+          layout.works.items = sortGalleryUploads([...works, uploaded]);
+          added = layout.works.items.indexOf(uploaded);
         }, { coalesce: 'gallery-import' });
       }
     } catch (e) { error = (e as Error).message; }
@@ -108,8 +112,16 @@ export function galleryPanel(ctx: Ctx, index: number) {
       const image = await doUpload(file);
       const current = read().indexOf(item);
       if (current < 0) throw new Error('This item changed during upload. Select it again.');
-      ctx.commit((layout) => { (layout.works.items ??= seed)[current].image = image; });
-      ctx.rerender();
+      let orderedIndex = current;
+      ctx.commit((layout) => {
+        const works = layout.works.items ??= seed;
+        const replacement = works[current];
+        replacement.image = image;
+        (replacement.gallery ??= {}).uploadedAt = Date.now();
+        layout.works.items = sortGalleryUploads(works);
+        orderedIndex = layout.works.items.indexOf(replacement);
+      });
+      select(orderedIndex);
       ctx.status(t('Image replaced. Save to publish.', 'Đã thay ảnh. Bấm Save để xuất bản.'));
     } catch (e) { ctx.status((e as Error).message, true); }
   };
@@ -130,10 +142,21 @@ export function galleryPanel(ctx: Ctx, index: number) {
     (value) => update(key, (work) => { (work.gallery ??= {})[key] = value; }), { min: 0, max: 100, step: 1 }, (n) => n + '%');
   const imageUrl = normalizeUrl(item.image || '');
   const preview = /^https?:\/\//i.test(imageUrl) ? el('img', { class: 'ed-gallery__preview', src: imageUrl, alt: item.title }) : null;
+  const automaticOrder = () => {
+    let next = active;
+    ctx.commit((layout) => {
+      const works = layout.works.items ??= seed;
+      delete works[active].gallery?.manualOrder;
+      layout.works.items = sortGalleryUploads(works);
+      next = layout.works.items.indexOf(works[active]);
+    });
+    select(next);
+  };
   panel.append(
     section(t('Image and position', 'Ảnh và vị trí'), preview,
       dropZone({ accept, title: t('Replace image', 'Thay ảnh'), sub: 'JPG · PNG · WebP · AVIF', onFiles: (files) => void replace(files) }),
-      crop('cropX', t('Horizontal focus', 'Điểm lấy nét ngang')), crop('cropY', t('Vertical focus', 'Điểm lấy nét dọc'))),
+      crop('cropX', t('Horizontal focus', 'Điểm lấy nét ngang')), crop('cropY', t('Vertical focus', 'Điểm lấy nét dọc')),
+      item.gallery?.manualOrder && !item.gallery.locked ? button(t('Sort this image by upload date', 'Sắp ảnh này theo ngày tải lên'), automaticOrder) : null),
     section(t('Artwork details', 'Thông tin tác phẩm'),
       textField(t('Title (EN)', 'Tên (EN)'), item.title, (v) => update('title', (w) => { w.title = v; })),
       textField(t('Title (VI)', 'Tên (VI)'), item.gallery?.titleVi ?? '', (v) => update('title-vi', (w) => { (w.gallery ??= {}).titleVi = v; })),

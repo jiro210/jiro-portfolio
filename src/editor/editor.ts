@@ -202,6 +202,7 @@ export async function startEditor(rt: LayoutRuntime) {
         ctx.commit((l) => {
           const gallery = ((l.works.items ??= works)[index].gallery ??= {});
           gallery.locked = !gallery.locked;
+          if (!gallery.locked) gallery.manualOrder = true;
         });
         select({ kind: 'gallery', index });
         document.querySelector<HTMLElement>(`[data-gallery-edit-index="${index}"] [data-gallery-lock]`)?.focus({ preventScroll: true });

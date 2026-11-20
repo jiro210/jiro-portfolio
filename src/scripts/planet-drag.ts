@@ -6,7 +6,7 @@ const protectedSurface = 'a, button, input, textarea, select, label, [role="butt
 
 export function bindPlanetDrag(solar: Solar) {
   const root = document.documentElement;
-  let drag: { planet: BodyId; id: number; x: number; y: number; time: number; velocity: number } | null = null;
+  let drag: { planet: BodyId; id: number; x: number; time: number; velocity: number } | null = null;
   const hit = (event: PointerEvent) => {
     if (event.pointerType !== 'mouse' || (event.target as Element)?.closest?.(protectedSurface)) return null;
     return solar.hitPlanet(event.clientX / innerWidth * 2 - 1, 1 - event.clientY / innerHeight * 2);
@@ -15,16 +15,16 @@ export function bindPlanetDrag(solar: Solar) {
     if (!drag) { root.classList.toggle('planet-grab', !!hit(event)); return; }
     if (drag.id !== event.pointerId) return;
     const elapsed = Math.max(8, event.timeStamp - drag.time);
-    const angle = ((event.clientX - drag.x) + (event.clientY - drag.y) * .47) * .012;
+    const angle = (event.clientX - drag.x) * .012;
     solar.turnPlanet(drag.planet, angle);
     drag.velocity = drag.velocity * .45 + (angle / elapsed * 1000) * .55;
-    drag.x = event.clientX; drag.y = event.clientY; drag.time = event.timeStamp;
+    drag.x = event.clientX; drag.time = event.timeStamp;
   };
   const begin = (event: PointerEvent) => {
     const planet = hit(event);
     if (!planet || event.button !== 0 || drag) return;
     event.preventDefault();
-    drag = { planet, id: event.pointerId, x: event.clientX, y: event.clientY, time: event.timeStamp, velocity: 0 };
+    drag = { planet, id: event.pointerId, x: event.clientX, time: event.timeStamp, velocity: 0 };
     solar.turnPlanet(planet, 0);
     root.classList.add('planet-drag');
   };
