@@ -20,8 +20,9 @@ import { clamp, clone, el } from './dom';
 import { button, checkField, colorField, dropZone, hint, numField, section, selectField, textArea, textField } from './fields';
 import { localizedPath } from '../lib/localized-path';
 import { currentBody } from '../scripts/character-layers';
+import { musicSource } from '../scripts/site-audio';
 
-type Target = { kind: 'el'; id: string; el: HTMLElement } | { kind: 'char' } | { kind: 'work'; index: number } | { kind: 'gallery'; index: number } | { kind: 'price'; index: number } | { kind: 'space' } | { kind: 'skills' };
+type Target = { kind: 'el'; id: string; el: HTMLElement } | { kind: 'char' } | { kind: 'work'; index: number } | { kind: 'gallery'; index: number } | { kind: 'price'; index: number } | { kind: 'space' } | { kind: 'skills' } | { kind: 'audio' };
 
 export async function startEditor(rt: LayoutRuntime) {
   const route = location.pathname.replace(/^\/vi(?=\/|$)/, '').replace(/\/$/, '') || '/';
@@ -29,7 +30,7 @@ export async function startEditor(rt: LayoutRuntime) {
   const ui = el('div', { class: 'ed-ui ed-banner' });
   document.body.append(ui);
   const fail = (text: string) => {
-    const href = '/admin?lang=' + locale() + (route === '/gallery' ? '&tab=gallery' : '');
+    const href = '/admin?lang=' + locale() + (route === '/gallery' ? '&tab=gallery' : new URLSearchParams(location.search).get('tab') === 'music' ? '&tab=music' : '');
     ui.replaceChildren(el('b', { text }), el('a', { href, text: locale() === 'vi' ? 'Đăng nhập →' : 'Sign in →' }));
   };
   if (!session) return fail('Editor: please sign in first.');
@@ -72,6 +73,7 @@ export async function startEditor(rt: LayoutRuntime) {
       ? button('Gallery', selectGallery, 'ed-chip is-on')
       : el('a', { href: editPage('/gallery'), class: 'ed-chip', text: 'Gallery' }),
     saveBtn,
+    button(locale() === 'vi' ? 'Nhạc nền' : 'Music', () => { setCollapsed(false); select({ kind: 'audio' }); }, 'ed-chip'),
     el('span', { class: 'ed-bar__pages' },
       ...[['Home', '/', 'hero'], ['Works', '/', 'selected-work'], ['Pricing', '/', 'services'], ['About', '/', 'character'],
           ['Skills', '/skills', 'skills'], ['Contact', '/contact', 'contact']]
@@ -155,7 +157,7 @@ export async function startEditor(rt: LayoutRuntime) {
   function positionBox() {
     if (!sel) return;
     if (sel.kind === 'work' || sel.kind === 'price' || sel.kind === 'gallery') { document.querySelectorAll('.ed-selected').forEach((n) => n.classList.remove('ed-selected')); cardOf(sel)?.classList.add('ed-selected'); box.hidden = true; return; }
-    if (sel.kind === 'space' || sel.kind === 'skills') { box.hidden = true; return; }
+    if (sel.kind === 'space' || sel.kind === 'skills' || sel.kind === 'audio') { box.hidden = true; return; }
     const r = rectOf(sel); if (!r || (!r.width && !r.height)) { box.hidden = true; return; }
     box.hidden = false;
     Object.assign(box.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
@@ -292,6 +294,35 @@ export async function startEditor(rt: LayoutRuntime) {
       textField('…or paste a link', url, (v) => set(v.trim()), { placeholder: 'https://…/cv.pdf' }),
       url ? button('Remove file', () => { set(''); renderSide(); }) : null);
   }
+  let uploadingMusic = false;
+  function musicPanel() {
+    const vi = locale() === 'vi';
+    const src = layout.audio.src;
+    return section(vi ? 'Nhạc nền toàn website' : 'Site background music',
+      hint(vi ? 'Tải MP3 và bấm Save để áp dụng. Bản nhạc phát khi khách bật nút nhạc.' : 'Upload an MP3 and choose Save to publish. The track plays when visitors turn on music.'),
+      el('audio', { controls: true, preload: 'none', src: musicSource(src), style: 'width:100%' }),
+      dropZone({ accept: '.mp3,audio/mpeg', title: vi ? 'Tải nhạc nền' : 'Upload a soundtrack', sub: 'MP3 · 50 MB',
+        onFiles: async ([file]) => {
+          if (uploadingMusic) return;
+          if (!/\.mp3$/i.test(file.name) || !file.size || file.size > 50_000_000) {
+            status(vi ? 'Chọn một tệp MP3 dưới 50 MB.' : 'Choose an MP3 file under 50 MB.', true);
+            return;
+          }
+          uploadingMusic = true;
+          try {
+            const mp3 = file.type === 'audio/mpeg' ? file : new File([file], file.name, { type: 'audio/mpeg' });
+            const src = await ctx.upload(mp3, 'audio', (p) => status(`${vi ? 'Đang tải' : 'Uploading'} · ${Math.round(p * 100)}%`));
+            ctx.commit((l) => { l.audio.src = src; });
+            status(vi ? 'Đã tải nhạc. Bấm Save để xuất bản.' : 'Track uploaded. Choose Save to publish.');
+            if (sel?.kind === 'audio') renderSide();
+          } catch (error) { status((error as Error).message, true); }
+          finally { uploadingMusic = false; }
+        } }),
+      src ? button(vi ? 'Dùng lại nhạc mặc định' : 'Use the default track', () => {
+        ctx.commit((l) => { l.audio.src = ''; });
+        renderSide();
+      }) : null);
+  }
   function renderSide() {
     const keep = side.scrollTop;
     side.replaceChildren();
@@ -328,9 +359,9 @@ export async function startEditor(rt: LayoutRuntime) {
       }
       side.append(index);
     } else {
-      const title = sel.kind === 'el' ? (sel.el.dataset.editLabel ?? sel.id) : { char: 'Character', work: 'Works', gallery: 'Gallery', price: 'Services & pricing', space: 'Space background', skills: 'Skills' }[sel.kind];
+      const title = sel.kind === 'el' ? (sel.el.dataset.editLabel ?? sel.id) : { char: 'Character', work: 'Works', gallery: 'Gallery', price: 'Services & pricing', space: 'Space background', skills: 'Skills', audio: locale() === 'vi' ? 'Nhạc nền' : 'Music' }[sel.kind];
       side.append(el('div', { class: 'ed-side__head' }, el('b', { text: title }), button('✕', () => select(null), 'ed-mini')));
-      side.append(sel.kind === 'gallery' ? galleryPanel(ctx, sel.index, () => {
+      side.append(sel.kind === 'audio' ? musicPanel() : sel.kind === 'gallery' ? galleryPanel(ctx, sel.index, () => {
         const grid = document.querySelector<HTMLElement>('[data-gallery]');
         if (grid && !grid.hidden) select({ kind: 'el', id: grid.dataset.edit!, el: grid });
       }) : sel.kind === 'el' ? textInspector(sel) : sel.kind === 'char' ? characterPanel(ctx) : sel.kind === 'work' ? worksPanel(ctx) : sel.kind === 'price' ? pricingPanel(ctx) : sel.kind === 'skills' ? skillsPanel(ctx) : spacePanel(ctx));
@@ -341,7 +372,9 @@ export async function startEditor(rt: LayoutRuntime) {
   let lastScene = scene();
   new MutationObserver(() => { if (scene() !== lastScene) { lastScene = scene(); if (sel?.kind === 'char' && !side.contains(document.activeElement)) renderSide(); } }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-scene'] });
 
-  if (route === '/gallery') selectGallery(); else renderSide();
+  if (route === '/gallery') selectGallery();
+  else if (new URLSearchParams(location.search).get('tab') === 'music') { setCollapsed(false); select({ kind: 'audio' }); }
+  else renderSide();
   refreshBar();
   mountInbox(ctx);
   // the custom star cursor hides the real one, which makes the editor impossible to use

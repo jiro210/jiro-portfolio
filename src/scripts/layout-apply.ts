@@ -8,6 +8,7 @@ import { renderWorks } from './works-render';
 import { renderSkills } from './skills-render';
 import { renderIllustrations } from './illustration-render';
 import { applyLayerVars } from './character-layers';
+import { setSiteAudio } from './site-audio';
 
 export const FONT_STACKS: Record<string, string> = {
   'Instrument Serif': '"Instrument Serif", "Cormorant Garamond", Georgia, serif',
@@ -81,6 +82,7 @@ export function applyEl(el: HTMLElement, o: ElOverride | undefined, m?: ElOverri
 }
 
 export function applyLayout(layout: Layout, legacyWorks: WorkItem[] | null = null) {
+  setSiteAudio(layout.audio.src);
   document.querySelectorAll<HTMLElement>('[data-edit]').forEach((el) => applyEl(el, layout.elements[el.dataset.edit!], layout.mobile.elements[el.dataset.edit!]));
   document.querySelectorAll<HTMLElement>('.about-doc').forEach((b) => {
     const url = layout.docs[b.dataset.doc as 'cv' | 'portfolio'] ?? '';

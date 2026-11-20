@@ -6,6 +6,8 @@ const closeIn = 470;
 const emerge = 555;
 const impact = 800;
 const release = 1230;
+const dissolve = 170;
+const rearmDistance = 1.06;
 const clamp = (value: number, low = 0, high = 1) => Math.max(low, Math.min(high, value));
 const easeOut = (t: number) => 1 - (1 - t) ** 3;
 const easeIn = (t: number) => t ** 3;
@@ -36,22 +38,19 @@ function trajectory(center: Point, previousEdge: number) {
 export function createGravityCursor() {
   let flight: Flight | null = null;
   let hit = false;
-  let cooldown = 0;
   let armed = true;
   let previous: Point | null = null;
   let lastEdge = -1;
-  let handoff: { landing: Point; actual: Point; since?: number } | null = null;
   return {
-    cancel() { flight = null; handoff = null; armed = false; previous = null; },
+    cancel() { flight = null; armed = false; previous = null; },
     step(now: number, pointer: Point, velocity: Point, rendered: Point, enabled: boolean, surface: boolean) {
       const well = readGravityWell();
       const dx = well.x - pointer.x, dy = well.y - pointer.y;
       const distance = Math.hypot(dx, dy);
       const near = well.radius ? distance / well.radius : Infinity;
-      if (near > 1.5 && !handoff) armed = true;
+      if (near > rearmDistance) armed = true;
       if (!enabled || !well.radius || well.y + well.radius < 0) {
         flight = null;
-        handoff = null;
         previous = null;
         return plain(pointer);
       }
@@ -68,15 +67,15 @@ export function createGravityCursor() {
       };
 
       const inner = near <= .99;
-      const crossed = previous && near < 2.2 && crossesHorizon(previous, pointer, well, well.radius * .98);
-      if (!flight && !handoff && surface && armed && now >= cooldown && (inner || crossed)) {
+      const crossed = previous && near < 2.2 && Math.hypot(previous.x - well.x, previous.y - well.y) > well.radius
+        && crossesHorizon(previous, pointer, well, well.radius * .98);
+      if (!flight && surface && armed && (inner || crossed)) {
         const x = rendered.x - well.x, y = rendered.y - well.y;
         const { direction, edge, landing } = trajectory(well, lastEdge);
         lastEdge = direction;
         flight = { start: now, center: { x: well.x, y: well.y }, radius: Math.min(well.radius * 1.38, Math.hypot(x, y)), angle: Math.atan2(y, x), edge, landing };
         hit = false;
         armed = false;
-        cooldown = now + 1750;
       }
       previous = surface ? pointer : null;
       if (flight) {
@@ -107,24 +106,13 @@ export function createGravityCursor() {
             y: edge.y + (landing.y - edge.y) * k - (verticalEdge ? arc * 42 : 0),
             scale: 1 + .24 * (1 - p) ** 4, rotate: -40 * arc, alpha: 1 };
         }
-        handoff = { landing, actual: { ...pointer } };
+        if (age < release + dissolve) return { ...fixed, ...landing, state: 'recovering',
+          scale: 1, rotate: 0, alpha: 1 - (age - release) / dissolve };
         flight = null;
+        armed = near > rearmDistance;
+        return { ...plain(pointer), follow: 1 };
       }
-      if (handoff) {
-        const floating = {
-          x: clamp(handoff.landing.x + pointer.x - handoff.actual.x, 8, innerWidth - 8),
-          y: clamp(handoff.landing.y + pointer.y - handoff.actual.y, 8, innerHeight - 8),
-        };
-        // Wait for actual movement away from the disk. Crossfade rather than tracing a path back toward it.
-        const moved = Math.hypot(pointer.x - handoff.actual.x, pointer.y - handoff.actual.y);
-        if (near < 1.7) handoff.since = undefined;
-        else if (handoff.since === undefined && (moved > 8 || !surface)) handoff.since = now;
-        const p = handoff.since === undefined ? 0 : clamp((now - handoff.since) / 200);
-        if (p < 1) return { ...plain(p < .5 ? floating : pointer), follow: 1,
-          state: 'recovering', alpha: Math.abs(1 - 2 * p), keepTicking: handoff.since !== undefined };
-        handoff = null;
-      }
-      if (!surface || now < cooldown || !proximity) return plain(pointer);
+      if (!surface || !armed || !proximity) return { ...plain(pointer), follow: 1 };
       const wobble = 8 * proximity * proximity;
       return {
         x: aim.x + Math.sin(now * .047) * wobble,

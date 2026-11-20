@@ -140,6 +140,8 @@ if (el && fine) {
     y += (pull.y - y) * ease;
     el.style.transform = `translate3d(${x}px, ${y}px, 0) rotate(${pull.rotate}deg) scale(${pull.scale})`;
     el.style.opacity = pull.alpha === 1 ? '' : String(pull.alpha);
+    const flying = ['caught', 'ejected', 'bouncing', 'recovering'].includes(pull.state);
+    document.documentElement.classList.toggle('has-cursor', !flying);
     if (el.dataset.gravity !== pull.state) el.dataset.gravity = pull.state;
     if (pull.keepTicking || Math.abs(pull.x - x) + Math.abs(pull.y - y) > .1) raf = requestAnimationFrame(tick);
     else { raf = 0; cursorFrame = 0; }
@@ -167,13 +169,13 @@ if (el && fine) {
     ty = event.clientY;
     const hitTarget = event.target instanceof Element ? event.target : null;
     canPull = !hitTarget?.closest(protectedSurface);
-    document.documentElement.classList.add('has-cursor');
     el.classList.add('is-on');
     el.classList.toggle('is-hover', (event.target as Element | null)?.closest(interactive) !== null);
     if (!raf) raf = requestAnimationFrame(tick);
   }, { passive: true });
-  window.addEventListener('pointerdown', () => {
-    gravity.cancel();
+  window.addEventListener('pointerdown', (event) => {
+    if (editMode || event.pointerType === 'touch') return;
+    if (event.target instanceof Element && event.target.closest(protectedSurface)) gravity.cancel();
     el.classList.add('is-down');
   }, { passive: true });
   window.addEventListener('pointerup', () => el.classList.remove('is-down'), { passive: true });
@@ -182,6 +184,7 @@ if (el && fine) {
     raf = cursorFrame = 0;
     canPull = false;
     gravity.cancel();
+    document.documentElement.classList.remove('has-cursor');
     el.style.opacity = '';
     el.dataset.gravity = '';
     el.classList.remove('is-on', 'is-down');

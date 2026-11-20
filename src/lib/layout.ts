@@ -67,6 +67,7 @@ export type Layout = {
   works: { items: WorkItem[] | null; collections: Collection[] };      // null = not customised yet (legacy `works` setting / samples are used)
   pricing: { items: PriceItem[] | null };   // null = built-in four service cards
   cosmos: { comets: CometCfg };
+  audio: { src: string };
   elements: Record<string, ElOverride>;
   character: Record<string, Placement>;     // 2D picture / video placement per page
   fade: Record<string, Fade>;
@@ -83,7 +84,7 @@ export const SECTIONS: { id: string; label: string }[] = [
 export const defaultFx = (): Fx => ({ enter: 'none', exit: 'none', edge: 40, duration: 820, distance: 72 });
 export const emptyLayout = (): Layout => ({
   mobile: emptyGeo(), motion: { mouse: false, scroll: true, breathe: true, strength: 1 }, skills: { items: null }, works: { items: null, collections: defaultCollections() }, pricing: { items: null }, cosmos: { comets: defaultComets() },
-  elements: {}, character: {}, fade: {}, docs: { cv: '', portfolio: '' },
+  elements: {}, character: {}, fade: {}, docs: { cv: '', portfolio: '' }, audio: { src: '' },
   hero2d: { rig: emptyPortraitRig(), media: {}, fx: {}, auto: {}, script: { ts: '', js: '' } },
 });
 /** Fills any gaps so older saved rows keep working. */
@@ -96,6 +97,7 @@ export function normalizeLayout(raw: any): Layout {
     skills: { items: Array.isArray(l.skills?.items) ? l.skills.items.filter((x: any) => x && typeof x.name === 'string').map((x: any, i: number) => ({ id: String(x.id ?? `skill-${i}`), name: String(x.name), category: String(x.category ?? ''), categoryVi: x.categoryVi ? String(x.categoryVi) : undefined, level: typeof x.level === 'number' ? Math.max(0, Math.min(100, x.level)) : null, note: x.note ? String(x.note) : undefined, noteVi: x.noteVi ? String(x.noteVi) : undefined })) : null },
     works: { items: Array.isArray(l.works?.items) ? l.works.items : null, collections: normalizeCollections(l.works?.collections) }, pricing: { items: Array.isArray(l.pricing?.items) ? l.pricing.items : null },
     cosmos: { comets: { ...defaultComets(), ...(l.cosmos?.comets ?? {}) } },
+    audio: { src: typeof l.audio?.src === 'string' ? l.audio.src : '' },
     elements: l.elements ?? {}, character: l.character ?? {}, fade: l.fade && typeof l.fade === 'object' ? l.fade : {},
     docs: { cv: typeof l.docs?.cv === 'string' ? l.docs.cv : '', portfolio: typeof l.docs?.portfolio === 'string' ? l.docs.portfolio : '' },
     hero2d: { rig: normalizePortraitRig(l.hero2d?.rig), media: l.hero2d?.media ?? {}, fx: l.hero2d?.fx ?? {}, auto: l.hero2d?.auto ?? {}, script: { ts: l.hero2d?.script?.ts ?? '', js: l.hero2d?.script?.js ?? '' } },

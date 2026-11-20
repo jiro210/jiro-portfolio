@@ -178,7 +178,8 @@ async function enter() {
   show(true);
   // The visual editor (the public page itself) is the main admin now; the table dashboard stays at /admin?legacy=1.
   const query = new URLSearchParams(location.search);
-  if (!query.has('legacy')) location.replace(localizedPath(query.get('tab') === 'gallery' ? '/gallery?edit=1' : '/?edit=1', query.get('lang') === 'vi' ? 'vi' : 'en'));
+  const tab = query.get('tab');
+  if (!query.has('legacy')) location.replace(localizedPath(tab === 'gallery' ? '/gallery?edit=1' : tab === 'music' ? '/?edit=1&tab=music' : '/?edit=1', query.get('lang') === 'vi' ? 'vi' : 'en'));
 }
 const loginError = (text: string) => { const el = $('[data-login-error]'); el.textContent = text; el.hidden = !text; };
 

@@ -1,5 +1,5 @@
 /** Accretion disk and a continuous pool of infalling light particles. */
-import { gravityFlare, setGravityWell } from './gravity-well';
+import { flareGravityWell, gravityFlare, setGravityWell } from './gravity-well';
 import { isCosmicMotionReduced, onCosmicMotionChange } from './cosmic-motion';
 
 const VERT = 'attribute vec2 a; void main(){ gl_Position = vec4(a, 0.0, 1.0); }';
@@ -95,6 +95,7 @@ export function mountBlackHole(canvas: HTMLCanvasElement) {
   let dpr = 1, width = 1, height = 1, radius = 100;
   let left = 0, top = 0;
   let mouseX = -1000, mouseY = -1000, hover = 0;
+  let touchUntil = 0;
   let visible = true, raf = 0, elapsed = 0, lastFrame = 0;
   const colors = ['#b9eaff', '#ba96ff', '#f9c2ff', '#ffdaca'];
   const glows = colors.map((color) => {
@@ -156,6 +157,10 @@ export function mountBlackHole(canvas: HTMLCanvasElement) {
     const dt = lastFrame ? Math.min(.05, (now - lastFrame) / 1000) : 0;
     elapsed += dt;
     lastFrame = now;
+    if (touchUntil && now >= touchUntil) {
+      mouseX = mouseY = -1000;
+      touchUntil = 0;
+    }
     const pulse = reduced ? 0 : gravityFlare(now);
     const distance = Math.hypot(mouseX - width / 2, mouseY + radius * .23);
     hover = reduced ? 0 : hover + (Math.max(0, 1 - distance / (radius * 3)) - hover) * .13;
@@ -190,6 +195,16 @@ export function mountBlackHole(canvas: HTMLCanvasElement) {
     kick();
   };
   canvas.classList.toggle('is-fallback', !usable);
+  addEventListener('pointerdown', (event) => {
+    if (event.pointerType !== 'touch' || isCosmicMotionReduced()) return;
+    const x = event.clientX - left, y = event.clientY - top;
+    if (Math.hypot(x - width / 2, y + radius * .23) > radius * 1.45) return;
+    mouseX = x; mouseY = y;
+    const now = performance.now();
+    touchUntil = now + 850;
+    flareGravityWell(now);
+    kick();
+  }, { passive: true });
   addEventListener('pointermove', (event) => {
     if (event.pointerType === 'touch') return;
     mouseX = event.clientX - left; mouseY = event.clientY - top;

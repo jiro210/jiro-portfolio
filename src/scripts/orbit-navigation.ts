@@ -72,14 +72,7 @@ function move(from: HTMLElement, to: HTMLElement) {
   requestAnimationFrame(frame);
 }
 
-if (!editing && chapters.length) {
-  addEventListener('wheel', (event) => {
-    if (!fine.matches || event.ctrlKey || event.shiftKey || !event.deltaY || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
-    if (!(event.target instanceof Element) || event.target.closest('dialog, [aria-modal="true"], textarea, select, [contenteditable], .pricing-detail, .chat__panel, .ed-ui')) return;
-    if (document.querySelector('dialog[open], [aria-modal="true"].is-open')) return;
-    const now = performance.now();
-    if (locked || now < quietUntil) { event.preventDefault(); quietUntil = now + 330; return; }
-    const direction = Math.sign(event.deltaY);
+function navigation(direction: number, touch = false) {
     const index = chapters.findIndex((chapter) => {
       const r = chapter.getBoundingClientRect();
       return r.top <= innerHeight * .44 && r.bottom > innerHeight * .44;
@@ -89,29 +82,69 @@ if (!editing && chapters.length) {
     const bounds = current?.getBoundingClientRect();
     // A tall chapter, open pricing detail or short mobile viewport can still scroll normally.
     const startingHero = page === 'hero' && index === 0 && scrollY < 25;
-    const fitsDesktop = bounds && innerWidth >= 820 && bounds.height <= innerHeight * 1.36;
+    const fits = bounds && bounds.height <= innerHeight * (touch ? 1.12 : 1.36) && (touch || innerWidth >= 820);
     const readingDetail = Boolean(current?.querySelector('.pricing-detail.is-open'));
     const canStep = Boolean(current && target && bounds && (direction > 0
-      ? startingHero || bounds.bottom <= innerHeight + 40 || (fitsDesktop && !readingDetail)
+      ? startingHero || bounds.bottom <= innerHeight + 40 || (fits && !readingDetail)
       : bounds.top >= -50));
     const nextInView = nextPage && nextPage.getBoundingClientRect().bottom <= innerHeight;
     const pastLastChapter = chapters.at(-1)!.getBoundingClientRect().bottom <= innerHeight + 40;
     const route = direction < 0 && previousPage && scrollY < 8 ? localePrefix + previousPage
       : direction > 0 && nextPage && (scrollY >= maxY() - 3 || (index === chapters.length - 1 &&
-          (fitsDesktop || (nextInView && pastLastChapter))))
+          ((fits && !touch) || (touch && pastLastChapter) || (nextInView && pastLastChapter))))
         ? nextPage.href : '';
-    if (!canStep && !route) return;
+    if (canStep && current && target) return () => move(current, target);
+    if (route) return () => {
+      locked = true;
+      try { sessionStorage.setItem(routeWheelKey, String(Date.now())); } catch { /* optional storage */ }
+      location.assign(route);
+    };
+}
+
+function ignore(target: EventTarget | null) {
+  return !(target instanceof Element)
+    || Boolean(target.closest('dialog, [aria-modal="true"], textarea, select, [contenteditable], .pricing-detail, .chat__panel, .ed-ui'))
+    || Boolean(document.querySelector('dialog[open], [aria-modal="true"].is-open'));
+}
+
+if (!editing && chapters.length) {
+  addEventListener('wheel', (event) => {
+    if (!fine.matches || event.ctrlKey || event.shiftKey || !event.deltaY || Math.abs(event.deltaX) > Math.abs(event.deltaY) || ignore(event.target)) return;
+    const now = performance.now();
+    if (locked || now < quietUntil) { event.preventDefault(); quietUntil = now + 330; return; }
+    const direction = Math.sign(event.deltaY);
+    const go = navigation(direction);
+    if (!go) return;
     event.preventDefault();
     if (now - lastWheel > 150 || Math.sign(wheelEnergy) !== direction) wheelEnergy = 0;
     lastWheel = now;
     wheelEnergy += event.deltaY * (event.deltaMode === 1 ? 17 : event.deltaMode === 2 ? innerHeight : 1);
     if (Math.abs(wheelEnergy) < 25) return;
     wheelEnergy = 0;
-    if (canStep && current && target) move(current, target);
-    else if (route) {
-      locked = true;
-      try { sessionStorage.setItem(routeWheelKey, String(Date.now())); } catch { /* optional storage */ }
-      location.assign(route);
-    }
+    go();
   }, { passive: false });
+
+  let gesture: { x: number; y: number; handled: boolean } | null = null;
+  addEventListener('touchstart', (event) => {
+    gesture = null;
+    if (event.touches.length !== 1 || ignore(event.target)) return;
+    const finger = event.touches[0];
+    gesture = { x: finger.clientX, y: finger.clientY, handled: false };
+  }, { passive: true });
+  addEventListener('touchmove', (event) => {
+    if (!gesture || event.touches.length !== 1 || !event.cancelable) return;
+    const finger = event.touches[0];
+    const delta = gesture.y - finger.clientY;
+    if (gesture.handled) { event.preventDefault(); return; }
+    if (Math.abs(delta) < Math.abs(gesture.x - finger.clientX) * 1.22 || !delta) return;
+    const go = navigation(Math.sign(delta), true);
+    if (!go && !locked) return;
+    event.preventDefault();
+    if (Math.abs(delta) < 30 || locked || performance.now() < quietUntil) return;
+    gesture.handled = true;
+    go?.();
+  }, { passive: false });
+  const resetGesture = () => { gesture = null; };
+  addEventListener('touchend', resetGesture, { passive: true });
+  addEventListener('touchcancel', resetGesture, { passive: true });
 }

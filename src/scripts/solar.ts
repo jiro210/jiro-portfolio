@@ -105,6 +105,7 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
         float mask = smoothstep(.005, .095, border) * smoothstep(-.23, -.04, photo.z) * uReferenceReady;
         vec3 referenceColor = texture2D(uReference, vec2(plate.x, 1.0 - plate.y)).rgb * vec3(.94, .97, 1.0);
         referenceColor *= mix(.73, .97, smoothstep(.12, .99, photo.y));
+        referenceColor = mix(referenceColor, referenceColor * vec3(1.24, .76, 1.12) + vec3(.026, .004, .03), .43);
         if (mask > .998) { gl_FragColor = vec4(referenceColor * uExposure, 1.0); return; }
         vec3 n = normalize(vN); vec3 V = vec3(0.0, 0.0, 1.0);
         // Equirectangular map, latitude and longitude from the tilted globe.
