@@ -125,6 +125,13 @@ html.ed-modal { overscroll-behavior: none; }
 .is-editing #gallery .gallery__slot.is-drag-source { opacity: .58; cursor: grabbing; }
 .is-editing #gallery .gallery__slot.is-drop-target { outline: 2px solid #b693fa; outline-offset: 2px; }
 .is-editing #gallery .gallery__slot.is-drop-target[data-locked="true"] { outline-color: #ff869f; }
+.is-editing #gallery .gallery__resize { display: grid; place-items: center; position: absolute; z-index: 2; right: 5px; bottom: 5px;
+  width: 32px; height: 32px; border: 1px solid #cab6f2; border-radius: 6px; color: white; background: #171027ed;
+  cursor: nwse-resize; touch-action: none; opacity: 0; }
+.is-editing #gallery .gallery__slot:is(:hover,:focus-within,.ed-selected) .gallery__resize,
+.is-editing #gallery .is-resizing .gallery__resize { opacity: 1; }
+.is-editing #gallery .is-resize-blocked .gallery__resize { border-color: #ff869f; }
+@media (hover: none) { .is-editing #gallery .gallery__resize { opacity: 1; } }
 @media (min-width: 1000px) {
   html.is-editing[data-orbit="gallery"]:not(.ed-collapsed) #gallery { max-width: min(var(--frame, 1300px), calc(100% - 370px)); margin-inline: 16px auto; }
 }

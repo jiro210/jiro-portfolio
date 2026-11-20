@@ -11,6 +11,7 @@ import '../styles/global.css';
 import '../styles/cinematic.css';
 import '../styles/orbit-chapters.css';
 import { localizedPath } from '../lib/localized-path';
+import { SUPABASE_URL } from '../lib/supabase-public';
 const {
   title = '@jiro — 3D Artist',
   description = 'He hears colors. Independent 3D artist accepting commissions and project requests.',
@@ -36,6 +37,11 @@ const navItems = [
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="preconnect" href={SUPABASE_URL} crossorigin="anonymous" />
+    <script is:inline>
+      document.documentElement.classList.add('layout-pending');
+      setTimeout(() => document.documentElement.classList.remove('layout-pending'), 4200);
+    </script>
     <meta name="theme-color" content="#08080b" />
     <meta name="description" content={description} />
     <meta property="og:type" content="website" />

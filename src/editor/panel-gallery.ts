@@ -95,7 +95,10 @@ export function galleryPanel(ctx: Ctx, index: number) {
         { value: 'wide', label: t('Wide feature', 'Ảnh ngang nổi bật') },
       ], (value) => {
         if (hasLocks) ctx.status(t('Unlock images before changing the grid layout.', 'Mở khóa ảnh trước khi đổi bố cục.'), true);
-        else ctx.commit((layout) => { layout.galleryLayout = value; });
+        else if (value !== ctx.layout.galleryLayout) ctx.commit((layout) => {
+          layout.galleryLayout = value;
+          layout.galleryFrames = { desktop: {}, mobile: {} };
+        });
         ctx.rerender();
       })));
   if (!item) return panel;

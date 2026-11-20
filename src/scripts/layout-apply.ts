@@ -91,7 +91,7 @@ export function applyLayout(layout: Layout, legacyWorks: WorkItem[] | null = nul
     if (b.hidden !== hide) b.hidden = hide;
   });
   renderWorks(layout.works.items ?? legacyWorks, layout.works.collections);
-  renderIllustrations(layout.works.items ?? legacyWorks, layout.galleryLayout);
+  renderIllustrations(layout.works.items ?? legacyWorks, layout.galleryLayout, layout.galleryFrames);
   renderSkills(layout.skills.items);
   renderPricing(layout.pricing.items);
   applyLayerVars(layout);

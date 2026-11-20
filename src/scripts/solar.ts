@@ -11,7 +11,7 @@ import { bodyIds, limitPlanetRadii, planFlyby, planPlanetArcs, type BodyId, type
 type Spot = { x: number; y: number; r: number; depth: number };
 export type SolarScene = Record<BodyId, Spot>;
 
-/** Where every body sits on each page. Left to right and bottom to top by default: Moon, Earth, Mars. */
+/** Where each body sits on each page. */
 export const SCENES: Record<string, SolarScene> = {
   hero: { moon: { x: -0.78, y: -0.58, r: 0.098, depth: .70 }, earth: { x: .37, y: -1.96, r: .88, depth: .16 }, jupiter: { x: .82, y: .52, r: .065, depth: .85 } },
   skills: { moon: { x: .78, y: .57, r: .073, depth: .80 }, earth: { x: .88, y: -.72, r: .11, depth: .69 }, jupiter: { x: -.99, y: -.12, r: .38, depth: .14 } },
@@ -45,6 +45,9 @@ export type Solar = {
   update: (dt: number, t: number, reduced: boolean) => void;
   resize: (aspect: number) => void;
   setScene: (name: string) => void;
+  hitPlanet: (x: number, y: number) => BodyId | null;
+  turnPlanet: (id: BodyId, angle: number) => void;
+  releasePlanet: (id: BodyId, velocity: number) => void;
 };
 
 export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: string; initial?: string }): Solar {
@@ -180,7 +183,7 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
       }`,
   });
 
-  type Body = { group: T.Group; rot: number; ph: number; mat: T.ShaderMaterial; speed: number };
+  type Body = { group: T.Group; rot: number; ph: number; mat: T.ShaderMaterial; speed: number; momentum: number };
   const bodies: Record<BodyId, Body> = {} as Record<BodyId, Body>;
   const make = (id: BodyId, mat: T.ShaderMaterial, glow: [string, number, number][], speed: number) => {
     const group = new THREE.Group();
@@ -188,7 +191,7 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
     group.add(mesh);
     for (const [color, scale, k] of glow) { const g = new THREE.Mesh(new THREE.SphereGeometry(scale, 48, 32), glowMat(color, k)); group.add(g); }
     scene.add(group);
-    bodies[id] = { group, rot: Math.random(), ph: Math.random() * 6.28, mat, speed };
+    bodies[id] = { group, rot: Math.random(), ph: Math.random() * 6.28, mat, speed, momentum: 0 };
   };
   const S0 = SCENES[opts.initial ?? ''] ?? SCENES.hero;
   make('earth', earthMat, [['#58b9f8', 1.018, .72], ['#396cb5', 1.043, .20]], 0.0062);
@@ -242,7 +245,9 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
       visitor.arc = planFlyby(destination, aspect, path.radius * 2, path.direction, path.lane);
     }
   }
-  const setScene = (name: string) => { target = SCENES[name] ?? SCENES.hero; elapsed = 0; plan(); };
+  const interactives: Partial<Record<string, BodyId>> = { skills: 'jupiter', gallery: 'earth', contact: 'moon' };
+  let interactive: BodyId | undefined;
+  const setScene = (name: string) => { target = SCENES[name] ?? SCENES.hero; interactive = interactives[name]; elapsed = 0; plan(); };
 
   const update: Solar['update'] = (dt, t, reduced) => {
     if (!reduced) cloudRotation = (cloudRotation + dt * .0066) % 1;
@@ -261,6 +266,11 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
     limitPlanetRadii(layout);
     for (const id of bodyIds) {
       const b = bodies[id], s = layout[id];
+      if (b.momentum) {
+        b.group.rotation.z = (b.group.rotation.z + b.momentum * dt) % (Math.PI * 2);
+        b.momentum *= Math.exp(-3.3 * dt);
+        if (Math.abs(b.momentum) < .015) b.momentum = 0;
+      }
       b.rot = (b.rot + (reduced ? 0 : dt * b.speed)) % 1;
       b.mat.uniforms.uRot.value = b.rot;
       const exposure = THREE.MathUtils.lerp(1.06, .22, s.depth);
@@ -289,5 +299,18 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
   };
   const render = (renderer: T.WebGLRenderer) => { renderer.render(scene, cam); };
   resize(aspect);
-  return { render, update, resize, setScene };
+  return {
+    render, update, resize, setScene,
+    hitPlanet(x, y) {
+      if (!interactive) return null;
+      const { position, scale, visible } = bodies[interactive].group;
+      return visible && Math.hypot(x * aspect - position.x, y - position.y) <= scale.x * .98 ? interactive : null;
+    },
+    turnPlanet(id, angle) {
+      const body = bodies[id];
+      body.momentum = 0;
+      body.group.rotation.z = (body.group.rotation.z + angle) % (Math.PI * 2);
+    },
+    releasePlanet(id, velocity) { bodies[id].momentum = velocity; },
+  };
 }

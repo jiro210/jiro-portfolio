@@ -11,7 +11,8 @@ import { applyLayout, FONT_STACKS, locale } from '../scripts/layout-apply';
 import type { LayoutRuntime } from '../scripts/layout-runtime';
 import { characterPanel } from './panel-character';
 import { galleryPanel, moveGalleryTile } from './panel-gallery';
-import { pickPrice, pickWork, pricingPanel, skillsPanel, spacePanel, worksPanel } from './panel-content';
+import { resizeGalleryWithKey, startGalleryResize } from './gallery-resize';
+import { pickPrice, pickSkill, pickWork, pricingPanel, skillsPanel, spacePanel, worksPanel } from './panel-content';
 import { mountInbox } from './inbox';
 import { readPricingFromDom } from '../scripts/pricing-render';
 import { readWorksFromDom } from '../scripts/works-render';
@@ -151,7 +152,7 @@ export async function startEditor(rt: LayoutRuntime) {
     if (t?.kind === 'price') pickPrice(t.index);
     renderSide(); positionBox();
   }
-  const cardOf = (t: Target): HTMLElement | null => (t.kind === 'work' ? document.querySelectorAll<HTMLElement>('[data-wc-card]')[t.index]
+  const cardOf = (t: Target): HTMLElement | null => (t.kind === 'work' ? document.querySelector<HTMLElement>(`[data-wc-card][data-index="${t.index}"]`)
     : t.kind === 'price' ? document.querySelectorAll<HTMLElement>('.pricing-card')[t.index]
     : t.kind === 'gallery' ? document.querySelector<HTMLElement>(`[data-gallery-edit-index="${t.index}"]`) : null) ?? null;
   function positionBox() {
@@ -179,7 +180,8 @@ export async function startEditor(rt: LayoutRuntime) {
     if (wc) return { kind: 'work', index: wc.dataset.sample === 'true' ? 0 : Number(wc.dataset.index ?? 0) };
     const pc = (target as HTMLElement | null)?.closest?.('.pricing-card') as HTMLElement | null;
     if (pc) return { kind: 'price', index: [...document.querySelectorAll('.pricing-card')].indexOf(pc) };
-    if ((target as HTMLElement | null)?.closest?.('.skill-card')) return { kind: 'skills' };
+    const skill = (target as HTMLElement | null)?.closest?.<HTMLElement>('[data-skill-index]');
+    if (skill) { pickSkill(Number(skill.dataset.skillIndex)); return { kind: 'skills' }; }
     if (e) return { kind: 'el', id: e.dataset.edit!, el: e };
     const c = charEl()?.getBoundingClientRect();
     if (c && x >= c.left + c.width * 0.18 && x <= c.right - c.width * 0.18 && y >= c.top && y <= c.bottom) return { kind: 'char' };
@@ -243,6 +245,12 @@ export async function startEditor(rt: LayoutRuntime) {
   document.addEventListener('pointerdown', (e) => {
     if (inUi(e.target) || e.button !== 0) return;
     const tile = galleryTile(e.target);
+    if (tile && (e.target as Element).closest('[data-gallery-resize]')) {
+      startGalleryResize(ctx, tile, e);
+      select({ kind: 'gallery', index: Number(tile.dataset.galleryEditIndex) });
+      e.stopPropagation();
+      return;
+    }
     if (tile && !(e.target as Element).closest('[data-gallery-lock]')) startTileDrag(tile, e);
     e.stopPropagation();
     select(hit(e.clientX, e.clientY, e.target));
@@ -283,6 +291,12 @@ export async function startEditor(rt: LayoutRuntime) {
     box.addEventListener('pointermove', move); box.addEventListener('pointerup', up);
   });
   addEventListener('keydown', (e) => {
+    const tile = e.target instanceof Element && e.target.closest('[data-gallery-resize]') && galleryTile(e.target);
+    if (tile && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+      e.preventDefault();
+      resizeGalleryWithKey(ctx, tile, e.key);
+      return;
+    }
     const typing = (e.target as HTMLElement)?.matches?.('input, textarea, select');
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); step(e.shiftKey ? redo : undo, e.shiftKey ? undo : redo); return; }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); step(redo, undo); return; }

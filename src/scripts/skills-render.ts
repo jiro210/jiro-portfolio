@@ -1,5 +1,6 @@
 /** Skills section: one card per tool, with a proficiency bar only when the owner has set a level (nothing is claimed otherwise). */
 import { defaultSkills, type SkillItem } from '../lib/layout';
+import { normalizeUrl } from '../lib/url';
 
 let last = '';
 export function renderSkills(items: SkillItem[] | null) {
@@ -12,11 +13,21 @@ export function renderSkills(items: SkillItem[] | null) {
   const vi = document.documentElement.lang === 'vi';
   root.replaceChildren(...list.slice(0, 24).map((s, i) => {
     const card = document.createElement('article');
-    card.className = 'skill-card'; card.dataset.float = ''; card.style.setProperty('--i', String(i));
+    card.className = 'skill-card'; card.dataset.float = ''; card.dataset.skillIndex = String(i); card.style.setProperty('--i', String(i));
     const top = document.createElement('div'); top.className = 'skill-card__top';
     const name = document.createElement('h3'); name.textContent = s.name;
     const cat = document.createElement('span'); cat.textContent = (vi && s.categoryVi) || s.category;
-    top.append(name, cat);
+    const label = document.createElement('div');
+    label.append(name, cat);
+    const icon = normalizeUrl(s.icon ?? '');
+    if (/^https:\/\//i.test(icon)) {
+      const img = document.createElement('img');
+      img.className = 'skill-card__icon';
+      img.src = icon; img.alt = ''; img.loading = 'lazy'; img.decoding = 'async';
+      img.addEventListener('error', () => img.remove(), { once: true });
+      top.append(img);
+    }
+    top.append(label);
     card.append(top);
     const note = (vi && s.noteVi) || s.note;
     if (note) { const p = document.createElement('p'); p.textContent = note; card.append(p); }

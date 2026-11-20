@@ -1,6 +1,7 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { services } from '../data/catalog';
+import { localizedPath } from '../lib/localized-path';
 const selectedService = Astro.url.searchParams.get('service') ?? '';
 const locale = Astro.url.pathname === '/vi' || Astro.url.pathname.startsWith('/vi/') || Astro.url.searchParams.get('lang') === 'vi' ? 'vi' : 'en';
 ---
@@ -20,6 +21,7 @@ const locale = Astro.url.pathname === '/vi' || Astro.url.pathname.startsWith('/v
       <p class="form-status" id="form-status" aria-live="polite"></p>
     </form>
   </section>
+  <div class="frame chapter-exit"><a class="button" data-next-page href={localizedPath('/', locale)}>{locale === 'vi' ? 'Về trang chủ' : 'Back to Home'} <span aria-hidden="true">→</span></a></div>
   <script>
     import '../scripts/contact-form.ts';
   </script>

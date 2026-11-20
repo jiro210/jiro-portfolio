@@ -6,12 +6,13 @@
 export const SUPABASE_URL: string = import.meta.env.PUBLIC_SUPABASE_URL ?? 'https://oxaahlpurfexwmpzepkz.supabase.co';
 export const SUPABASE_KEY: string = import.meta.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? 'sb_publishable_4SL4HFl0x52J_5v-up0-TA_rcvKXsnf';
 
-export type RestOptions = { method?: string; body?: unknown; token?: string | null; prefer?: string };
+export type RestOptions = { method?: string; body?: unknown; token?: string | null; prefer?: string; signal?: AbortSignal };
 
 /** Minimal PostgREST helper (no extra dependency). */
 export async function rest<T = unknown>(path: string, options: RestOptions = {}): Promise<T> {
   const response = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
     method: options.method ?? 'GET',
+    signal: options.signal,
     headers: {
       apikey: SUPABASE_KEY,
       'Content-Type': 'application/json',

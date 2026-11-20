@@ -1,5 +1,5 @@
 /** Builds the Works carousel cards from a list of items (never injects HTML: all text via textContent). */
-import { defaultCollections, type Collection, type WorkItem } from '../lib/layout';
+import { defaultCollections, GALLERY_COLLECTION_ID, type Collection, type WorkItem } from '../lib/layout';
 import { normalizeUrl } from '../lib/url';
 
 let last = '';
@@ -11,7 +11,7 @@ let active = 'all';
 function buildTabs(root: HTMLElement) {
   const tabs = root.querySelector<HTMLElement>('[data-wc-tabs]');
   if (!tabs) return;
-  const real = all.filter(Boolean);
+  const real = all.filter((item) => item && !item.collections?.includes(GALLERY_COLLECTION_ID));
   const list = [{ id: 'all', name: document.documentElement.lang === 'vi' ? 'Tất cả' : 'All' }, ...cols.filter((c) => c.id !== 'illustration')];
   if (!real.length || !cols.some((c) => c.id !== 'illustration')) { tabs.hidden = true; tabs.replaceChildren(); return; }
   tabs.hidden = false;
@@ -34,10 +34,9 @@ export function renderWorks(items: WorkItem[] | null, collections?: Collection[]
   const root = document.querySelector<HTMLElement>('[data-works-carousel]');
   const stage = root?.querySelector<HTMLElement>('[data-wc-stage]');
   if (!root || !stage) return;
-  const real = all.filter(Boolean);
   buildTabs(root);
-  if (!real.length) return;                      // nothing yet: keep the explanatory sample frames
-  const shown = real.map((item, index) => ({ item, index })).slice(0, 24).filter(({ item }) => !(item.collections ?? []).includes('illustration') && (active === 'all' || (item.collections ?? []).includes(active)));   // illustrations live in their own gallery
+  const shown = all.flatMap((item, index) => item && !item.collections?.includes(GALLERY_COLLECTION_ID)
+    && (active === 'all' || item.collections?.includes(active)) ? [{ item, index }] : []).slice(0, 24);
   const empty = root.querySelector<HTMLElement>('[data-wc-empty]');
   if (empty) empty.hidden = shown.length > 0;
   stage.hidden = !shown.length;

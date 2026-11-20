@@ -27,6 +27,8 @@ let locked = false;
 let quietUntil = 0;
 let wheelEnergy = 0;
 let lastWheel = 0;
+let lastRouteWheel = -Infinity;
+let routeWheelAtEnd = false;
 const routeWheelKey = 'jiro-last-wheel-route';
 try {
   const previousWheel = Number(sessionStorage.getItem(routeWheelKey));
@@ -39,6 +41,7 @@ addEventListener('pageshow', (event) => {
   locked = false;
   wheelEnergy = 0;
   quietUntil = 0;
+  lastRouteWheel = -Infinity;
 });
 
 function move(from: HTMLElement, to: HTMLElement) {
@@ -90,7 +93,7 @@ function navigation(direction: number, touch = false) {
     const nextInView = nextPage && nextPage.getBoundingClientRect().bottom <= innerHeight;
     const pastLastChapter = chapters.at(-1)!.getBoundingClientRect().bottom <= innerHeight + 40;
     const route = direction < 0 && previousPage && scrollY < 8 ? localePrefix + previousPage
-      : direction > 0 && nextPage && (scrollY >= maxY() - 3 || (index === chapters.length - 1 &&
+      : direction > 0 && nextPage && (atPageEnd() || (page === 'hero' && index === chapters.length - 1 &&
           ((fits && !touch) || (touch && pastLastChapter) || (nextInView && pastLastChapter))))
         ? nextPage.href : '';
     if (canStep && current && target) return () => move(current, target);
@@ -100,6 +103,8 @@ function navigation(direction: number, touch = false) {
       location.assign(route);
     };
 }
+
+const atPageEnd = () => scrollY >= maxY() - 2;
 
 function ignore(target: EventTarget | null) {
   return !(target instanceof Element)
@@ -111,8 +116,14 @@ if (!editing && chapters.length) {
   addEventListener('wheel', (event) => {
     if (!fine.matches || event.ctrlKey || event.shiftKey || !event.deltaY || Math.abs(event.deltaX) > Math.abs(event.deltaY) || ignore(event.target)) return;
     const now = performance.now();
-    if (locked || now < quietUntil) { event.preventDefault(); quietUntil = now + 330; return; }
     const direction = Math.sign(event.deltaY);
+    if (page !== 'hero') {
+      // Momentum that reached the footer belongs to the same gesture. A new wheel gesture starts from the footer.
+      if (now - lastRouteWheel > 160 || direction < 0) routeWheelAtEnd = atPageEnd();
+      lastRouteWheel = now;
+      if (direction > 0 && !routeWheelAtEnd) return;
+    }
+    if (locked || now < quietUntil) { event.preventDefault(); quietUntil = now + 330; return; }
     const go = navigation(direction);
     if (!go) return;
     event.preventDefault();
@@ -124,12 +135,12 @@ if (!editing && chapters.length) {
     go();
   }, { passive: false });
 
-  let gesture: { x: number; y: number; handled: boolean } | null = null;
+  let gesture: { x: number; y: number; startedAtEnd: boolean; handled: boolean } | null = null;
   addEventListener('touchstart', (event) => {
     gesture = null;
     if (event.touches.length !== 1 || ignore(event.target)) return;
     const finger = event.touches[0];
-    gesture = { x: finger.clientX, y: finger.clientY, handled: false };
+    gesture = { x: finger.clientX, y: finger.clientY, startedAtEnd: atPageEnd(), handled: false };
   }, { passive: true });
   addEventListener('touchmove', (event) => {
     if (!gesture || event.touches.length !== 1 || !event.cancelable) return;
@@ -137,6 +148,7 @@ if (!editing && chapters.length) {
     const delta = gesture.y - finger.clientY;
     if (gesture.handled) { event.preventDefault(); return; }
     if (Math.abs(delta) < Math.abs(gesture.x - finger.clientX) * 1.22 || !delta) return;
+    if (page !== 'hero' && delta > 0 && !gesture.startedAtEnd) return;
     const go = navigation(Math.sign(delta), true);
     if (!go && !locked) return;
     event.preventDefault();

@@ -12,9 +12,13 @@ const locale = Astro.url.pathname === '/vi' || Astro.url.pathname.startsWith('/v
       <a class="button" href="https://linktr.ee/jiro210" target="_blank" rel="noreferrer">{locale === 'vi' ? 'Xem thêm trên Linktree' : 'More on Linktree'} <span class="arrow" aria-hidden="true">↗</span></a>
     </div>
     <div class="gallery-filters" data-gallery-filters role="group" aria-label={locale === 'vi' ? 'Lọc tác phẩm' : 'Filter artwork'} hidden></div>
-    <div class="gallery" data-gallery hidden></div>
-    <nav class="gallery-pagination" data-gallery-pages aria-label={locale === 'vi' ? 'Các trang thư viện' : 'Gallery pages'} hidden></nav>
-    <p class="gallery-empty" data-gallery-empty>{locale === 'vi' ? 'Thư viện đang được cập nhật.' : 'The gallery is being updated.'} <a href="https://linktr.ee/jiro210" target="_blank" rel="noreferrer">Linktree ↗</a></p>
+    <div class="gallery-stage">
+      <div class="gallery" data-gallery hidden></div>
+      <p class="gallery-empty" data-gallery-empty>{locale === 'vi' ? 'Thư viện đang được cập nhật.' : 'The gallery is being updated.'} <a href="https://linktr.ee/jiro210" target="_blank" rel="noreferrer">Linktree ↗</a></p>
+    </div>
+    <div class="gallery-controls">
+      <nav class="gallery-pagination" data-gallery-pages aria-label={locale === 'vi' ? 'Các trang thư viện' : 'Gallery pages'} hidden></nav>
+      <a class="button" data-next-page href={localizedPath('/contact', locale)}>{locale === 'vi' ? 'Liên hệ Jiro' : 'Next: Contact'} <span aria-hidden="true">→</span></a>
+    </div>
   </section>
-  <div class="frame chapter-exit"><a class="button" data-next-page href={localizedPath('/contact', locale)}>{locale === 'vi' ? 'Liên hệ Jiro' : 'Next: Contact'} <span aria-hidden="true">→</span></a></div>
 </BaseLayout>

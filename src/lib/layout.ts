@@ -1,4 +1,5 @@
 import { normalizeUrl } from './url';
+import { normalizeGalleryFrames, type GalleryGeometry } from './gallery-geometry';
 
 /** Shape of the `layout` row in `site_settings` — everything the visual editor can change. */
 export type ElOverride = {
@@ -26,7 +27,7 @@ export type WorkItem = { title: string; category: string; description: string; i
   gallery?: { titleVi?: string; descriptionVi?: string; cropX?: number; cropY?: number; locked?: boolean };
 };
 /** A tool / app in the Skills section. `level` 0–100 draws the proficiency bar; empty = no bar (nothing is claimed). */
-export type SkillItem = { id: string; name: string; category: string; categoryVi?: string; level: number | null; note?: string; noteVi?: string };
+export type SkillItem = { id: string; name: string; category: string; categoryVi?: string; level: number | null; note?: string; noteVi?: string; icon?: string };
 export const defaultSkills = (): SkillItem[] => [
   { id: 'blender', name: 'Blender', category: '3D modeling · animation · rendering', categoryVi: 'Dựng hình · animation · render', level: null },
   { id: 'mmd', name: 'MMD', category: 'Dance & motion video', categoryVi: 'Video vũ đạo & chuyển động', level: null },
@@ -69,6 +70,7 @@ export type Layout = {
   cosmos: { comets: CometCfg };
   audio: { src: string; volume: number };
   galleryLayout: 'mosaic' | 'grid' | 'wide';
+  galleryFrames: GalleryGeometry;
   elements: Record<string, ElOverride>;
   character: Record<string, Placement>;     // 2D picture / video placement per page
   fade: Record<string, Fade>;
@@ -86,6 +88,7 @@ export const defaultFx = (): Fx => ({ enter: 'none', exit: 'none', edge: 40, dur
 export const emptyLayout = (): Layout => ({
   mobile: emptyGeo(), motion: { mouse: false, scroll: true, breathe: true, strength: 1 }, skills: { items: null }, works: { items: null, collections: defaultCollections() }, pricing: { items: null }, cosmos: { comets: defaultComets() },
   elements: {}, character: {}, fade: {}, docs: { cv: '', portfolio: '' }, audio: { src: '', volume: .28 }, galleryLayout: 'mosaic',
+  galleryFrames: { desktop: {}, mobile: {} },
   hero2d: { rig: emptyPortraitRig(), media: {}, fx: {}, auto: {}, script: { ts: '', js: '' } },
 });
 /** Fills any gaps so older saved rows keep working. */
@@ -95,11 +98,12 @@ export function normalizeLayout(raw: any): Layout {
   return {
     mobile: { elements: m.elements ?? {}, character: m.character ?? {}, fade: m.fade && typeof m.fade === 'object' ? m.fade : {} },
     motion: { mouse: l.motion?.mouse === true, scroll: l.motion?.scroll !== false, breathe: l.motion?.breathe !== false, strength: typeof l.motion?.strength === 'number' ? l.motion.strength : 1 },
-    skills: { items: Array.isArray(l.skills?.items) ? l.skills.items.filter((x: any) => x && typeof x.name === 'string').map((x: any, i: number) => ({ id: String(x.id ?? `skill-${i}`), name: String(x.name), category: String(x.category ?? ''), categoryVi: x.categoryVi ? String(x.categoryVi) : undefined, level: typeof x.level === 'number' ? Math.max(0, Math.min(100, x.level)) : null, note: x.note ? String(x.note) : undefined, noteVi: x.noteVi ? String(x.noteVi) : undefined })) : null },
+    skills: { items: Array.isArray(l.skills?.items) ? l.skills.items.filter((x: any) => x && typeof x.name === 'string').map((x: any, i: number) => ({ id: String(x.id ?? `skill-${i}`), name: String(x.name), category: String(x.category ?? ''), categoryVi: x.categoryVi ? String(x.categoryVi) : undefined, level: typeof x.level === 'number' ? Math.max(0, Math.min(100, x.level)) : null, note: x.note ? String(x.note) : undefined, noteVi: x.noteVi ? String(x.noteVi) : undefined, icon: typeof x.icon === 'string' ? x.icon : undefined })) : null },
     works: { items: Array.isArray(l.works?.items) ? l.works.items : null, collections: normalizeCollections(l.works?.collections) }, pricing: { items: Array.isArray(l.pricing?.items) ? l.pricing.items : null },
     cosmos: { comets: { ...defaultComets(), ...(l.cosmos?.comets ?? {}) } },
     audio: { src: typeof l.audio?.src === 'string' ? l.audio.src : '', volume: Number.isFinite(l.audio?.volume) ? Math.min(1, Math.max(0, l.audio.volume)) : .28 },
     galleryLayout: l.galleryLayout === 'grid' || l.galleryLayout === 'wide' ? l.galleryLayout : 'mosaic',
+    galleryFrames: { desktop: normalizeGalleryFrames(l.galleryFrames?.desktop), mobile: normalizeGalleryFrames(l.galleryFrames?.mobile) },
     elements: l.elements ?? {}, character: l.character ?? {}, fade: l.fade && typeof l.fade === 'object' ? l.fade : {},
     docs: { cv: typeof l.docs?.cv === 'string' ? l.docs.cv : '', portfolio: typeof l.docs?.portfolio === 'string' ? l.docs.portfolio : '' },
     hero2d: { rig: normalizePortraitRig(l.hero2d?.rig), media: l.hero2d?.media ?? {}, fx: l.hero2d?.fx ?? {}, auto: l.hero2d?.auto ?? {}, script: { ts: l.hero2d?.script?.ts ?? '', js: l.hero2d?.script?.js ?? '' } },

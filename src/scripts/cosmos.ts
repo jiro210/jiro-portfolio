@@ -12,6 +12,7 @@
 type Layer = { count: number; depth: [number, number]; size: [number, number]; opacity: number; color: string };
 
 import { createSolar } from './solar';
+import { bindPlanetDrag } from './planet-drag';
 import { createGravityLens } from './gravity-lens';
 import { isCosmicMotionReduced } from './cosmic-motion';
 
@@ -431,6 +432,8 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
   }
   const solar = createSolar(THREE, { weak, initial: previousOrbit });
   solar.setScene(orbit);
+  const stopPlanetDrag = fine && orbit !== 'hero' && new URLSearchParams(location.search).get('edit') !== '1'
+    ? bindPlanetDrag(solar) : undefined;
 
   /* ── 4b. Far-away rocks drifting across the sky at random (slow, dim, tumbling) ── */
   type Rock = { mesh: import('three').Mesh; on: boolean; t: number; dur: number; from: import('three').Vector3; to: import('three').Vector3; axis: import('three').Vector3; spin: number };
@@ -797,6 +800,7 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
     window.removeEventListener('pointermove', onMove);
     window.removeEventListener('scroll', onScroll);
     mwTexture.dispose();
+    stopPlanetDrag?.();
     lens?.dispose();
     document.removeEventListener('visibilitychange', onVisibility);
     renderer.dispose();

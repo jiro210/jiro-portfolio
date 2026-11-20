@@ -1,9 +1,10 @@
 import { GALLERY_COLLECTION_ID, type Layout, type WorkItem } from '../lib/layout';
 import { normalizeUrl } from '../lib/url';
+import { defaultGalleryFrames, galleryPageSize, type GalleryGeometry, type TileFrame } from '../lib/gallery-geometry';
 
 // Keep the stored collection ID so existing published artwork stays in the Gallery.
 const isIllustration = (work: WorkItem) => (work.collections ?? []).includes(GALLERY_COLLECTION_ID);
-const pageSize = 7;
+const pageSize = galleryPageSize;
 const vi = document.documentElement.lang === 'vi';
 let last = '';
 let page = 0;
@@ -55,7 +56,14 @@ function lightbox(items: WorkItem[], initial: number, trigger: HTMLElement) {
   close.focus();
 }
 
-export function renderIllustrations(works: WorkItem[] | null, layout: Layout['galleryLayout'] = 'mosaic') {
+export function paintGalleryFrame(slot: HTMLElement, frame: TileFrame) {
+  slot.style.left = `${frame.x * 100}%`;
+  slot.style.top = `${frame.y * 100}%`;
+  slot.style.width = `${frame.w * 100}%`;
+  slot.style.height = `${frame.h * 100}%`;
+}
+
+export function renderIllustrations(works: WorkItem[] | null, layout: Layout['galleryLayout'], geometry: GalleryGeometry) {
   const grid = document.querySelector<HTMLElement>('[data-gallery]');
   const pagination = document.querySelector<HTMLElement>('[data-gallery-pages]');
   const filters = document.querySelector<HTMLElement>('[data-gallery-filters]');
@@ -68,7 +76,8 @@ export function renderIllustrations(works: WorkItem[] | null, layout: Layout['ga
     image: normalizeUrl(work.image || ''),
   }] : [])
     .filter((work) => /^https?:\/\//i.test(work.image));
-  const key = JSON.stringify([layout, all]);
+  const mobile = matchMedia('(max-width: 700px)').matches;
+  const key = JSON.stringify([layout, all, geometry, mobile]);
   if (key === last) return;
   last = key;
   grid.dataset.galleryLayout = layout;
@@ -100,8 +109,10 @@ export function renderIllustrations(works: WorkItem[] | null, layout: Layout['ga
     pagination!.hidden = pageCount <= 1;
     const offset = page * pageSize;
     const visible = items.slice(offset, offset + pageSize);
-    grid!.dataset.featured = String(visible.length >= 3);
-    grid!.dataset.single = String(visible.length === 1);
+    const device = mobile ? 'mobile' : 'desktop';
+    const frames = (!category && geometry[device][String(page)]) || defaultGalleryFrames(layout, mobile);
+    grid!.dataset.galleryPage = String(page);
+    grid!.dataset.galleryDevice = device;
     grid!.replaceChildren(...visible.map((item, index) => {
       const tile = button('', item.title || (vi ? 'Xem ảnh' : 'View artwork'), () => lightbox(items, offset + index, tile));
       tile.className = 'gallery__item';
@@ -119,6 +130,7 @@ export function renderIllustrations(works: WorkItem[] | null, layout: Layout['ga
       const slot = document.createElement('div');
       slot.className = 'gallery__slot';
       slot.dataset.galleryEditIndex = String(item.originalIndex);
+      slot.dataset.galleryFrame = String(index);
       slot.dataset.locked = String(item.gallery?.locked === true);
       const lock = button(item.gallery?.locked ? '🔒' : '🔓',
         item.gallery?.locked ? (vi ? 'Mở khóa vị trí' : 'Unlock position') : (vi ? 'Khóa vị trí' : 'Lock position'), () => {});
@@ -126,6 +138,13 @@ export function renderIllustrations(works: WorkItem[] | null, layout: Layout['ga
       lock.dataset.galleryLock = '';
       lock.setAttribute('aria-pressed', slot.dataset.locked);
       slot.append(tile, lock);
+      if (!item.gallery?.locked) {
+        const resize = button('↘', vi ? 'Đổi kích thước khung ảnh' : 'Resize the image frame', () => {});
+        resize.className = 'gallery__resize';
+        resize.dataset.galleryResize = '';
+        slot.append(resize);
+      }
+      paintGalleryFrame(slot, frames[index]);
       return slot;
     }));
     const jump = (next: number) => { page = next; render(true); };
@@ -142,7 +161,6 @@ export function renderIllustrations(works: WorkItem[] | null, layout: Layout['ga
     });
     pagination!.replaceChildren(previous, ...numbers, next);
     if (focus) {
-      grid!.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
       grid!.querySelector('button')?.focus({ preventScroll: true });
     }
   }

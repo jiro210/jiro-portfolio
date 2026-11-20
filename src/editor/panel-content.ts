@@ -28,20 +28,24 @@ const listRow = (title: string, active: boolean, o: { onPick: () => void; onUp?:
 /* ───────── Works ───────── */
 export function worksPanel(ctx: Ctx): HTMLElement {
   const items = ctx.layout.works.items ?? ctx.seedWorks();
-  if (workIdx >= items.length) workIdx = Math.max(0, items.length - 1);
+  const visible = items.flatMap((w, i) => w && !w.collections?.includes(GALLERY_COLLECTION_ID) ? [i] : []);
+  if (!visible.includes(workIdx)) workIdx = visible[0] ?? -1;
   const mut = (fn: (list: WorkItem[]) => void, coalesce?: string) => ctx.commit((l) => { l.works.items ??= ctx.seedWorks(); fn(l.works.items); }, { coalesce });
   const root = el('div', { class: 'ed-panel' });
-  const rows = items.map((w, i) => listRow(w.title || 'Untitled', i === workIdx, {
+  const rows = visible.map((i, position) => {
+    const swap = (to: number) => { mut((l) => { [l[to], l[i]] = [l[i], l[to]]; }); workIdx = to; ctx.rerender(); };
+    return listRow(items[i].title || 'Untitled', i === workIdx, {
     onPick: () => { workIdx = i; ctx.rerender(); },
-    onUp: i > 0 ? () => { mut((l) => { [l[i - 1], l[i]] = [l[i], l[i - 1]]; }); workIdx = i - 1; ctx.rerender(); } : undefined,
-    onDown: i < items.length - 1 ? () => { mut((l) => { [l[i + 1], l[i]] = [l[i], l[i + 1]]; }); workIdx = i + 1; ctx.rerender(); } : undefined,
-    onDel: () => { mut((l) => { l.splice(i, 1); }); workIdx = Math.max(0, i - 1); ctx.rerender(); },
-  }));
+    onUp: position > 0 ? () => swap(visible[position - 1]) : undefined,
+    onDown: position < visible.length - 1 ? () => swap(visible[position + 1]) : undefined,
+    onDel: () => { mut((l) => { l.splice(i, 1); }); workIdx = visible[position - 1] ?? visible[position + 1] - 1; ctx.rerender(); },
+    });
+  });
   root.append(section('Works',
-    hint(items.length ? 'Click a card on the page, or pick one here. Changes show on the carousel immediately.' : 'No real works yet — the page shows explanatory placeholder frames. Add your first work with +.'),
+    hint(visible.length ? 'Click a card on the page, or pick one here. Changes show on the carousel immediately.' : 'Add your first work with +.'),
     ...rows,
     button('＋ Add work', () => {
-      if (items.length >= 24) { ctx.status('Up to 24 works.', true); return; }
+      if (visible.length >= 24) { ctx.status('Up to 24 works.', true); return; }
       mut((l) => { l.push({ title: 'New work', category: '', description: '', image: '', video: '', links: [] }); });
       workIdx = (ctx.layout.works.items?.length ?? 1) - 1; ctx.rerender(); document.getElementById('selected-work')?.scrollIntoView({ behavior: 'smooth' });
     }, 'is-primary')));
@@ -49,9 +53,9 @@ export function worksPanel(ctx: Ctx): HTMLElement {
   const cols = ctx.layout.works.collections;
   const setCols = (fn: (c: typeof cols) => void, coalesce?: string) => ctx.commit((l) => { fn(l.works.collections); }, { coalesce });
   let newName = '';
-  root.append(section('Collections (tabs above the carousel; the Gallery collection publishes its images on /gallery)',
+  root.append(section('Works collections',
     hint('Visitors pick a tab and the carousel shows only the works ticked into it. “All” is always there. Rename or delete here; tick works into them below.'),
-    ...cols.map((c, i) => c.id === GALLERY_COLLECTION_ID ? hint('Gallery is a permanent collection. Tick it on a work to show its cover under /gallery.') : el('div', { class: 'ed-listrow' },
+    ...cols.map((c, i) => c.id === GALLERY_COLLECTION_ID ? null : el('div', { class: 'ed-listrow' },
       textField('', c.name, (v) => setCols((l) => { l[i].name = v; }, `col${i}`), { max: 24 }),
       el('button', { type: 'button', class: 'ed-mini', text: '✕', title: 'Delete collection', onClick: () => { ctx.commit((l) => { const id = l.works.collections[i].id; l.works.collections.splice(i, 1); l.works.items?.forEach((w) => { w.collections = (w.collections ?? []).filter((x) => x !== id); }); }); ctx.rerender(); } }))),
     textField('New collection', '', (v) => { newName = v; }, { placeholder: 'e.g. Animation', max: 24 }),
@@ -71,7 +75,7 @@ export function worksPanel(ctx: Ctx): HTMLElement {
       el('div', { class: 'ed-row' }, el('span', { class: 'ed-row__label', text: 'Description' }), textArea(w.description, set('description'), { rows: 5, placeholder: 'Shown when the work is opened — several lines allowed.' }))),
     section('Collections for this work',
       cols.length ? hint('Tick the tabs this work should appear under.') : hint('No collections yet — create one above.'),
-      ...cols.map((c) => checkField(c.name, (w.collections ?? []).includes(c.id), (v) => mut((l) => { const cur = new Set(l[workIdx].collections ?? []); if (v) cur.add(c.id); else cur.delete(c.id); l[workIdx].collections = [...cur]; })))),
+      ...cols.filter((c) => c.id !== GALLERY_COLLECTION_ID).map((c) => checkField(c.name, (w.collections ?? []).includes(c.id), (v) => mut((l) => { const cur = new Set(l[workIdx].collections ?? []); if (v) cur.add(c.id); else cur.delete(c.id); l[workIdx].collections = [...cur]; })))),
     section('Cover image',
       w.image ? el('img', { class: 'ed-thumb', src: w.image, alt: '' }) : null,
       dropZone({ accept: 'image/*', title: 'Drop the cover image', sub: 'PNG · JPG · WEBP · it is also the video poster',
@@ -143,6 +147,7 @@ export function spacePanel(ctx: Ctx): HTMLElement {
 
 /* ───────── Skills ───────── */
 let skillIdx = 0;
+export const pickSkill = (index: number) => { skillIdx = index; };
 export function skillsPanel(ctx: Ctx): HTMLElement {
   const items = ctx.layout.skills.items ?? defaultSkills();
   if (skillIdx >= items.length) skillIdx = Math.max(0, items.length - 1);
@@ -164,10 +169,29 @@ export function skillsPanel(ctx: Ctx): HTMLElement {
   const s = items[skillIdx];
   if (!s) return root;
   const set = <K extends keyof SkillItem>(k: K) => (v: SkillItem[K]) => mut((l) => { l[skillIdx][k] = v; }, `s${skillIdx}-${k}`);
+  const iconUrl = normalizeUrl(s.icon ?? '');
   root.append(
     section('Tool', textField('Name', s.name, set('name')), textField('Category (English)', s.category, set('category'), { placeholder: 'e.g. Texturing' }), textField('Danh mục (Tiếng Việt)', s.categoryVi ?? '', (v) => set('categoryVi')(v)),
       el('div', { class: 'ed-row' }, el('span', { class: 'ed-row__label', text: 'Note (EN)' }), textArea(s.note ?? '', (v) => set('note')(v), { rows: 3 })),
       el('div', { class: 'ed-row' }, el('span', { class: 'ed-row__label', text: 'Ghi chú (VI)' }), textArea(s.noteVi ?? '', (v) => set('noteVi')(v), { rows: 3 }))),
+    section('Icon',
+      /^https:\/\//i.test(iconUrl) ? el('img', { class: 'skill-card__icon', src: iconUrl, alt: '' }) : null,
+      dropZone({ accept: 'image/png,image/jpeg,image/webp,image/avif', title: 'Tải biểu tượng', sub: 'PNG · JPG · WebP · AVIF', onFiles: async ([file]) => {
+        if (!['image/png', 'image/jpeg', 'image/webp', 'image/avif'].includes(file.type) || !file.size || file.size > 50_000_000) {
+          ctx.status('Chọn ảnh PNG, JPG, WebP hoặc AVIF tối đa 50 MB.', true); return;
+        }
+        try {
+          ctx.status(`Đang tải ${file.name}…`);
+          const url = await ctx.upload(file, 'skills');
+          if (!(ctx.layout.skills.items ?? defaultSkills()).some((item) => item.id === s.id)) return;
+          mut((list) => { const item = list.find((entry) => entry.id === s.id); if (item) item.icon = url; });
+          ctx.status('Đã tải biểu tượng. Bấm Save để xuất bản.'); ctx.rerender();
+        } catch (error) { ctx.status((error as Error).message, true); }
+      } }),
+      el('a', { class: 'ed-btn', href: 'https://www.magnific.com/ai', target: '_blank', rel: 'noopener noreferrer', text: 'Mở Magnific ↗' }),
+      hint('Tải ảnh đã xuất từ Magnific hoặc dán URL HTTPS trực tiếp của ảnh.'),
+      textField('URL ảnh', s.icon ?? '', set('icon'), { placeholder: 'https://…', max: 2048 }),
+      s.icon ? button('Gỡ biểu tượng', () => { set('icon')(''); ctx.rerender(); }) : null),
     section('Proficiency',
       checkField('Show a level bar', s.level !== null, (v) => { set('level')(v ? (s.level ?? 70) : null); ctx.rerender(); }),
       ...(s.level !== null ? [rangeField('Level', s.level, (v) => set('level')(v), { min: 0, max: 100, step: 1 }, (n) => `${Math.round(n)}%`)] : [])));
