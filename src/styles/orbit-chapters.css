@@ -34,7 +34,7 @@ html.layout-pending :is([data-edit], .char-layer) { transition: none !important;
 html[data-orbit="gallery"], html[data-orbit="gallery"] body { height: 100dvh; overflow: hidden; overscroll-behavior: none; }
 html[data-orbit="gallery"] body { display: flex; flex-direction: column; }
 [data-orbit="gallery"] .site-header { flex: none; }
-[data-orbit="gallery"] #main { flex: 1; min-height: 0; }
+[data-orbit="gallery"] #main { flex: 1; min-height: 0; padding-inline: 0; }
 [data-orbit="gallery"] .site-footer { display: none; }
 #gallery { display: flex; align-items: center; justify-content: flex-start; flex-direction: column; width: var(--frame); height: 100%; min-height: 0; margin-inline: auto; padding-block: clamp(8px, 2dvh, 22px); text-align: center; }
 .gallery-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
