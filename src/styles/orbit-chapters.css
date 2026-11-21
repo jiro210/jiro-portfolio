@@ -52,6 +52,9 @@ html[data-orbit="gallery"] body { display: flex; flex-direction: column; }
 @media (min-width: 761px) and (min-height: 571px) {
   [data-orbit="gallery"] .site-header { padding-bottom: 16px; }
 }
+@media (min-width: 701px) and (max-width: 1399px) {
+  #gallery .gallery { --gallery-ratio: 2.18; }
+}
 #selected-work, #services { position: relative; z-index: 4; }
 #services { padding-top: clamp(104px, 15svh, 144px); }
 .gallery-filters { display: flex; flex: none; justify-content: safe center; overflow: auto; max-width: 100%; scrollbar-width: thin; gap: 7px; margin: 0 0 6px; }
