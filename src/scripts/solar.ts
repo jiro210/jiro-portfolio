@@ -110,7 +110,9 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
         photo.xy = mat2(ct, -st, st, ct) * photo.xy;
         vec2 plate = (vec2(1394.0, 1276.0) + vec2(photo.x, -photo.y) * 1010.0) / vec2(2100.0, 1575.0);
         float border = min(min(plate.x, 1.0 - plate.x), min(plate.y, 1.0 - plate.y));
-        float mask = smoothstep(.005, .095, border) * smoothstep(-.23, -.04, photo.z) * smoothstep(.30, .82, c) * uReferenceReady;
+        // Feather into the spherical map before sampling the photographic horizon, whose blue rim would stretch with the UVs.
+        float disk = 1.0 - smoothstep(.78, .96, length(photo.xy));
+        float mask = smoothstep(.005, .095, border) * smoothstep(.14, .36, photo.z) * disk * smoothstep(.30, .82, c) * uReferenceReady;
         vec3 referenceColor = texture2D(uReference, vec2(plate.x, 1.0 - plate.y)).rgb * vec3(.94, .97, 1.0);
         referenceColor *= mix(.73, .97, smoothstep(.12, .99, photo.y));
         if (mask > .998) { gl_FragColor = vec4(referenceColor * uExposure, 1.0); return; }
@@ -138,8 +140,8 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
         vec3 nl = texture2D(uNight, uv).rgb;
         col += nl * vec3(1.0, .74, .5) * (1.0 - smoothstep(-.07, .17, ndl)) * (1.0 - cloud * .7) * .72;
         float fr = pow(1.0 - max(dot(n, V), 0.0), 4.7);
-        col += vec3(.10, .48, .91) * fr * (.045 + .69 * lit);
-        col += vec3(.33, .69, 1.0) * pow(max(fr, 0.0), 2.3) * lit * .24;
+        col += vec3(.14, .37, .66) * fr * (.025 + .47 * lit);
+        col += vec3(.33, .58, .87) * pow(fr, 2.8) * lit * .14;
         gl_FragColor = vec4(mix(col, referenceColor, mask) * uExposure, 1.0);
       }`,
   });
