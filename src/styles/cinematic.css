@@ -127,8 +127,8 @@
   stroke-linejoin: round;
   stroke-linecap: round;
 }
-.pricing-card h3 { margin: 18px 0 9px; font-family: var(--serif); font-size: clamp(22px, 2.4vw, 30px); font-weight: 400; }
-.pricing-card p { max-width: 24ch; }
+.pricing-card__title { margin: 18px 0 9px; font-family: var(--serif); font-size: clamp(22px, 2.4vw, 30px); font-weight: 400; }
+.pricing-card :is(p, .pricing-card__summary) { max-width: 24ch; }
 .pricing-card strong { margin-top: auto; }
 
 /* ───── Works: deeper floating panels ───── */
@@ -340,7 +340,7 @@ html { scroll-padding-top: 0; }
 .pricing-card { border-radius: 20px; min-height: 290px; padding: 26px 20px; }
 .pricing-card__index { display: none; }
 .pricing-card strong { font-size: 12px; letter-spacing: .02em; text-transform: none; padding: 9px 16px; border: 1px solid rgb(226 218 234 / 26%); border-radius: 999px; color: #e2dce8; font-weight: 400; }
-.pricing-card h3 { font-family: var(--body); font-size: 17px; font-weight: 400; }
+.pricing-card__title { font-family: var(--body); font-size: 17px; font-weight: 400; }
 
 /* ── About: copy left, full body right ── */
 .scene-chapter--character .full-body-section__heading, .full-body-section__index { display: none; }
@@ -506,7 +506,7 @@ html:lang(vi) .scene-chapter--works .section-heading h2 { font-size: clamp(46px,
 html:lang(vi) .scene-chapter--character .full-body-section__copy h2 { font-size: clamp(60px, 7.6vw, 112px); line-height: 1.04; }
 html:lang(vi) .wc__caption b, html:lang(vi) .wc-lightbox__sheet h2 { font-size: 26px; font-weight: 500; line-height: 1.2; }
 html:lang(vi) .scene-empty .empty-note__copy h3 { font-size: clamp(32px, 3.3vw, 48px); line-height: 1.2; }
-html:lang(vi) .scene-pricing-grid .pricing-card h3 { font-family: var(--display); font-size: clamp(24px, 2.3vw, 31px); font-weight: 500; line-height: 1.18; }
+html:lang(vi) .scene-pricing-grid .pricing-card__title { font-family: var(--display); font-size: clamp(24px, 2.3vw, 31px); font-weight: 500; line-height: 1.18; }
 html:lang(vi) .nav-links a:not(.button), html:lang(vi) .scene-rail a, html:lang(vi) .button { letter-spacing: 0; }
 html:lang(vi) .hero-roles { letter-spacing: 0; line-height: 1.5; }
 html:lang(vi) .hero-intro, html:lang(vi) p { text-wrap: pretty; }
@@ -515,13 +515,13 @@ html:lang(vi) [style*="uppercase"], html:lang(vi) .eyebrow { text-transform: non
 /* Services share the available row and the detail panel takes its own track. */
 .scene-pricing-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: stretch; }
 .scene-pricing-grid .pricing-card { min-height: 220px; height: auto; padding: clamp(14px, 1.8vw, 24px); }
-.scene-pricing-grid .pricing-card h3 { min-width: 0; max-width: 100%; font-size: clamp(23px, 2.15vw, 33px); }
+.scene-pricing-grid .pricing-card__title { min-width: 0; max-width: 100%; font-size: clamp(23px, 2.15vw, 33px); }
 @media (max-width: 940px) { .scene-pricing-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 480px) { .scene-pricing-grid { grid-template-columns: 1fr; } }
 .pricing-card:nth-child(odd) { transform: rotateY(7deg) translateZ(-24px); }
 .pricing-card:nth-child(even) { transform: rotateY(-7deg) translateZ(-24px); }
-.pricing-card h3 { text-wrap: balance; }
-.pricing-card p { text-wrap: balance; }
+.pricing-card__title { text-wrap: balance; }
+.pricing-card :is(p, .pricing-card__summary) { text-wrap: balance; }
 .pricing-card:nth-child(n):hover, .pricing-card:nth-child(n):focus-visible { transform: translateY(-14px) rotateY(0) translateZ(20px); }
 @media (max-width: 760px) {
   .pricing-card:nth-child(n) { transform: none; }
@@ -723,7 +723,7 @@ html[data-vtuber="off"] .char-layer__idle, html[data-vtuber="off"] .char-layer__
 .wc__stage[hidden] { display: none; }
 
 /* Inline disclosure below the active service row. */
-.pricing-grid .pricing-card { cursor: pointer; }
+button.pricing-card { cursor: pointer; font: inherit; color: inherit; }
 .pricing-grid.has-open .pricing-card:not(.is-open) { opacity: .78; }
 .pricing-grid .pricing-card.is-open:nth-child(n) { transform: none; border-color: #d8c6f4; }
 .pricing-detail {

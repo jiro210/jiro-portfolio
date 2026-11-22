@@ -35,23 +35,22 @@ function place(card: HTMLElement, g: HTMLElement) {
 
 function fill(card: HTMLElement, pn: HTMLElement) {
   const l = vi() ? 'Vi' : 'En';
-  const title = card.querySelector('h3')?.textContent ?? '';
-  const detail = card.dataset[`detail${l}`] || card.dataset.detailEn || card.dataset.detailVi || card.dataset[`desc${l}`] || card.querySelector('p')?.textContent || '';
+  const title = card.querySelector('.pricing-card__title')?.textContent ?? '';
+  const detail = card.dataset[`detail${l}`] || card.dataset.detailEn || card.dataset.detailVi || card.dataset[`desc${l}`] || card.querySelector('.pricing-card__summary')?.textContent || '';
   const price = (card.querySelector('[data-price-label]')?.firstChild?.textContent ?? '').trim();
   pn.querySelector('h3')!.textContent = title;
   pn.querySelector('p')!.textContent = detail;
   pn.querySelector('strong')!.textContent = price;
   const cta = pn.querySelector<HTMLAnchorElement>('.pricing-detail__cta')!;
-  cta.href = (card as HTMLAnchorElement).href || (vi() ? '/vi/contact' : '/contact');
+  cta.href = card.dataset.briefHref || (vi() ? '/vi/contact' : '/contact');
   cta.textContent = vi() ? 'Gửi brief →' : 'Send a brief →';
 }
 
 export function closePricingDetail() {
-  const g = grid();
-  if (!g) return;
+  const g = open?.closest('.pricing-grid');
   open?.classList.remove('is-open'); open?.setAttribute('aria-expanded', 'false');
   open = null;
-  g.classList.remove('has-open');
+  g?.classList.remove('has-open');
   if (panel) { panel.classList.remove('is-open'); panel.hidden = true; }
 }
 
@@ -72,10 +71,8 @@ export function initPricingDetail() {
   document.addEventListener('click', (e) => {
     if (document.documentElement.classList.contains('is-editing')) return;
     const t = e.target as HTMLElement;
-    const card = t.closest<HTMLElement>('.pricing-grid .pricing-card');
+    const card = t.closest<HTMLButtonElement>('.pricing-grid button.pricing-card');
     if (card) {
-      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-      e.preventDefault();
       if (open === card) closePricingDetail(); else openCard(card);
       return;
     }
@@ -83,8 +80,12 @@ export function initPricingDetail() {
     if (t.closest('.pricing-detail__text')) return;   // reading the text: stay open
     closePricingDetail();
   });
-  addEventListener('keydown', (e) => { if (e.key === 'Escape') closePricingDetail(); });
+  addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !open) return;
+    if (panel?.contains(document.activeElement)) open.focus({ preventScroll: true });
+    closePricingDetail();
+  });
   addEventListener('resize', () => { if (open) { const g = grid(); if (g) place(open, g); } });
   // the layout loader rebuilds the cards: drop the open state and keep the panel inside the grid
-  window.addEventListener('portfolio:pricing', () => { open = null; grid()?.classList.remove('has-open'); panel = null; });
+  window.addEventListener('portfolio:pricing', () => { closePricingDetail(); panel = null; });
 }

@@ -9,25 +9,25 @@ export const ICONS: string[] = [
 ];
 export const ICON_NAMES = ['Cube', 'Play', 'Film', 'Dancer'];
 
-let last = '';
+const rendered = new WeakMap<HTMLElement, string>();
 export function renderPricing(items: PriceItem[] | null) {
   if (items === null) return;
   const vi = document.documentElement.lang === 'vi';
   const key = JSON.stringify(items) + vi;
-  if (key === last) return;
-  last = key;
   const grid = document.querySelector<HTMLElement>('.pricing-grid');
-  if (!grid) return;
+  if (!grid || rendered.get(grid) === key) return;
+  rendered.set(grid, key);
   const quote = vi ? 'Báo giá theo brief' : 'Quote after brief';
   window.dispatchEvent(new Event('portfolio:pricing'));
   grid.replaceChildren(...items.slice(0, 12).map((it, i) => {
-    const a = document.createElement('a');
-    a.className = 'pricing-card';
-    a.dataset.service = it.id || `service-${i + 1}`;
-    if (it.detail) a.dataset.detailEn = it.detail;
-    if (it.detailVi) a.dataset.detailVi = it.detailVi;
-    a.setAttribute('aria-expanded', 'false');
-    a.href = it.href && /^(\/|https?:\/\/|mailto:)/i.test(it.href) ? it.href : (vi ? '/vi/contact' : '/contact');
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'pricing-card';
+    card.dataset.service = it.id || `service-${i + 1}`;
+    if (it.detail) card.dataset.detailEn = it.detail;
+    if (it.detailVi) card.dataset.detailVi = it.detailVi;
+    card.setAttribute('aria-expanded', 'false');
+    card.dataset.briefHref = it.href && /^(\/|https?:\/\/|mailto:)/i.test(it.href) ? it.href : (vi ? '/vi/contact' : '/contact');
     const idx = document.createElement('span');
     idx.className = 'pricing-card__index';
     idx.textContent = `${String(i + 1).padStart(2, '0')} / ${vi ? 'DỊCH VỤ' : 'SERVICE'}`;
@@ -36,9 +36,11 @@ export function renderPricing(items: PriceItem[] | null) {
     svg.setAttribute('viewBox', '0 0 48 48');
     svg.setAttribute('aria-hidden', 'true');
     svg.innerHTML = ICONS[(it.icon ?? i) % ICONS.length];   // constant markup, no user data
-    const h = document.createElement('h3');
+    const h = document.createElement('span');
+    h.className = 'pricing-card__title';
     h.textContent = (vi ? it.nameVi || it.name : it.name || it.nameVi) || '';
-    const p = document.createElement('p');
+    const p = document.createElement('span');
+    p.className = 'pricing-card__summary';
     p.textContent = (vi ? it.summaryVi || it.summary : it.summary || it.summaryVi) || '';
     const price = document.createElement('strong');
     price.dataset.priceLabel = '';
@@ -46,10 +48,10 @@ export function renderPricing(items: PriceItem[] | null) {
     const arrow = document.createElement('span');
     arrow.className = 'arrow';
     arrow.setAttribute('aria-hidden', 'true');
-    arrow.textContent = '↗';
+    arrow.textContent = '↓';
     price.append(arrow);
-    a.append(idx, svg, h, p, price);
-    return a;
+    card.append(idx, svg, h, p, price);
+    return card;
   }));
 }
 
@@ -60,8 +62,8 @@ export function readPricingFromDom(): PriceItem[] {
     const isQuote = /^(quote after brief|báo giá theo brief)$/i.test(raw);
     return {
       id: c.dataset.service ?? `service-${i + 1}`,
-      name: c.dataset.nameEn ?? c.querySelector('h3')?.textContent ?? '', nameVi: c.dataset.nameVi ?? '',
-      summary: c.dataset.descEn ?? c.querySelector('p')?.textContent ?? '', summaryVi: c.dataset.descVi ?? '',
+      name: c.dataset.nameEn ?? c.querySelector('.pricing-card__title')?.textContent ?? '', nameVi: c.dataset.nameVi ?? '',
+      summary: c.dataset.descEn ?? c.querySelector('.pricing-card__summary')?.textContent ?? '', summaryVi: c.dataset.descVi ?? '',
       price: isQuote ? '' : raw, priceVi: isQuote ? '' : raw, icon: i % ICONS.length,
     };
   });

@@ -67,16 +67,17 @@ async function swap(url: URL, push: boolean) {
     if (id !== request) return;
     const main = document.querySelector('#main');
     if (!main) throw new Error('Missing current chapter');
-    root.dataset.orbit = root.dataset.scene = chapter.orbit;
+    window.dispatchEvent(new Event('portfolio:chapter-leaving'));
     main.replaceWith(chapter.main);
     active = normalizePath(url.pathname);
     if (push) history.pushState(null, '', url);
+    root.dataset.orbit = root.dataset.scene = chapter.orbit;
     syncHead(chapter, url);
-    window.dispatchEvent(new Event('portfolio:chapter'));
     const anchor = url.hash ? document.getElementById(url.hash.slice(1)) : null;
     if (anchor) anchor.scrollIntoView({ behavior: 'instant' });
     else scrollTo({ top: push ? 0 : chapter.scroll, behavior: 'instant' });
-    if (!isCosmicMotionReduced()) {
+    window.dispatchEvent(new Event('portfolio:chapter'));
+    if (active !== home && !isCosmicMotionReduced()) {
       chapter.main.animate([{ opacity: .36, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }],
         { duration: 450, easing: 'cubic-bezier(.2,.7,.2,1)' });
     }
@@ -128,7 +129,7 @@ if (enabled) {
   else addEventListener('load', warmNext, { once: true });
   addEventListener('popstate', () => {
     const url = new URL(location.href);
-    if (normalizePath(url.pathname) === active) return;
+    if (normalizePath(url.pathname) === active) { request++; return; }
     if (eligible(url)) void swap(url, false);
     else location.reload();
   });

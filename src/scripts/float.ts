@@ -10,7 +10,7 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 type Item = { el: HTMLElement; depth: number; x: number; y: number; vx: number; vy: number; ph: number };
 const DEPTH: [string, number][] = [
   ['.hero-copy', 14], ['.hero-caption', 24], ['.scroll-cue', 20], ['.section-heading', 10], ['.full-body-section__copy', 12], ['.full-body-section__heading', 18],
-  ['.contact-ending__copy', 12], ['.contact-ending__coordinate', 22], ['.wc__tabs', 8], ['.pricing-card .service-icon', 16], ['.pricing-card h3', 9], ['.pricing-card strong', 5],
+  ['.contact-ending__copy', 12], ['.contact-ending__coordinate', 22], ['.wc__tabs', 8], ['.pricing-card .service-icon', 16], ['.pricing-card__title', 9], ['.pricing-card strong', 5],
 ];
 let items: Item[] = [];
 let raf = 0;

@@ -179,7 +179,7 @@ button,a{-webkit-tap-highlight-color:transparent}
 .pricing-card:hover{transform:translateY(-5px);border-color:rgb(212 201 220 / 52%);background:linear-gradient(145deg,#1d1922,#0e0c11)}
 .pricing-card__index{color:var(--accent-soft);font-size:9px;letter-spacing:.14em}
 .pricing-card h2{margin:30px 0 9px;font-family:var(--serif);font-size:clamp(24px,3vw,36px);font-weight:400}
-.pricing-card p{margin:0;color:var(--muted);font-size:12px}
+.pricing-card :is(p, .pricing-card__summary){margin:0;color:var(--muted);font-size:12px}
 .pricing-card strong{margin-top:auto;padding-top:28px;color:var(--accent);font-size:9px;font-weight:500;letter-spacing:.1em;text-transform:uppercase}
 .pricing-note{display:grid;grid-template-columns:1fr auto;gap:24px;align-items:center;padding:28px 0;border-block:1px solid var(--line)}
 .pricing-note h2{margin:0;font-family:var(--serif);font-size:clamp(25px,4vw,42px);font-weight:400}
@@ -499,8 +499,8 @@ button,a{-webkit-tap-highlight-color:transparent}
 .scene-chapter--services .scene-heading{margin-bottom:42px}
 .scene-pricing-grid{gap:13px}
 .scene-pricing-grid .pricing-card{min-height:275px;padding:25px 22px 22px;border-color:rgb(226 218 234 / 25%);background:linear-gradient(145deg,rgb(26 23 32 / 85%),rgb(10 9 13 / 76%));box-shadow:0 22px 75px rgb(0 0 0 / 19%),inset 0 0 50px rgb(174 143 189 / 5%);backdrop-filter:blur(13px)}
-.scene-pricing-grid .pricing-card h3{position:relative;z-index:1;margin:25px 0 12px;font-family:var(--serif);font-size:clamp(24px,2.7vw,36px);font-weight:400;line-height:1.05}
-.scene-pricing-grid .pricing-card p{position:relative;z-index:1;max-width:260px;margin-bottom:24px;color:#b4aab8;font-size:11px}
+.scene-pricing-grid .pricing-card__title{position:relative;z-index:1;margin:25px 0 12px;font-family:var(--serif);font-size:clamp(24px,2.7vw,36px);font-weight:400;line-height:1.05}
+.scene-pricing-grid .pricing-card :is(p, .pricing-card__summary){position:relative;z-index:1;max-width:260px;margin-bottom:24px;color:#b4aab8;font-size:11px}
 .scene-pricing-grid .pricing-card strong{position:relative;z-index:1;color:#e1d8e6;font-size:9px;letter-spacing:.09em;text-transform:uppercase}
 .service-glyph{position:absolute;top:63px;right:23px;color:rgb(218 199 226 / 72%);font-family:var(--serif);font-size:27px;text-shadow:0 0 22px rgb(204 172 218 / 42%)}
 .scene-chapter--services .section-action{margin-top:27px}
@@ -556,8 +556,8 @@ button,a{-webkit-tap-highlight-color:transparent}
   .scene-empty .exhibit-panel--front{right:4%;width:48%;height:86%}
   .scene-pricing-grid{grid-template-columns:1fr}
   .scene-pricing-grid .pricing-card{min-height:216px;padding:22px}
-  .scene-pricing-grid .pricing-card h3{max-width:80%;margin-top:20px}
-  .scene-pricing-grid .pricing-card p{max-width:300px;margin-bottom:20px}
+  .scene-pricing-grid .pricing-card__title{max-width:80%;margin-top:20px}
+  .scene-pricing-grid .pricing-card :is(p, .pricing-card__summary){max-width:300px;margin-bottom:20px}
   .scene-chapter--character .full-body-section__copy{top:auto;right:0;bottom:55px;left:0;width:100%;padding:20px 20px 0;transform:none;background:linear-gradient(180deg,transparent,rgb(8 8 11 / 40%) 6%,rgb(8 8 11 / 78%) 100%)}
   .scene-chapter--character .full-body-section__copy h2{font-size:clamp(64px,15vw,94px)}
   .scene-chapter--character .full-body-section__copy>p:not(.character-state-note){max-width:370px;margin-block:8px 13px;font-size:11px}

@@ -22,11 +22,13 @@ const menuSymbol = menuToggle?.querySelector<HTMLElement>('span:last-child');
 const mobileViewport = window.matchMedia('(max-width: 760px)');
 document.documentElement.classList.add('menu-ready');
 
-const sceneLinks = [...document.querySelectorAll<HTMLAnchorElement>('[data-scene-link]')];
-const sceneSections = sceneLinks
+const getSceneSections = () => [...document.querySelectorAll<HTMLAnchorElement>('[data-scene-link]')]
   .map((link) => ({ link, section: document.getElementById(link.hash.slice(1)) }))
   .filter((entry): entry is { link: HTMLAnchorElement; section: HTMLElement } => Boolean(entry.section));
+let sceneSections = getSceneSections();
 const setActiveScene = (sectionId: string) => {
+  if (document.documentElement.dataset.scene === sectionId &&
+    sceneSections.some(({ link }) => link.dataset.sceneLink === sectionId && link.hasAttribute('aria-current'))) return;
   document.documentElement.dataset.scene = sectionId;
   for (const { link } of sceneSections) {
     if (link.dataset.sceneLink === sectionId) link.setAttribute('aria-current', 'location');
@@ -34,23 +36,22 @@ const setActiveScene = (sectionId: string) => {
   }
 };
 
-if ('IntersectionObserver' in window && sceneSections.length) {
-  const sceneObserver = new IntersectionObserver((entries) => {
-    if (document.documentElement.dataset.orbit !== 'hero') return;
-    const visible = entries.filter((entry) => entry.isIntersecting)
-      .sort((left, right) => right.intersectionRatio - left.intersectionRatio)[0];
-    const activeId = visible?.target.id;
-    const activeLink = sceneSections.find(({ section }) => section.id === activeId);
-    if (activeLink) setActiveScene(activeLink.link.dataset.sceneLink ?? 'hero');
-  }, { threshold: [0.18, 0.38, 0.62], rootMargin: '-18% 0px -18% 0px' });
-  for (const { section } of sceneSections) sceneObserver.observe(section);
-}
-
+let scrollFrame = 0;
 const updateSceneProgress = () => {
+  scrollFrame = 0;
   const range = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
   document.documentElement.style.setProperty('--scene-progress', String(window.scrollY / range));
+  const center = window.innerHeight * .46;
+  const active = sceneSections.findLast(({ section }) => section.getBoundingClientRect().top <= center);
+  if (active) setActiveScene(active.link.dataset.sceneLink ?? 'hero');
 };
-window.addEventListener('scroll', updateSceneProgress, { passive: true });
+const scheduleSceneUpdate = () => { if (!scrollFrame) scrollFrame = requestAnimationFrame(updateSceneProgress); };
+window.addEventListener('scroll', scheduleSceneUpdate, { passive: true });
+window.addEventListener('resize', scheduleSceneUpdate);
+window.addEventListener('portfolio:chapter', () => {
+  sceneSections = getSceneSections();
+  scheduleSceneUpdate();
+});
 updateSceneProgress();
 
 const exhibit = document.querySelector<HTMLElement>('[data-exhibit-motion]');
