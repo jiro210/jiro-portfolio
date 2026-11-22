@@ -1,7 +1,7 @@
-const form = document.querySelector<HTMLFormElement>('#contact-form');
-const formStatus = document.querySelector<HTMLElement>('#form-status');
-
-form?.addEventListener('submit', (event) => {
+document.addEventListener('submit', (event) => {
+  const form = event.target;
+  if (!(form instanceof HTMLFormElement) || form.id !== 'contact-form') return;
+  const formStatus = form.querySelector<HTMLElement>('#form-status');
   event.preventDefault();
   if (!form.reportValidity()) return;
 

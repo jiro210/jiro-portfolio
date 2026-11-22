@@ -1,15 +1,16 @@
 import { isCosmicMotionReduced } from './cosmic-motion';
+import { goChapter } from './chapter-router';
 
 const root = document.documentElement;
 const fine = matchMedia('(pointer: fine)');
 const editing = new URLSearchParams(location.search).get('edit') === '1';
-const chapters = [...document.querySelectorAll<HTMLElement>('#main [data-motion-section]')];
-const nextPage = document.querySelector<HTMLAnchorElement>('[data-next-page]');
+let chapters = [...document.querySelectorAll<HTMLElement>('#main [data-motion-section]')];
+let nextPage = document.querySelector<HTMLAnchorElement>('[data-next-page]');
 const maxY = () => Math.max(0, root.scrollHeight - innerHeight);
 const topOf = (element: HTMLElement) => Math.max(0, element.getBoundingClientRect().top + scrollY);
-const page = root.dataset.orbit ?? 'hero';
+let page = root.dataset.orbit ?? 'hero';
 const localePrefix = root.lang === 'vi' ? '/vi' : '';
-const previousPage = { skills: '/#character', gallery: '/skills', contact: '/gallery' }[page as 'skills' | 'gallery' | 'contact'];
+const previousPages: Record<string, string> = { skills: '/#character', gallery: '/skills', contact: '/gallery' };
 
 if (!editing) {
   // Keep the planets’ previous destination across genuine page navigation.
@@ -42,6 +43,15 @@ addEventListener('pageshow', (event) => {
   wheelEnergy = 0;
   quietUntil = 0;
   lastRouteWheel = -Infinity;
+});
+addEventListener('portfolio:chapter', () => {
+  chapters = [...document.querySelectorAll<HTMLElement>('#main [data-motion-section]')];
+  nextPage = document.querySelector<HTMLAnchorElement>('[data-next-page]');
+  page = root.dataset.orbit ?? 'hero';
+  locked = false;
+  wheelEnergy = 0;
+  lastRouteWheel = -Infinity;
+  quietUntil = performance.now() + 430;
 });
 
 function move(from: HTMLElement, to: HTMLElement) {
@@ -92,7 +102,7 @@ function navigation(direction: number, touch = false) {
       : bounds.top >= -50));
     const nextInView = nextPage && nextPage.getBoundingClientRect().bottom <= innerHeight;
     const pastLastChapter = chapters.at(-1)!.getBoundingClientRect().bottom <= innerHeight + 40;
-    const route = direction < 0 && previousPage && scrollY < 8 ? localePrefix + previousPage
+    const route = direction < 0 && previousPages[page] && scrollY < 8 ? localePrefix + previousPages[page]
       : direction > 0 && nextPage && (atPageEnd() || (page === 'hero' && index === chapters.length - 1 &&
           ((fits && !touch) || (touch && pastLastChapter) || (nextInView && pastLastChapter))))
         ? nextPage.href : '';
@@ -100,7 +110,7 @@ function navigation(direction: number, touch = false) {
     if (route) return () => {
       locked = true;
       try { sessionStorage.setItem(routeWheelKey, String(Date.now())); } catch { /* optional storage */ }
-      location.assign(route);
+      goChapter(route);
     };
 }
 

@@ -60,7 +60,16 @@ html[data-orbit="gallery"] body { display: flex; flex-direction: column; }
   #gallery .gallery { max-width: 66.25vw; align-self: start; }
 }
 #selected-work, #services { position: relative; z-index: 4; }
-#services { padding-top: clamp(104px, 15svh, 144px); }
+#services { padding-top: clamp(132px, 20svh, 186px); gap: clamp(12px, 2svh, 18px); }
+#services .section-heading { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr); align-items: end; gap: 12px; }
+#services .pricing-heading-copy { grid-column: 2; }
+#services .pricing-heading-copy p { margin-bottom: 0; }
+#services .pricing-heading-quote { justify-self: end; align-self: end; }
+@media (max-width: 940px) {
+  #services .section-heading { grid-template-columns: 1fr; }
+  #services .pricing-heading-copy { grid-column: auto; }
+  #services .pricing-heading-quote { justify-self: center; }
+}
 .gallery-filters { display: flex; flex: none; justify-content: safe center; overflow: auto; max-width: 100%; scrollbar-width: thin; gap: 7px; margin: 0 0 6px; }
 .gallery-filters button { flex: none; white-space: nowrap; }
 .gallery-filters button, .gallery-pagination button {

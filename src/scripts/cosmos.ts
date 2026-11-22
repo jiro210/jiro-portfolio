@@ -432,7 +432,9 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
   }
   const solar = createSolar(THREE, { weak, initial: previousOrbit });
   solar.setScene(orbit);
-  const stopPlanetDrag = fine && orbit !== 'hero' && new URLSearchParams(location.search).get('edit') !== '1'
+  const changeOrbit = () => solar.setScene(document.documentElement.dataset.orbit ?? 'hero');
+  addEventListener('portfolio:chapter', changeOrbit);
+  const stopPlanetDrag = fine && new URLSearchParams(location.search).get('edit') !== '1'
     ? bindPlanetDrag(solar) : undefined;
 
   /* ── 4b. Far-away rocks drifting across the sky at random (slow, dim, tumbling) ── */
@@ -440,21 +442,40 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
   const rocks: Rock[] = [];
   let rockWait = 1.2;
   {
-    scene.add(new THREE.AmbientLight('#4a4560', 0.9));
-    const sun = new THREE.DirectionalLight('#d9cfee', 2.2);
+    scene.add(new THREE.AmbientLight('#646976', .68));
+    const sun = new THREE.DirectionalLight('#efe2d5', 2.05);
     sun.position.set(-4, 3, 6);
     scene.add(sun);
-    const mat = new THREE.MeshStandardMaterial({ color: '#8a8396', roughness: 0.95, metalness: 0.05, flatShading: true });
+    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 });
+    const dark = new THREE.Color('#353438');
+    const light = new THREE.Color('#8f877b');
+    const tone = new THREE.Color();
     const geos = [0, 1, 2].map((seed) => {
-      const g = new THREE.IcosahedronGeometry(1, 2);
+      const g = new THREE.IcosahedronGeometry(1, weak ? 3 : 5);
       const pa = g.attributes.position as import('three').BufferAttribute;
       const v = new THREE.Vector3();
-      const sx = 0.8 + seed * 0.2, sy = 1.1 - seed * 0.15;
+      const colors = new Float32Array(pa.count * 3);
+      const craters = [
+        new THREE.Vector3(.72, seed - .6, .48).normalize(),
+        new THREE.Vector3(-.61, .55, .41 - seed * .33).normalize(),
+        new THREE.Vector3(.11 - seed * .44, -.62, -.73).normalize(),
+      ];
+      const sx = .76 + seed * .21, sy = 1.02 - seed * .13;
       for (let i = 0; i < pa.count; i += 1) {
         v.fromBufferAttribute(pa, i);
-        const n = 1 + 0.17 * (Math.sin(v.x * 3.1 + seed * 7) + Math.sin(v.y * 4.3 + seed * 3) + Math.sin(v.z * 2.7 + seed * 5)) / 1.5;
-        pa.setXYZ(i, v.x * n * sx, v.y * n * sy, v.z * n);
+        const mass = Math.sin(v.x * 4.7 + v.y * 2.3 + seed * 3) * Math.cos(v.z * 4.4 - v.y * 1.3);
+        const grain = Math.sin(v.x * 24 + v.z * 9 + seed) * Math.sin(v.y * 29 - v.z * 12);
+        let pits = 0;
+        for (const direction of craters) {
+          const d = v.distanceTo(direction);
+          pits += .1 * Math.exp(-((d - .36) ** 2) / .012) - .21 * Math.exp(-(d * d) / .084);
+        }
+        const radius = 1 + mass * .23 + grain * .038 + pits;
+        pa.setXYZ(i, v.x * radius * sx, v.y * radius * sy, v.z * radius * (.79 + seed * .07));
+        tone.copy(dark).lerp(light, THREE.MathUtils.clamp(.52 + mass * .21 + grain * .19 + pits * 1.5, 0, 1));
+        tone.toArray(colors, i * 3);
       }
+      g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
       g.computeVertexNormals();
       return g;
     });
@@ -800,6 +821,7 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
     window.removeEventListener('pointermove', onMove);
     window.removeEventListener('scroll', onScroll);
     mwTexture.dispose();
+    removeEventListener('portfolio:chapter', changeOrbit);
     stopPlanetDrag?.();
     lens?.dispose();
     document.removeEventListener('visibilitychange', onVisibility);

@@ -22,7 +22,4 @@ const locale = Astro.url.pathname === '/vi' || Astro.url.pathname.startsWith('/v
     </form>
   </section>
   <div class="frame chapter-exit"><a class="button" data-next-page href={localizedPath('/', locale)}>{locale === 'vi' ? 'Về trang chủ' : 'Back to Home'} <span aria-hidden="true">→</span></a></div>
-  <script>
-    import '../scripts/contact-form.ts';
-  </script>
 </BaseLayout>

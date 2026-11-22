@@ -46,7 +46,11 @@ export function mountCharacterLayers(stage: HTMLElement) {
     for (const s of SECTIONS) {
       const slot = slots[s.id];
       const sec = document.getElementById(SECTION_IDS[s.id] ?? s.id);
-      if (!sec || (!slot.url && !(s.id === 'hero' && cfg?.hero2d.rig.body && cfg.hero2d.rig.head))) { slot.layer.hidden = true; continue; }
+      if (!sec || (!slot.url && !(s.id === 'hero' && cfg?.hero2d.rig.body && cfg.hero2d.rig.head))) {
+        slot.layer.hidden = true;
+        if (slot.el instanceof HTMLVideoElement && !slot.el.paused) slot.el.pause();
+        continue;
+      }
       const r = sec.getBoundingClientRect(), last = s.id === 'contact';
       let dy = 0;
       if (r.top > m) dy = last ? Math.min(r.top - m, remain) : r.top - m;   // arriving: rides up with the page
@@ -92,15 +96,16 @@ function away(kind: string, sign: 1 | -1, d: number): Keyframe {
 }
 const REST: Keyframe = { opacity: 1, translate: '0 0', scale: '1', filter: 'blur(0px)' };
 
-function makeMedia(item: MediaItem): HTMLElement {
+function makeMedia(item: MediaItem, id: string): HTMLElement {
   if (item.type === 'video') {
     const v = document.createElement('video');
-    v.className = 'char-layer__media'; v.src = item.url; v.muted = true; v.loop = true; v.playsInline = true; v.autoplay = true; v.preload = 'auto';
+    v.className = 'char-layer__media'; v.muted = true; v.loop = true; v.playsInline = true; v.preload = id === 'hero' ? 'metadata' : 'none'; v.src = item.url;
     v.setAttribute('aria-hidden', 'true');
     return v;
   }
   const i = document.createElement('img');
   i.className = 'char-layer__media'; i.src = item.url; i.alt = ''; i.decoding = 'async'; i.draggable = false;
+  if (id !== 'hero') i.loading = 'lazy';
   return i;
 }
 
@@ -112,7 +117,7 @@ export function setLayerMedia(id: string, item: MediaItem | undefined, animate: 
   const old = slot.el;
   slot.url = url;
   if (!item || !url) { old?.remove(); slot.el = undefined; slot.layer.hidden = true; (window as any).__layersKick?.(); return; }
-  const next = makeMedia(item);
+  const next = makeMedia(item, id);
   slot.el = next;
   slot.idle.append(next);
   const fx = ((window as any).__heroFx?.[id] ?? (window as any).__heroFx?.all) as { enter: string; exit: string; duration: number; distance: number } | undefined;

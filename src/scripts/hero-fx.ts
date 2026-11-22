@@ -38,7 +38,12 @@ export function createHeroFx() {
   let animateNext = false;
   const push = () => {
     if (!layout || !stage) return;
-    for (const sec of SECTIONS) setLayerMedia(sec.id, current(sec.id), animateNext && sec.id === state.section);
+    const heroPortrait = layout.hero2d.rig.body
+      ? { type: 'image' as const, url: layout.hero2d.rig.body } : current('hero');
+    for (const sec of SECTIONS) {
+      const item = current(sec.id) ?? (sec.id === 'character' ? heroPortrait : undefined);
+      setLayerMedia(sec.id, item, animateNext && sec.id === state.section);
+    }
     animateNext = false;
   };
 

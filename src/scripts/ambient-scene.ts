@@ -119,13 +119,19 @@ export async function mountAmbientScene(root: HTMLElement): Promise<() => void> 
       if (document.hidden) window.cancelAnimationFrame(raf);
       else if (!reducedMotion) raf = window.requestAnimationFrame(render);
     };
+    const onChapter = () => {
+      window.cancelAnimationFrame(raf);
+      if (!root.isConnected || document.hidden) return;
+      resize();
+      raf = window.requestAnimationFrame(render);
+    };
 
     let smoothX = 0;
     let smoothY = 0;
     let smoothScroll = 0;
     let previousTime = 0;
     render = (now: number) => {
-      if (!renderer || document.hidden) return;
+      if (!renderer || document.hidden || !root.isConnected) return;
       if (now - previousTime < (lowPower ? 46 : 32)) {
         raf = window.requestAnimationFrame(render);
         return;
@@ -164,6 +170,7 @@ export async function mountAmbientScene(root: HTMLElement): Promise<() => void> 
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', resize, { passive: true });
     document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('portfolio:chapter', onChapter);
     onScroll();
     render(performance.now());
 
@@ -174,6 +181,7 @@ export async function mountAmbientScene(root: HTMLElement): Promise<() => void> 
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', resize);
       document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('portfolio:chapter', onChapter);
       stageResizeObserver.disconnect();
       disposeRuntime();
       particleGeometry.dispose();

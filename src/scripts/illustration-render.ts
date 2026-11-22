@@ -7,6 +7,7 @@ const isIllustration = (work: WorkItem) => (work.collections ?? []).includes(GAL
 const pageSize = galleryPageSize;
 const vi = document.documentElement.lang === 'vi';
 let last = '';
+let previousGrid: HTMLElement | null = null;
 let page = 0;
 let category = '';
 
@@ -78,7 +79,9 @@ export function renderIllustrations(works: WorkItem[] | null, layout: Layout['ga
     .filter((work) => /^https?:\/\//i.test(work.image));
   const mobile = matchMedia('(max-width: 700px)').matches;
   const key = JSON.stringify([layout, all, geometry, mobile]);
-  if (key === last) return;
+  if (key === last && grid === previousGrid) return;
+  if (grid !== previousGrid) { page = 0; category = ''; }
+  previousGrid = grid;
   last = key;
   grid.dataset.galleryLayout = layout;
   const categories = [...new Set(all.map((item) => item.category).filter(Boolean))];

@@ -57,6 +57,7 @@ const navItems = [
   <body>
     <canvas class="cosmos" data-cosmos aria-hidden="true"></canvas>
     <canvas class="blackhole" data-blackhole aria-hidden="true"></canvas>
+    <audio data-site-soundtrack hidden></audio>
     <a class="skip-link" href="#main">Skip to content</a>
     <header class="site-header frame">
       <nav class="nav" aria-label={locale === 'vi' ? 'Điều hướng chính' : 'Main navigation'}>
@@ -111,13 +112,14 @@ const navItems = [
       import '../scripts/orbit-navigation';
       import '../scripts/site-settings';
       import '../scripts/site-audio';
+      import '../scripts/contact-form';
       import '../scripts/cursor.ts';
       import { mountBlackHole } from '../scripts/blackhole';
       import { mountCosmos } from '../scripts/cosmos';
       const horizon = document.querySelector<HTMLCanvasElement>('[data-blackhole]');
       const cosmos = document.querySelector<HTMLCanvasElement>('[data-cosmos]');
       if (horizon) mountBlackHole(horizon);
-      if (cosmos) void mountCosmos(cosmos);
+      if (cosmos) requestAnimationFrame(() => setTimeout(() => void mountCosmos(cosmos), 0));
     </script>
   </body>
 </html>

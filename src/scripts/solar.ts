@@ -231,6 +231,9 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
   });
 
   let target: SolarScene = S0;
+  let origin: SolarScene = S0;
+  let sourcePositions: Layout | null = null;
+  let currentPositions: Layout | null = null;
   let aspect = 1.6;
   let elapsed = 0;
   const duration = 3.55;
@@ -247,7 +250,7 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
   let transfer: ReturnType<typeof planPlanetArcs> | null = null;
   function plan() {
     destination = fit(target);
-    transfer = target === S0 ? null : planPlanetArcs(fit(S0), destination);
+    transfer = target === origin && !sourcePositions ? null : planPlanetArcs(sourcePositions ?? fit(origin), destination);
     for (const visitor of visitors) {
       const { path } = visitor;
       visitor.arc = planFlyby(destination, aspect, path.radius * 2, path.direction, path.lane);
@@ -255,7 +258,16 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
   }
   const interactives: Partial<Record<string, BodyId>> = { skills: 'jupiter', gallery: 'earth', contact: 'moon' };
   let interactive: BodyId | undefined;
-  const setScene = (name: string) => { target = SCENES[name] ?? SCENES.hero; interactive = interactives[name]; elapsed = 0; plan(); };
+  const setScene = (name: string) => {
+    interactive = interactives[name];
+    const next = SCENES[name] ?? SCENES.hero;
+    if (next === target) return;
+    origin = target;
+    sourcePositions = currentPositions;
+    target = next;
+    elapsed = 0;
+    plan();
+  };
 
   const update: Solar['update'] = (dt, t, reduced) => {
     if (!reduced) cloudDrift = wrapTurn(cloudDrift + dt * .0004);
@@ -270,6 +282,7 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
       s.y += Math.cos(t * .16 + b.ph) * drift * .72;
     }
     limitPlanetRadii(layout);
+    currentPositions = layout;
     for (const id of bodyIds) {
       const b = bodies[id], s = layout[id];
       if (b.momentum) {
@@ -300,6 +313,7 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
     }
   };
   const resize = (a: number) => {
+    if (a !== aspect) sourcePositions = null;
     aspect = a;
     cam.left = -a; cam.right = a; cam.top = 1; cam.bottom = -1; cam.updateProjectionMatrix();
     plan();

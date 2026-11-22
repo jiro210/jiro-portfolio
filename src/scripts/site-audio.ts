@@ -9,8 +9,8 @@ export function setSiteAudio(url: string, volume: number) {
 }
 
 const button = document.querySelector<HTMLButtonElement>('[data-music-toggle]');
-if (button) {
-  const audio = new Audio();
+const audio = document.querySelector<HTMLAudioElement>('[data-site-soundtrack]');
+if (button && audio) {
   audio.loop = true;
   audio.preload = 'none';
   audio.volume = 0.28;

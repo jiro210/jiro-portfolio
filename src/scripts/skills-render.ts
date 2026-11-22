@@ -3,13 +3,14 @@ import { defaultSkills, type SkillItem } from '../lib/layout';
 import { normalizeUrl } from '../lib/url';
 
 let last = '';
+let previousGrid: HTMLElement | null = null;
 export function renderSkills(items: SkillItem[] | null) {
   const list = items ?? defaultSkills();
   const key = JSON.stringify(list);
-  if (key === last) return;
-  last = key;
   const root = document.querySelector<HTMLElement>('[data-skills-grid]');
-  if (!root) return;
+  if (!root || (key === last && root === previousGrid)) return;
+  last = key;
+  previousGrid = root;
   const vi = document.documentElement.lang === 'vi';
   root.replaceChildren(...list.slice(0, 24).map((s, i) => {
     const card = document.createElement('article');

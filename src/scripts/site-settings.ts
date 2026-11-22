@@ -13,12 +13,20 @@ import { initPricingDetail } from './pricing-detail';
 
 type Row = { key: string; value: any };
 
+const settingsCache = 'jiro-public-settings';
+let settings: Record<string, any> = {};
 async function apply(runtime: LayoutRuntime) {
   let rows: Row[] = [];
   try {
     rows = await rest<Row[]>('site_settings?select=key,value&key=in.(layout,works,pricing,character)', { signal: AbortSignal.timeout(3200) }) ?? [];
-  } catch { /* Built-in layout is available offline. */ }
-  const settings = Object.fromEntries(rows.map((row) => [row.key, row.value]));
+    try {
+      const serialized = JSON.stringify(rows);
+      if (serialized.length < 250_000) sessionStorage.setItem(settingsCache, serialized);
+    } catch { /* Optional cache. */ }
+  } catch {
+    try { rows = JSON.parse(sessionStorage.getItem(settingsCache) ?? '[]'); } catch { /* Built-in layout is available offline. */ }
+  }
+  settings = Object.fromEntries(rows.map((row) => [row.key, row.value]));
   const layout = normalizeLayout(settings.layout);
 
   // Works saved in the visual editor win; the older `works` setting is only used until the editor saves its own list.
@@ -33,6 +41,10 @@ async function apply(runtime: LayoutRuntime) {
     runtime.legacyWorks = sortGalleryUploads(works);
   }
   runtime.set(layout, { script: true });
+  applyLegacyPresentation(layout);
+}
+
+function applyLegacyPresentation(layout: LayoutRuntime['layout']) {
   const services = settings.pricing?.services ?? {};
   if (layout.pricing.items === null) document.querySelectorAll<HTMLElement>('.pricing-card[data-service]').forEach((card) => {
     const price = String(services[card.dataset.service ?? '']?.price ?? '').trim();
@@ -51,6 +63,10 @@ initPricingDetail();
 const runtime = startLayoutRuntime();
 const hydrated = apply(runtime).finally(() => {
   requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.remove('layout-pending')));
+});
+addEventListener('portfolio:chapter', () => {
+  runtime.set(runtime.layout, { script: false });
+  applyLegacyPresentation(runtime.layout);
 });
 // The visual editor is only fetched when the owner opens the page with ?edit=1 and has a saved admin session.
 if (new URLSearchParams(location.search).get('edit') === '1') {

@@ -10,7 +10,9 @@ if (!reducedMotion && 'IntersectionObserver' in window) {
     }
   }, { threshold: 0.14, rootMargin: '0px 0px -5% 0px' });
 
-  document.querySelectorAll<HTMLElement>('[data-reveal]').forEach((element) => revealObserver.observe(element));
+  const observe = () => document.querySelectorAll<HTMLElement>('[data-reveal]:not(.is-visible)').forEach((element) => revealObserver.observe(element));
+  observe();
+  addEventListener('portfolio:chapter', observe);
 }
 
 const menuToggle = document.querySelector<HTMLButtonElement>('.menu-toggle');
@@ -34,6 +36,7 @@ const setActiveScene = (sectionId: string) => {
 
 if ('IntersectionObserver' in window && sceneSections.length) {
   const sceneObserver = new IntersectionObserver((entries) => {
+    if (document.documentElement.dataset.orbit !== 'hero') return;
     const visible = entries.filter((entry) => entry.isIntersecting)
       .sort((left, right) => right.intersectionRatio - left.intersectionRatio)[0];
     const activeId = visible?.target.id;
