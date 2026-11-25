@@ -3,8 +3,9 @@ import { geoOf, isDesktop, defaultFade, defaultFx, SECTION_IDS, SECTIONS, type F
 import { kindOf } from '../lib/media';
 import type { Ctx } from './ctx';
 import { codeBox } from './code-box';
+import { applyKey, createKeyedVideo, hexToRgb, loadBitmap, rgbToHex, type Key } from '../lib/chroma';
 import { el } from './dom';
-import { button, checkField, dropZone, group, hint, numField, rangeField, selectField } from './fields';
+import { button, checkField, colorField, dropZone, group, hint, numField, rangeField, selectField } from './fields';
 
 let mediaSection = '';
 const pickedItem: Record<string, number> = {};   // which slot of each page is open in the inspector
@@ -99,7 +100,7 @@ function hero2d(ctx: Ctx) {
 
   const cur = list[idx];
   const ifx = ITEM_FX(cur);
-  wrap.append(...[
+  wrap.append(...([
     group('Picture / video slots', { open: true },
       selectField('Page', sec, SECTIONS.map((s) => ({ value: s.id, label: s.label })), (v) => { mediaSection = v; ctx.rerender(); }),
       list.length ? items : hint('No slot yet — this page shows no 2D picture. Import one below.'),
@@ -119,6 +120,7 @@ function hero2d(ctx: Ctx) {
         },
       }),
       hint('The first slot is shown first. With several slots, pick one with 👁, set a slideshow below, or switch them with the code box.')),
+    cur ? removeBackground(ctx, sec, idx) : null,
     group('Transition', { open: true },
       cur ? el('div', {},
         hint(`Slot ${idx + 1}: how this picture arrives and leaves. Choose an effect and it plays right away on the page.`),
@@ -154,7 +156,7 @@ function hero2d(ctx: Ctx) {
       rangeField('Soft edge', fx.edge, setEdge, { min: 0, max: 100, step: 1 }, (n) => `${n}%`),
       list.length > 1 ? rangeField('Slideshow', ctx.layout.hero2d.auto[sec] ?? 0, (v) => ctx.commit((l) => { l.hero2d.auto[sec] = v; }, { coalesce: 'auto' }), { min: 0, max: 30, step: 1 }, (n) => (n ? `every ${n} s` : 'off')) : null,
       hint('Soft edge fades the picture border into the dark background (0 = hard edge). Slideshow changes to the next slot by itself while this page is on screen (0 = off).')),
-  ]);
+  ] as (HTMLElement | null)[]).filter((n): n is HTMLElement => !!n));
   return wrap;
 }
 const sectionAnchor = (s: string) => SECTION_IDS[s] ?? 'hero';
@@ -191,4 +193,87 @@ function portraitRigPanel(ctx: Ctx) {
     )),
     rangeField('Neck pivot', rig.neck, (neck) => ctx.commit((layout) => { layout.hero2d.rig.neck = neck; }, { coalesce: 'hero-neck' }),
       { min: 10, max: 90, step: 1 }, (n) => n + '%'));
+}
+
+
+/* ───────────── eyedropper + background removal ───────────── */
+const keyMemory: Record<string, Key> = {};
+function removeBackground(ctx: Ctx, sec: string, idx: number) {
+  const item = ctx.layout.hero2d.media[sec][idx];
+  const id = `${sec}:${idx}:${item.url}`;
+  const key: Key = keyMemory[id] ??= { ...(item.key ?? { color: '#ffffff', tol: 30, soft: 20 }) };
+  const isVideo = item.type === 'video';
+  const stage = el('div', { class: 'ed-key__stage' });
+  const msg = el('p', { class: 'ed-hint' });
+  let redraw = () => {}; let sample: (u: number, v: number) => [number, number, number] | null = () => null;
+  const colorRow = colorField('Background colour', key.color, (v) => { key.color = v; redraw(); });
+  const setColor = (hex: string) => { key.color = hex; (colorRow.querySelector('input') as HTMLInputElement).value = hex; redraw(); };
+
+  if (isVideo) {
+    const v = createKeyedVideo(item.url, key, true);
+    v.className = 'ed-key__media'; stage.append(v);
+    redraw = () => v.setKey(key); sample = (u, w) => v.sample(u, w);
+  } else {
+    const canvas = el('canvas', { class: 'ed-key__media' }); stage.append(canvas);
+    let bmp: ImageBitmap | null = null;
+    const tmp = document.createElement('canvas');
+    redraw = () => {
+      if (!bmp) return;
+      const sc = Math.min(1, 640 / Math.max(bmp.width, bmp.height));
+      canvas.width = Math.round(bmp.width * sc); canvas.height = Math.round(bmp.height * sc);
+      const c = canvas.getContext('2d', { willReadFrequently: true })!;
+      c.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+      const d = c.getImageData(0, 0, canvas.width, canvas.height); applyKey(d.data, key); c.putImageData(d, 0, 0);
+    };
+    sample = (u, w) => {
+      if (!bmp) return null;
+      tmp.width = tmp.height = 1; const c = tmp.getContext('2d', { willReadFrequently: true })!;
+      c.drawImage(bmp, Math.min(bmp.width - 1, Math.floor(u * bmp.width)), Math.min(bmp.height - 1, Math.floor(w * bmp.height)), 1, 1, 0, 0, 1, 1);
+      const d = c.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2]];
+    };
+    loadBitmap(item.url).then((b) => {
+      bmp = b;
+      if (!item.key) { const p = sample(0.01, 0.01); if (p) { key.color = rgbToHex(...p); (colorRow.querySelector('input') as HTMLInputElement).value = key.color; } }   // start from the top-left corner colour
+      redraw();
+    }, (e) => { msg.textContent = `✗ ${(e as Error).message}. The storage must allow cross-origin reads.`; msg.className = 'ed-hint is-error'; });
+  }
+  // click on the preview = eyedropper
+  stage.addEventListener('click', (e) => {
+    const m = stage.firstElementChild as HTMLElement; const r = m.getBoundingClientRect();
+    const rgb = sample((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
+    if (rgb) setColor(rgbToHex(...rgb));
+  });
+
+  const exportPng = async () => {
+    try {
+      msg.className = 'ed-hint'; msg.textContent = 'Working…';
+      const b = await loadBitmap(item.url);
+      const sc = Math.min(1, 4096 / Math.max(b.width, b.height));
+      const c = document.createElement('canvas'); c.width = Math.round(b.width * sc); c.height = Math.round(b.height * sc);
+      const g = c.getContext('2d', { willReadFrequently: true })!; g.drawImage(b, 0, 0, c.width, c.height);
+      const d = g.getImageData(0, 0, c.width, c.height); applyKey(d.data, key); g.putImageData(d, 0, 0);
+      const blob = await new Promise<Blob | null>((ok) => c.toBlob(ok, 'image/png'));
+      if (!blob) throw new Error('Could not create the PNG');
+      const base = (item.label || item.url.split('/').pop() || 'picture').replace(/\.[a-z0-9]+$/i, '');
+      ctx.status('Uploading the transparent PNG…');
+      const url = await ctx.upload(new File([blob], `${base}-transparent.png`, { type: 'image/png' }), 'hero');
+      ctx.commit((l) => { l.hero2d.media[sec].splice(idx + 1, 0, { url, type: 'image', label: `${base} (transparent)` }); });
+      pickedItem[sec] = idx + 1; ctx.status('Transparent PNG added as a new slot ✓'); ctx.rerender();
+    } catch (e) { msg.textContent = `✗ ${(e as Error).message}`; msg.className = 'ed-hint is-error'; ctx.status((e as Error).message, true); }
+  };
+
+  const eyeDropper = (window as any).EyeDropper;
+  return group('Remove background (eyedropper)', {},
+    hint(isVideo ? 'Click the colour of the background on the preview (or use the eyedropper), then adjust. The video is cut out live on the page; your original file is not changed.' : 'Click the colour of the background on the preview (or use the eyedropper), then adjust. “Create transparent PNG” saves a new picture in the next slot; the original stays.'),
+    stage,
+    el('div', { class: 'ed-actions' }, eyeDropper ? button('💧 Eyedropper (anywhere on screen)', async () => { try { const r = await new eyeDropper().open(); setColor(r.sRGBHex); } catch { /* cancelled */ } }) : null),
+    colorRow,
+    rangeField('Tolerance', key.tol, (v) => { key.tol = v; redraw(); }, { min: 0, max: 100, step: 1 }, (n) => `${n}%`),
+    rangeField('Edge softness', key.soft, (v) => { key.soft = v; redraw(); }, { min: 0, max: 100, step: 1 }, (n) => `${n}%`),
+    isVideo
+      ? el('div', { class: 'ed-actions' },
+        button('Apply to this video', () => { ctx.commit((l) => { l.hero2d.media[sec][idx].key = { ...key }; }); ctx.status('Background removed on the page. Save to publish.'); }, 'is-primary'),
+        item.key ? button('Remove the effect', () => { ctx.commit((l) => { delete l.hero2d.media[sec][idx].key; }); delete keyMemory[id]; ctx.rerender(); }) : null)
+      : el('div', { class: 'ed-actions' }, button('Create transparent PNG', exportPng, 'is-primary')),
+    msg);
 }

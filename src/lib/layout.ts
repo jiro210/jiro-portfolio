@@ -16,7 +16,7 @@ export type Fx = {
 };
 export type ItemFx = Pick<Fx, 'enter' | 'exit' | 'duration' | 'distance'>;
 /** One 2D slot: picture or video, with its own transition (how it appears / disappears). */
-export type MediaItem = { url: string; type: 'image' | 'video'; label?: string; fx?: Partial<ItemFx> };
+export type MediaItem = { url: string; type: 'image' | 'video'; label?: string; fx?: Partial<ItemFx>; key?: { color: string; tol: number; soft: number } };
 export type Crop = { t: number; r: number; b: number; l: number };   // percent cut from each edge of the frame
 export type Placement = { x?: number; y?: number; scale?: number; rot?: number; crop?: Partial<Crop> };
 /** Character fades out while this page scrolls away: percentages of the page scrolled. */

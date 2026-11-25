@@ -5,8 +5,9 @@
  */
 import { geoOf, isDesktop, SECTIONS, SECTION_IDS, type Layout, type MediaItem } from '../lib/layout';
 import { mountPortraitRig } from './portrait-rig';
+import { createKeyedVideo } from '../lib/chroma';
 
-type Slot = { layer: HTMLElement; body: HTMLElement; idle: HTMLElement; el?: HTMLElement; url: string; item?: MediaItem };
+type Slot = { layer: HTMLElement; body: HTMLElement; idle: HTMLElement; el?: HTMLElement; url: string; sig?: string; item?: MediaItem };
 type FxLike = { enter: string; exit: string; duration: number; distance: number };
 const slots: Record<string, Slot> = {};
 let wrap: HTMLElement | null = null;
@@ -48,7 +49,7 @@ export function mountCharacterLayers(stage: HTMLElement) {
       const sec = document.getElementById(SECTION_IDS[s.id] ?? s.id);
       if (!sec || (!slot.url && !(s.id === 'hero' && cfg?.hero2d.rig.body && cfg.hero2d.rig.head))) {
         slot.layer.hidden = true;
-        if (slot.el instanceof HTMLVideoElement && !slot.el.paused) slot.el.pause();
+        { const v = vidOf(slot.el); if (v && !v.paused) v.pause(); }
         continue;
       }
       const r = sec.getBoundingClientRect();
@@ -58,7 +59,7 @@ export function mountCharacterLayers(stage: HTMLElement) {
       const edge = smooth(0.12, 0.62, cover);
       const far = edge <= 0.002;
       slot.layer.hidden = far;
-      if (far) { slot.el instanceof HTMLVideoElement && !slot.el.paused && slot.el.pause(); continue; }
+      if (far) { const v = vidOf(slot.el); v && !v.paused && v.pause(); continue; }
       slot.layer.style.translate = '';
       // optional fade while the page scrolls away (set per page in the editor)
       const f = (cfg && (geoOf(cfg).fade?.[s.id] ?? (isDesktop() ? undefined : cfg.fade?.[s.id]))) || null;
@@ -70,7 +71,7 @@ export function mountCharacterLayers(stage: HTMLElement) {
       }
       o *= edge;
       slot.layer.style.opacity = o < 0.999 ? o.toFixed(3) : '';
-      if (slot.el instanceof HTMLVideoElement && slot.el.paused) void slot.el.play().catch(() => {});
+      { const v = vidOf(slot.el); if (v && v.paused) void v.play().catch(() => {}); }
     }
   };
   const kick = () => { if (!raf) raf = requestAnimationFrame(update); };
@@ -95,7 +96,13 @@ function pair(kind: string, sign: 1 | -1, d: number): Keyframe[] {
 const arrive = (kind: string, d: number): Keyframe[] => pair(kind, 1, d);
 const leave = (kind: string, d: number): Keyframe[] => pair(kind, -1, d).reverse();
 
+/** The <video> behind an element (a keyed canvas carries its own). */
+const vidOf = (e?: HTMLElement): HTMLVideoElement | undefined => (e instanceof HTMLVideoElement ? e : (e as any)?.video);
+
 function makeMedia(item: MediaItem, id: string): HTMLElement {
+  if (item.type === 'video' && item.key) {
+    const c = createKeyedVideo(item.url, item.key, id === 'hero'); c.className = 'char-layer__media'; c.setAttribute('aria-hidden', 'true'); return c;
+  }
   if (item.type === 'video') {
     const v = document.createElement('video');
     v.className = 'char-layer__media'; v.muted = true; v.loop = true; v.playsInline = true; v.preload = id === 'hero' ? 'metadata' : 'none'; v.src = item.url;
@@ -120,7 +127,9 @@ const previews = new WeakMap<Element, Animation[]>();
 export function setLayerMedia(id: string, item: MediaItem | undefined, animate: boolean) {
   const slot = slots[id]; if (!slot) return;
   const url = item?.url ?? '';
-  if (url === slot.url) { slot.item = item; return; }
+  const sig = url + (item?.key ? JSON.stringify(item.key) : '');
+  if (sig === slot.sig) { slot.item = item; return; }
+  slot.sig = sig;
   const old = slot.el, oldItem = slot.item;
   for (const a of previews.get(slot.idle) ?? []) a.cancel();
   if (old) for (const a of previews.get(old) ?? []) a.cancel();
