@@ -135,3 +135,12 @@ html.ed-modal { overscroll-behavior: none; }
 @media (min-width: 1000px) {
   html.is-editing[data-orbit="gallery"]:not(.ed-collapsed) #gallery { max-width: min(var(--frame, 1300px), calc(100% - 370px)); margin-inline: 16px auto; }
 }
+/* collapsible groups */
+.ed-group { padding: 0; margin: 8px 0; border: 1px solid #2c2540; border-radius: 10px; background: #100c18; }
+.ed-group__head { list-style: none; cursor: pointer; padding: 10px 12px; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: #cbb8ff; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.ed-group__head::-webkit-details-marker { display: none; }
+.ed-group__head::before { content: '▸'; color: #8a72e0; transition: rotate .2s; }
+.ed-group[open] > .ed-group__head::before { rotate: 90deg; }
+.ed-group[open] > .ed-group__head { border-bottom: 1px solid #241d36; }
+.ed-group__body { padding: 4px 12px 12px; }
+.ed-sub-block { margin-top: 12px; padding-top: 10px; border-top: 1px dashed #332a4a; } .ed-sub { margin: 0 0 6px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: #a794e0; }

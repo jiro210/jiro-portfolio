@@ -759,20 +759,23 @@ button.pricing-card { cursor: pointer; font: inherit; color: inherit; }
 
 /* ═════════ Soft edges on the hero picture / video: long eased fade from the top, a short one on the sides, and a round fade so no rectangle shows ═════════ */
 .char-layer__body {
-  --soft-top: 30%;
-  --soft-edge: 10%;
+  --edge: 40;   /* 0–100, set per page from the editor (Soft edge) */
+  --soft-top: calc(var(--edge) * .75%);
+  --soft-edge: calc(var(--edge) * .25%);
+  --soft-r: calc(var(--edge) * .95%);
   -webkit-mask-image:
     linear-gradient(180deg, transparent 0, rgb(0 0 0 / 6%) calc(var(--soft-top) * .25), rgb(0 0 0 / 30%) calc(var(--soft-top) * .55), rgb(0 0 0 / 70%) calc(var(--soft-top) * .8), #000 var(--soft-top)),
     linear-gradient(90deg, transparent 0, #000 var(--soft-edge), #000 calc(100% - var(--soft-edge)), transparent 100%),
-    radial-gradient(ellipse closest-side at 50% 50%, #000 62%, rgb(0 0 0 / 60%) 82%, transparent 100%);
+    radial-gradient(ellipse closest-side at 50% 50%, #000 calc(100% - var(--soft-r)), rgb(0 0 0 / 60%) calc(100% - var(--soft-r) * .5), transparent 100%);
   mask-image:
     linear-gradient(180deg, transparent 0, rgb(0 0 0 / 6%) calc(var(--soft-top) * .25), rgb(0 0 0 / 30%) calc(var(--soft-top) * .55), rgb(0 0 0 / 70%) calc(var(--soft-top) * .8), #000 var(--soft-top)),
     linear-gradient(90deg, transparent 0, #000 var(--soft-edge), #000 calc(100% - var(--soft-edge)), transparent 100%),
-    radial-gradient(ellipse closest-side at 50% 50%, #000 62%, rgb(0 0 0 / 60%) 82%, transparent 100%);
+    radial-gradient(ellipse closest-side at 50% 50%, #000 calc(100% - var(--soft-r)), rgb(0 0 0 / 60%) calc(100% - var(--soft-r) * .5), transparent 100%);
   -webkit-mask-composite: source-in, source-in; mask-composite: intersect, intersect;
+  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; -webkit-mask-size: 100% 100%; mask-size: 100% 100%;
 }
 @media (max-width: 899px) {
-  .char-layer__body { --soft-top: 20%;
+  .char-layer__body { --soft-top: calc(var(--edge) * .5%);
     -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 var(--soft-top), #000 89%, transparent 100%); mask-image: linear-gradient(180deg, transparent 0, #000 var(--soft-top), #000 89%, transparent 100%); }
 }
 

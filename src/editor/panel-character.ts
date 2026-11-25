@@ -4,7 +4,7 @@ import { kindOf } from '../lib/media';
 import type { Ctx } from './ctx';
 import { codeBox } from './code-box';
 import { el } from './dom';
-import { button, checkField, dropZone, hint, numField, rangeField, section, selectField } from './fields';
+import { button, checkField, dropZone, group, hint, numField, rangeField, selectField } from './fields';
 
 let mediaSection = '';
 const pickedItem: Record<string, number> = {};   // which slot of each page is open in the inspector
@@ -19,11 +19,12 @@ export function characterPanel(ctx: Ctx): HTMLElement {
   if (!mediaSection) mediaSection = scene;
   root.append(
     placement(ctx),
-    section('Vtuber motion',
+    group('Vtuber motion', { open: false },
       checkField('Breathing + gentle sway (always on)', ctx.layout.motion.breathe, (v) => ctx.commit((l) => { l.motion.breathe = v; }, { geo: true })),
       rangeField('Motion strength', ctx.layout.motion.strength, (v) => ctx.commit((l) => { l.motion.strength = v; }, { geo: true, coalesce: 'vt' }), { min: 0.2, max: 2.5, step: 0.1 }, (n) => `${n.toFixed(1)}×`),
       checkField('Leans slightly toward the mouse (desktop)', ctx.layout.motion.mouse, (v) => ctx.commit((l) => { l.motion.mouse = v; })),
-      hint('Each page has its own character and moves with that page while you scroll. Breathing and sway use a single picture, so any PNG works.')),
+      hint('How to use: 1) pick the page below and import a PNG (transparent background works best) into its slot; 2) drag the box on the picture to place it; 3) turn on breathing / sway, raise “Motion strength” for more movement, and turn on “Leans toward the mouse” so the character follows the cursor.'),
+      hint('Right now the whole picture moves as one piece. Moving separate parts (eyes, hair, mouth) needs the art split into layers — send it and it can be added.')),
     hero2d(ctx),
   );
   if (scene === 'hero') root.append(portraitRigPanel(ctx));
@@ -33,7 +34,6 @@ export function characterPanel(ctx: Ctx): HTMLElement {
 function placement(ctx: Ctx) {
   const scene = ctx.scene();
   const key = 'character' as const;
-  const mode = '2D' as string;
   const c = geoOf(ctx.layout)[key][scene] ?? {};
   const label = SECTIONS.find((s) => s.id === scene)?.label ?? scene;
   const set = (k: 'x' | 'y' | 'scale' | 'rot') => (v: number) => ctx.commit((l) => { (geoOf(l)[key][scene] ??= {})[k] = v; }, { geo: true, coalesce: `char-${k}` });
@@ -42,16 +42,16 @@ function placement(ctx: Ctx) {
   const setFade = (patch: Partial<Fade>) => { ctx.commit((l) => { const f = geoOf(l).fade; f[scene] = { ...defaultFade(), ...(f[scene] ?? {}), ...patch }; }, { coalesce: `fade-${Object.keys(patch)[0]}` }); if ('on' in patch) ctx.rerender(); };
   const crop = (k: 't' | 'r' | 'b' | 'l', name: string) => rangeField(name, c.crop?.[k] ?? 0, setCrop(k), { min: 0, max: 90, step: 1 }, (n) => `${n}%`);
   return el('div', {},
-    section(`${mode} position · page “${label}”${isDesktop() ? '' : ' · phone'}`,
+    group(`Position · page “${label}”${isDesktop() ? '' : ' · phone'}`, { open: true },
       hint(`${isDesktop() ? 'Desktop layout. ' : 'Phone layout — the desktop layout is not affected. '}Drag the box on the picture, or type values. Every page keeps its own placement.`),
       numField('X', c.x ?? 0, set('x'), { unit: 'px' }), numField('Y', c.y ?? 0, set('y'), { unit: 'px' }),
       numField('Scale', c.scale ?? 1, set('scale'), { step: 0.05, min: 0.1, max: 4 }), numField('Rotate', c.rot ?? 0, set('rot'), { unit: '°' }),
       button('Reset position', () => { ctx.commit((l) => { const p = geoOf(l)[key][scene]; if (p) { delete p.x; delete p.y; delete p.scale; delete p.rot; } }, { geo: true }); ctx.rerender(); })),
-    section(`${mode} frame crop · page “${label}”`,
+    group(`Frame crop · page “${label}”`, {},
       hint('Cuts the frame from each edge (percent of the frame). Everything outside is hidden, so you can trim the model or picture to fit the layout.'),
       crop('t', 'Top'), crop('r', 'Right'), crop('b', 'Bottom'), crop('l', 'Left'),
       button('Reset crop', () => { ctx.commit((l) => { const p = geoOf(l)[key][scene]; if (p) delete p.crop; }, { geo: true }); ctx.rerender(); })),
-    section(`Fade on scroll · page “${label}”`,
+    group(`Fade on scroll · page “${label}”`, {},
       hint('The character slowly disappears while this page scrolls away. Percentages are how far the page has been scrolled. Scroll the page to preview.'),
       checkField('Fade the character out while scrolling', fade.on, (v) => setFade({ on: v })),
       fade.on ? el('div', {},
@@ -73,11 +73,14 @@ function hero2d(ctx: Ctx) {
   let previewTimer = 0;
   const showSlot = (i: number) => { document.getElementById(sectionAnchor(sec))?.scrollIntoView({ behavior: 'smooth' }); ctx.rt.hero.api.setMedia(i); };
   const setEdge = (edge: number) => ctx.commit((l) => { l.hero2d.fx[sec] = { ...defaultFx(), ...(l.hero2d.fx[sec] ?? l.hero2d.fx.all ?? {}), edge }; }, { coalesce: 'edge' });
-  // transition of ONE slot: show that slot, then replay its appear/disappear right away
-  const setItemFx = (patch: Partial<ItemFx>) => {
+  // transition of ONE slot: after every change, show that slot and replay the effect straight away
+  const setItemFx = (patch: Partial<ItemFx>, mode: 'enter' | 'exit') => {
     ctx.commit((l) => { const m = l.hero2d.media[sec][idx]; if (m) m.fx = { ...(m.fx ?? {}), ...patch }; }, { coalesce: `ifx-${sec}-${idx}` });
+    const away = ctx.scene() !== sec;
+    if (away) document.getElementById(sectionAnchor(sec))?.scrollIntoView({ behavior: 'smooth' });
+    ctx.rt.hero.show(sec, idx);
     clearTimeout(previewTimer);
-    previewTimer = window.setTimeout(() => ctx.rt.hero.preview({ ...ITEM_FX(ctx.layout.hero2d.media[sec]?.[idx]), ...patch }), 140);
+    previewTimer = window.setTimeout(() => ctx.rt.hero.preview(ITEM_FX(ctx.layout.hero2d.media[sec]?.[idx]), mode, sec), away ? 750 : 200);
   };
 
   const items = el('div', { class: 'ed-media' });
@@ -97,7 +100,7 @@ function hero2d(ctx: Ctx) {
   const cur = list[idx];
   const ifx = ITEM_FX(cur);
   wrap.append(...[
-    section('Picture or video slots for this page',
+    group('Picture / video slots', { open: true },
       selectField('Page', sec, SECTIONS.map((s) => ({ value: s.id, label: s.label })), (v) => { mediaSection = v; ctx.rerender(); }),
       list.length ? items : hint('No slot yet — this page shows no 2D picture. Import one below.'),
       dropZone({
@@ -116,41 +119,42 @@ function hero2d(ctx: Ctx) {
         },
       }),
       hint('The first slot is shown first. With several slots, pick one with 👁, set a slideshow below, or switch them with the code box.')),
-    cur ? section(`Transition of slot ${idx + 1}`,
-      hint('How THIS picture arrives and leaves — each slot has its own. It plays when the slot appears (scrolling to the page, slideshow or script) and when it is replaced.'),
-      selectField('Appear', ifx.enter, EFFECTS, (v) => setItemFx({ enter: v })),
-      selectField('Disappear', ifx.exit, EFFECTS, (v) => setItemFx({ exit: v })),
-      rangeField('Duration', ifx.duration, (v) => setItemFx({ duration: v }), { min: 200, max: 2400, step: 20 }, (n) => `${n} ms`),
-      rangeField('Slide distance', ifx.distance, (v) => setItemFx({ distance: v }), { min: 0, max: 240, step: 4 }, (n) => `${n}px`),
-      el('div', { class: 'ed-actions' }, button('▶ Show & preview', () => { showSlot(idx); setTimeout(() => ctx.rt.hero.preview(ITEM_FX(ctx.layout.hero2d.media[sec]?.[idx])), 450); }, 'is-primary'),
-        button('Same for all slots of this page', () => { ctx.commit((l) => { const f = ITEM_FX(l.hero2d.media[sec][idx]); l.hero2d.media[sec].forEach((m) => { m.fx = { ...f }; }); }); ctx.status('Applied to every slot of this page'); }))) : null,
-    section('Page options',
+    group('Transition', { open: true },
+      cur ? el('div', {},
+        hint(`Slot ${idx + 1}: how this picture arrives and leaves. Choose an effect and it plays right away on the page.`),
+        selectField('Appear', ifx.enter, EFFECTS, (v) => setItemFx({ enter: v }, 'enter')),
+        selectField('Disappear', ifx.exit, EFFECTS, (v) => setItemFx({ exit: v }, 'exit')),
+        rangeField('Duration', ifx.duration, (v) => setItemFx({ duration: v }, 'exit'), { min: 200, max: 2400, step: 20 }, (n) => `${n} ms`),
+        rangeField('Slide distance', ifx.distance, (v) => setItemFx({ distance: v }, 'exit'), { min: 0, max: 240, step: 4 }, (n) => `${n}px`),
+        el('div', { class: 'ed-actions' }, button('Same for all slots of this page', () => { ctx.commit((l) => { const f = ITEM_FX(l.hero2d.media[sec][idx]); l.hero2d.media[sec].forEach((m) => { m.fx = { ...f }; }); }); ctx.status('Applied to every slot of this page'); }))) : hint('Import a picture or video first, then its transition can be set here.'),
+      codeBox({
+        bare: true,
+        title: 'Custom transition (TypeScript code)',
+        intro: 'Runs on the public page. Use it to switch to the next picture on a timer, on scroll or when the visitor is idle — each switch uses the transition above.',
+        api: [
+          'hero.section            // current page: hero | works | services | character | contact',
+          'hero.scroll             // 0 → 1 page progress',
+          'hero.idle               // true after 10 s without input',
+          'hero.media(section?)    // list of { url, type, label }',
+          'hero.setMedia(i | url)  // show an item of the current page',
+          'hero.next()  hero.prev()',
+          "hero.on('section' | 'idle' | 'active' | 'scroll' | 'mouse' | 'click' | 'tick', fn)",
+          'hero.after(ms, fn)  hero.every(ms, fn)',
+        ],
+        examples: [
+          { label: 'Next picture every 6 seconds', code: '// cycle the pictures of the current page\nhero.every(6000, () => hero.next());' },
+          { label: 'Next picture when entering Works', code: "hero.on('section', (s: string) => {\n  if (s === 'works') hero.next();\n});" },
+          { label: 'Swap picture while idle', code: "hero.on('idle', () => hero.setMedia(1));\nhero.on('active', () => hero.setMedia(0));" },
+          { label: 'Swap picture past half the page', code: "hero.on('scroll', (p: number) => hero.setMedia(p > 0.5 ? 1 : 0));" },
+        ],
+        ts: ctx.layout.hero2d.script.ts, onStatus: ctx.status,
+        onApply: (ts, js) => { ctx.commit((l) => { l.hero2d.script = { ts, js }; }); ctx.rt.set(ctx.layout, { script: true }); },
+      })),
+    group('Page options', {},
       rangeField('Soft edge', fx.edge, setEdge, { min: 0, max: 100, step: 1 }, (n) => `${n}%`),
       list.length > 1 ? rangeField('Slideshow', ctx.layout.hero2d.auto[sec] ?? 0, (v) => ctx.commit((l) => { l.hero2d.auto[sec] = v; }, { coalesce: 'auto' }), { min: 0, max: 30, step: 1 }, (n) => (n ? `every ${n} s` : 'off')) : null,
-      hint('Soft edge fades the picture border into the dark background. Slideshow changes to the next slot by itself while this page is on screen (0 = off).')),
-    codeBox({
-      title: 'Code (TypeScript) — switch pictures',
-      intro: 'Runs on the public page. Use it to change to the next picture on the same page, on a timer, on scroll or when the visitor is idle.',
-      api: [
-        'hero.section            // current page: hero | works | services | character | contact',
-        'hero.scroll             // 0 → 1 page progress',
-        'hero.idle               // true after 10 s without input',
-        'hero.media(section?)    // list of { url, type, label }',
-        'hero.setMedia(i | url)  // show an item of the current page',
-        'hero.next()  hero.prev()',
-        "hero.on('section' | 'idle' | 'active' | 'scroll' | 'mouse' | 'click' | 'tick', fn)",
-        'hero.after(ms, fn)  hero.every(ms, fn)',
-      ],
-      examples: [
-        { label: 'Next picture every 6 seconds', code: '// cycle the pictures of the current page\nhero.every(6000, () => hero.next());' },
-        { label: 'Next picture when entering Works', code: "hero.on('section', (s: string) => {\n  if (s === 'works') hero.next();\n});" },
-        { label: 'Swap picture while idle', code: "hero.on('idle', () => hero.setMedia(1));\nhero.on('active', () => hero.setMedia(0));" },
-        { label: 'Swap picture past half the page', code: "hero.on('scroll', (p: number) => hero.setMedia(p > 0.5 ? 1 : 0));" },
-      ],
-      ts: ctx.layout.hero2d.script.ts, onStatus: ctx.status,
-      onApply: (ts, js) => { ctx.commit((l) => { l.hero2d.script = { ts, js }; }); ctx.rt.set(ctx.layout, { script: true }); },
-    }),
-  ].filter((n): n is HTMLElement => !!n));
+      hint('Soft edge fades the picture border into the dark background (0 = hard edge). Slideshow changes to the next slot by itself while this page is on screen (0 = off).')),
+  ]);
   return wrap;
 }
 const sectionAnchor = (s: string) => SECTION_IDS[s] ?? 'hero';

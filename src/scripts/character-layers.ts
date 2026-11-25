@@ -1,12 +1,13 @@
 /**
- * 2D character, Vtuber style. Every page owns its own character layer, so the character is part of the page:
- * it slides in with the page from below, stays settled while the page covers the screen, and slides out upward with it —
- * no fade-out / fade-in swap any more. Each layer breathes and sways a little (pure CSS transform animation).
+ * 2D character, Vtuber style. Every page owns its own character layer. The layers are fixed on screen (they do not slide
+ * with the scroll); a layer fades in while its page covers the screen and fades out as the page leaves.
+ * Each layer breathes and sways a little (pure CSS transform animation).
  */
 import { geoOf, isDesktop, SECTIONS, SECTION_IDS, type Layout, type MediaItem } from '../lib/layout';
 import { mountPortraitRig } from './portrait-rig';
 
-type Slot = { layer: HTMLElement; body: HTMLElement; idle: HTMLElement; el?: HTMLElement; url: string };
+type Slot = { layer: HTMLElement; body: HTMLElement; idle: HTMLElement; el?: HTMLElement; url: string; item?: MediaItem };
+type FxLike = { enter: string; exit: string; duration: number; distance: number };
 const slots: Record<string, Slot> = {};
 let wrap: HTMLElement | null = null;
 let cfg: Layout | null = null;
@@ -41,8 +42,7 @@ export function mountCharacterLayers(stage: HTMLElement) {
   let raf = 0;
   const update = () => {
     raf = 0;
-    const vh = innerHeight, m = 0.1 * vh;
-    const remain = Math.max(0, document.documentElement.scrollHeight - vh - scrollY);
+    const vh = innerHeight;
     for (const s of SECTIONS) {
       const slot = slots[s.id];
       const sec = document.getElementById(SECTION_IDS[s.id] ?? s.id);
@@ -51,17 +51,15 @@ export function mountCharacterLayers(stage: HTMLElement) {
         if (slot.el instanceof HTMLVideoElement && !slot.el.paused) slot.el.pause();
         continue;
       }
-      const r = sec.getBoundingClientRect(), last = s.id === 'contact';
-      let dy = 0;
-      if (r.top > m) dy = last ? Math.min(r.top - m, remain) : r.top - m;   // arriving: rides up with the page
-      else if (r.bottom < vh - m && !last) dy = r.bottom - (vh - m);        // leaving: rides away with the page
-      // glide: ride at 80 % of the page speed and ease in/out, so the picture never pops in or out at the screen edge
-      const ad = Math.abs(dy);
-      const edge = 1 - smooth(0.04 * vh, 0.78 * vh, ad);
+      const r = sec.getBoundingClientRect();
+      // The picture stays where it is (it does not slide with the scroll). It only fades in / out
+      // according to how much of its page covers the screen, so two pages cross-fade.
+      const cover = Math.max(0, Math.min(r.bottom, vh) - Math.max(r.top, 0)) / Math.min(vh, Math.max(1, r.height));
+      const edge = smooth(0.12, 0.62, cover);
       const far = edge <= 0.002;
       slot.layer.hidden = far;
       if (far) { slot.el instanceof HTMLVideoElement && !slot.el.paused && slot.el.pause(); continue; }
-      slot.layer.style.translate = dy ? `0 ${(dy * 0.8).toFixed(1)}px` : '';
+      slot.layer.style.translate = '';
       // optional fade while the page scrolls away (set per page in the editor)
       const f = (cfg && (geoOf(cfg).fade?.[s.id] ?? (isDesktop() ? undefined : cfg.fade?.[s.id]))) || null;
       let o = 1;
@@ -84,17 +82,18 @@ export function mountCharacterLayers(stage: HTMLElement) {
   kick();
 }
 
-/** Keyframes of one effect, relative to the picture's resting place. */
-function away(kind: string, sign: 1 | -1, d: number): Keyframe {
-  const k: Keyframe = { opacity: 0 };
-  if (kind === 'slide-up') k.translate = `0 ${sign * d}px`;
-  else if (kind === 'slide-left') k.translate = `${sign * -d}px 0`;
-  else if (kind === 'slide-right') k.translate = `${sign * d}px 0`;
-  else if (kind === 'zoom') k.scale = String(sign > 0 ? 0.88 : 1.12);
-  else if (kind === 'blur') k.filter = 'blur(16px)';
-  return k;
+/** Keyframes of one effect: [away, resting]. Only the properties the effect uses are animated, so the picture keeps its glow filter. */
+function pair(kind: string, sign: 1 | -1, d: number): Keyframe[] {
+  const from: Keyframe = { opacity: 0 }, to: Keyframe = { opacity: 1 };
+  if (kind === 'slide-up') { from.translate = `0 ${sign * d}px`; to.translate = '0 0'; }
+  else if (kind === 'slide-left') { from.translate = `${sign * -d}px 0`; to.translate = '0 0'; }
+  else if (kind === 'slide-right') { from.translate = `${sign * d}px 0`; to.translate = '0 0'; }
+  else if (kind === 'zoom') { from.scale = String(sign > 0 ? 0.88 : 1.12); to.scale = '1'; }
+  else if (kind === 'blur') { from.filter = 'blur(16px)'; to.filter = 'blur(0px)'; }
+  return [from, to];
 }
-const REST: Keyframe = { opacity: 1, translate: '0 0', scale: '1', filter: 'blur(0px)' };
+const arrive = (kind: string, d: number): Keyframe[] => pair(kind, 1, d);
+const leave = (kind: string, d: number): Keyframe[] => pair(kind, -1, d).reverse();
 
 function makeMedia(item: MediaItem, id: string): HTMLElement {
   if (item.type === 'video') {
@@ -109,33 +108,64 @@ function makeMedia(item: MediaItem, id: string): HTMLElement {
   return i;
 }
 
-/** Show `item` in a page's layer. `animate` = use that slot's own appear/disappear effect. */
+/** The effect of one slot: its own settings win, then the page-wide default. */
+function fxOf(item: MediaItem | undefined, id: string): FxLike {
+  const page = ((window as any).__heroFx?.[id] ?? (window as any).__heroFx?.all ?? {}) as Partial<FxLike>;
+  return { enter: 'none', exit: 'none', duration: 820, distance: 72, ...page, ...(item?.fx ?? {}) } as FxLike;
+}
+const EASE = 'cubic-bezier(.22,.8,.2,1)';
+const previews = new WeakMap<Element, Animation[]>();
+
+/** Show `item` in a page's layer. `animate` = old picture leaves with ITS "disappear", the new one arrives with ITS "appear". */
 export function setLayerMedia(id: string, item: MediaItem | undefined, animate: boolean) {
   const slot = slots[id]; if (!slot) return;
   const url = item?.url ?? '';
-  if (url === slot.url) return;
-  const old = slot.el;
-  slot.url = url;
+  if (url === slot.url) { slot.item = item; return; }
+  const old = slot.el, oldItem = slot.item;
+  for (const a of previews.get(slot.idle) ?? []) a.cancel();
+  if (old) for (const a of previews.get(old) ?? []) a.cancel();
+  slot.url = url; slot.item = item;
   if (!item || !url) { old?.remove(); slot.el = undefined; slot.layer.hidden = true; (window as any).__layersKick?.(); return; }
   const next = makeMedia(item, id);
   slot.el = next;
   slot.idle.append(next);
-  const fx = ((window as any).__heroFx?.[id] ?? (window as any).__heroFx?.all) as { enter: string; exit: string; duration: number; distance: number } | undefined;
-  const play = animate && !!old && !!fx && !reduced && (fx.enter !== 'none' || fx.exit !== 'none');
+  const inFx = fxOf(item, id), outFx = fxOf(oldItem, id);
+  const play = animate && !!old && !reduced && (inFx.enter !== 'none' || outFx.exit !== 'none');
   const finish = () => { old?.remove(); };
   if (!play) { finish(); (window as any).__layersKick?.(); return; }
-  const dur = Math.max(160, fx!.duration), ease = 'cubic-bezier(.22,.8,.2,1)';
   next.style.opacity = '0';
   const go = () => {
     next.style.opacity = '';
-    if (fx!.enter !== 'none') next.animate([away(fx!.enter, 1, fx!.distance), REST], { duration: dur * 0.7, delay: dur * 0.15, easing: ease, fill: 'backwards' });
+    if (inFx.enter !== 'none') {
+      const dur = Math.max(160, inFx.duration);
+      next.animate(arrive(inFx.enter, inFx.distance), { duration: dur * 0.75, delay: dur * 0.2, easing: EASE, fill: 'backwards' });
+    }
     if (old) {
-      if (fx!.exit === 'none') { old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: dur * 0.5, easing: ease, fill: 'forwards' }).onfinish = finish; }
-      else old.animate([REST, away(fx!.exit, -1, fx!.distance)], { duration: dur * 0.6, easing: ease, fill: 'forwards' }).onfinish = finish;
+      const dur = Math.max(160, outFx.duration);
+      if (outFx.exit === 'none') old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: Math.max(160, inFx.duration) * 0.5, easing: EASE, fill: 'forwards' }).onfinish = finish;
+      else old.animate(leave(outFx.exit, outFx.distance), { duration: dur * 0.65, easing: EASE, fill: 'forwards' }).onfinish = finish;
     }
   };
   if (next instanceof HTMLImageElement && next.decode) next.decode().then(go, go); else go();
   (window as any).__layersKick?.();
+}
+
+/** Editor: replay a slot's own effect on the picture that is showing right now. mode 'enter' = appear, 'exit' = disappear then come back. */
+export function previewLayer(id: string, fx: FxLike, mode: 'enter' | 'exit') {
+  const slot = slots[id]; const el = slot?.el; if (!slot || !el || reduced) return;
+  for (const a of previews.get(el) ?? []) a.cancel();
+  const list: Animation[] = []; previews.set(el, list);
+  const dur = Math.max(160, fx.duration);
+  const enter = (kind: string) => { list.push(el.animate(arrive(kind, fx.distance), { duration: dur * 0.75, easing: EASE, fill: 'backwards' })); };
+  if (mode === 'enter') { enter(fx.enter === 'none' ? 'fade' : fx.enter); return; }
+  const out = el.animate(leave(fx.exit === 'none' ? 'fade' : fx.exit, fx.distance), { duration: dur * 0.65, easing: EASE, fill: 'forwards' });
+  list.push(out);
+  out.onfinish = () => { out.cancel(); enter(fx.enter === 'none' ? 'fade' : fx.enter); };
+}
+
+/** Soft edge (0–100) of one page's picture; the stylesheet turns it into the mask. */
+export function setLayerEdge(id: string, edge: number) {
+  slots[id]?.body.style.setProperty('--edge', String(Math.max(0, Math.min(100, edge))));
 }
 
 /** Position / scale / rotation / crop of every page's character (desktop and phone layouts are separate). */

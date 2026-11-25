@@ -9,7 +9,7 @@ export async function compileTs(ts: string): Promise<string> {
 
 export function codeBox(o: {
   title: string; intro: string; api: string[]; examples: { label: string; code: string }[];
-  ts: string; onApply: (ts: string, js: string) => void; onStatus: (m: string, err?: boolean) => void;
+  ts: string; bare?: boolean; onApply: (ts: string, js: string) => void; onStatus: (m: string, err?: boolean) => void;
 }) {
   let draft = o.ts;
   const area = textArea(o.ts, (v) => { draft = v; }, { rows: 9, mono: true, placeholder: '// TypeScript — e.g. hero.every(6000, () => hero.next());' });
@@ -31,10 +31,11 @@ export function codeBox(o: {
     if (ex) { area.value = (area.value.trim() ? area.value.replace(/\s*$/, '\n\n') : '') + ex.code; draft = area.value; }
     examples.value = '';
   });
-  return section(o.title,
+  const kids = [
     hint(o.intro),
     el('details', { class: 'ed-details' }, el('summary', { text: 'Available commands' }), el('pre', { class: 'ed-pre', text: o.api.join('\n') })),
     examples, area,
     el('div', { class: 'ed-actions' }, button('Apply & test', apply, 'is-primary'), button('Clear', () => { area.value = ''; draft = ''; void apply(); })),
-    msg);
+    msg];
+  return o.bare ? el('div', { class: 'ed-sub-block' }, el('h5', { class: 'ed-sub', text: o.title }), ...kids) : section(o.title, ...kids);
 }

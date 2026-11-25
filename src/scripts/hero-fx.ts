@@ -12,8 +12,7 @@
  *   hero.after(ms, fn) / hero.every(ms, fn)   timers that stop automatically when the script is replaced
  */
 import { defaultFx, SECTIONS, type Layout, type MediaItem } from '../lib/layout';
-import { fxFor, playTransition, type FxCfg } from '../lib/fx-anim';
-import { currentBody, setLayerMedia } from './character-layers';
+import { previewLayer, setLayerEdge, setLayerMedia } from './character-layers';
 
 type Handler = (...args: any[]) => void;
 
@@ -49,17 +48,12 @@ export function createHeroFx() {
 
   const applyFx = () => {
     if (!layout || !stage) return;
+    // page-wide default effect (a slot's own effect, if set, wins — see setLayerMedia)
     const map: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(layout.hero2d.fx)) map[k] = { ...defaultFx(), ...v };
-    // every picture / video slot brings its own transition; it wins over the page-wide default
-    for (const s of SECTIONS) {
-      const own = current(s.id)?.fx;
-      if (own) map[s.id] = { ...defaultFx(), ...(layout.hero2d.fx[s.id] ?? layout.hero2d.fx.all ?? {}), ...own };
-    }
     (window as unknown as { __heroFx?: unknown }).__heroFx = map;
-    const fx = { ...defaultFx(), ...(layout.hero2d.fx[state.section] ?? layout.hero2d.fx.all ?? {}) };
-    // soft edge: the larger the value, the earlier the picture starts to fade out toward its border
-    stage.style.setProperty('--mask-in', `${Math.round(72 - Math.max(0, Math.min(100, fx.edge)) * 0.5)}%`);
+    // soft edge is set per page and drives the picture's mask
+    for (const s of SECTIONS) setLayerEdge(s.id, { ...defaultFx(), ...(layout.hero2d.fx.all ?? {}), ...(layout.hero2d.fx[s.id] ?? {}) }.edge);
   };
 
   const emit = (event: string, ...args: any[]) => { for (const fn of handlers[event] ?? []) { try { fn(...args); } catch (e) { console.warn('[hero script]', e); } } };
@@ -87,11 +81,10 @@ export function createHeroFx() {
     try { new Function('hero', js)(api); } catch (e) { console.warn('[hero script] failed to start:', e); }
   };
 
-  const visible = (_includePortrait: boolean): { el: HTMLElement; yBase: string } | null => { const el = currentBody(); return el ? { el, yBase: '0px' } : null; };
-  const preview = (fx?: Partial<FxCfg>) => {
-    const t = visible(true); if (!t) return;
-    playTransition(t.el, { ...defaultFx(), ...(fxFor(state.section) ?? {}), ...(fx ?? {}) }, { yBase: t.yBase });
-  };
+  /** Editor: show slot i of a page without any transition (used right before previewing its effect). */
+  const show = (sec: string, i: number) => { chosen[sec] = i; push(); };
+  /** Editor: replay the effect of a slot on the picture that is showing. */
+  const preview = (fx: { enter: string; exit: string; duration: number; distance: number }, mode: 'enter' | 'exit', sec = state.section) => previewLayer(sec, fx, mode);
 
   const onScene = () => {
     const next = document.documentElement.dataset.scene ?? 'hero';
@@ -124,6 +117,6 @@ export function createHeroFx() {
       push();
       if (restartScript) runScript();
     },
-    state, api, preview,
+    state, api, preview, show,
   };
 }

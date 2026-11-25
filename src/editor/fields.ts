@@ -40,6 +40,14 @@ export const textArea = (value: string, set: Setter<string>, o: { rows?: number;
   });
   return t;
 };
+/** Collapsible group. Open/closed state is remembered by title, so re-rendering the panel keeps it. */
+const openState = new Map<string, boolean>();
+export const group = (title: string, o: { open?: boolean } = {}, ...kids: (Node | null | false)[]) => {
+  const d = el('details', { class: 'ed-sec ed-group' }, el('summary', { class: 'ed-group__head', text: title }), el('div', { class: 'ed-group__body' }, ...kids));
+  d.open = openState.get(title) ?? !!o.open;
+  d.addEventListener('toggle', () => openState.set(title, d.open));
+  return d;
+};
 export const section = (title: string, ...kids: (Node | null | false)[]) => el('section', { class: 'ed-sec' }, el('h4', { text: title }), ...kids);
 export const hint = (text: string) => el('p', { class: 'ed-hint', text });
 export const button = (text: string, onClick: (e: Event) => void, cls = '') => el('button', { type: 'button', class: `ed-btn ${cls}`.trim(), text, onClick });
