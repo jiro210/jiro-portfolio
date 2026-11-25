@@ -24,7 +24,7 @@ export function characterPanel(ctx: Ctx): HTMLElement {
       rangeField('Motion strength', ctx.layout.motion.strength, (v) => ctx.commit((l) => { l.motion.strength = v; }, { geo: true, coalesce: 'vt' }), { min: 0.2, max: 2.5, step: 0.1 }, (n) => `${n.toFixed(1)}×`),
       checkField('Leans slightly toward the mouse (desktop)', ctx.layout.motion.mouse, (v) => ctx.commit((l) => { l.motion.mouse = v; })),
       hint('How to use: 1) pick the page below and import a PNG (transparent background works best) into its slot; 2) drag the box on the picture to place it; 3) turn on breathing / sway, raise “Motion strength” for more movement, and turn on “Leans toward the mouse” so the character follows the cursor.'),
-      hint('Right now the whole picture moves as one piece. Moving separate parts (eyes, hair, mouth) needs the art split into layers — send it and it can be added.')),
+      hint('For a real Vtuber-style rig (head turns, eyes follow the mouse, blinking) open “Hero · layered 2D rig” on the Home page and upload Body / Head / Pupils / Eyelids as transparent PNGs of the same canvas size.')),
     hero2d(ctx),
   );
   if (scene === 'hero') root.append(portraitRigPanel(ctx));
@@ -169,7 +169,7 @@ function portraitRigPanel(ctx: Ctx) {
     ['body', 'Body'], ['head', 'Head'], ['eyes', 'Pupils (optional)'], ['blink', 'Closed eyelids (optional)'],
   ];
   const rig = ctx.layout.hero2d.rig;
-  return section('Hero · layered 2D rig',
+  return group('Hero · layered 2D rig', {},
     hint('Use transparent PNG or WebP layers with identical canvas size and alignment. Body and head are required. If these files are unavailable, the regular 2D illustration is shown.'),
     ...layers.map(([key, title]) => el('div', { class: 'ed-rig-layer' },
       dropZone({
