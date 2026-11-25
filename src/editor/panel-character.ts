@@ -3,6 +3,7 @@ import { geoOf, isDesktop, defaultFade, defaultFx, SECTION_IDS, SECTIONS, type F
 import { kindOf } from '../lib/media';
 import type { Ctx } from './ctx';
 import { codeBox } from './code-box';
+import { SHAPES, shapeIcon } from '../lib/shape-mask';
 import { applyKey, createKeyedVideo, hexToRgb, loadBitmap, rgbToHex, type Key } from '../lib/chroma';
 import { el } from './dom';
 import { button, checkField, colorField, dropZone, group, hint, numField, rangeField, selectField } from './fields';
@@ -73,6 +74,7 @@ function hero2d(ctx: Ctx) {
   const fx: Fx = { ...defaultFx(), ...(ctx.layout.hero2d.fx[sec] ?? ctx.layout.hero2d.fx.all ?? {}) };
   let previewTimer = 0;
   const showSlot = (i: number) => { document.getElementById(sectionAnchor(sec))?.scrollIntoView({ behavior: 'smooth' }); ctx.rt.hero.api.setMedia(i); };
+  const setShape = (shape: string) => ctx.commit((l) => { l.hero2d.fx[sec] = { ...defaultFx(), ...(l.hero2d.fx[sec] ?? l.hero2d.fx.all ?? {}), shape }; }, { coalesce: 'shape' });
   const setEdge = (edge: number) => ctx.commit((l) => { l.hero2d.fx[sec] = { ...defaultFx(), ...(l.hero2d.fx[sec] ?? l.hero2d.fx.all ?? {}), edge }; }, { coalesce: 'edge' });
   // transition of ONE slot: after every change, show that slot and replay the effect straight away
   const setItemFx = (patch: Partial<ItemFx>, mode: 'enter' | 'exit') => {
@@ -153,9 +155,13 @@ function hero2d(ctx: Ctx) {
         onApply: (ts, js) => { ctx.commit((l) => { l.hero2d.script = { ts, js }; }); ctx.rt.set(ctx.layout, { script: true }); },
       })),
     group('Page options', {},
+      el('div', { class: 'ed-shapes', role: 'radiogroup', 'aria-label': 'Edge shape' }, ...SHAPES.map((sh) => {
+        const b = el('button', { type: 'button', class: 'ed-shape' + ((fx.shape ?? 'classic') === sh.id ? ' is-on' : ''), title: sh.label, role: 'radio', 'aria-checked': (fx.shape ?? 'classic') === sh.id ? 'true' : 'false', onClick: () => { setShape(sh.id); ctx.rerender(); } });
+        b.innerHTML = shapeIcon(sh.id); b.append(el('span', { text: sh.label })); return b;
+      })),
       rangeField('Soft edge', fx.edge, setEdge, { min: 0, max: 100, step: 1 }, (n) => `${n}%`),
       list.length > 1 ? rangeField('Slideshow', ctx.layout.hero2d.auto[sec] ?? 0, (v) => ctx.commit((l) => { l.hero2d.auto[sec] = v; }, { coalesce: 'auto' }), { min: 0, max: 30, step: 1 }, (n) => (n ? `every ${n} s` : 'off')) : null,
-      hint('Soft edge fades the picture border into the dark background (0 = hard edge). Slideshow changes to the next slot by itself while this page is on screen (0 = off).')),
+      hint('The shape and the soft edge follow the picture’s own proportions, so a wide video and a tall portrait both get a correct edge. Soft edge fades the picture border into the dark background (0 = hard edge). Slideshow changes to the next slot by itself while this page is on screen (0 = off).')),
   ] as (HTMLElement | null)[]).filter((n): n is HTMLElement => !!n));
   return wrap;
 }

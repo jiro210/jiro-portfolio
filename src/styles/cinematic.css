@@ -676,8 +676,6 @@ html.dv-open { overflow: hidden; }
   position: absolute; top: 52%; right: 2vw; width: min(47vw, 690px); height: min(93svh, 1050px);
   translate: var(--ed-x, 0px) calc(-50% + var(--ed-y, 0px)); scale: var(--ed-s, 1); rotate: var(--ed-r, 0deg);
   clip-path: inset(var(--crop-t, 0%) var(--crop-r, 0%) var(--crop-b, 0%) var(--crop-l, 0%));
-  -webkit-mask-image: radial-gradient(ellipse 54% 56% at 50% 46%, #000 var(--mask-in, 52%), rgb(0 0 0 / 55%) calc(var(--mask-in, 52%) + 20%), transparent 100%);
-  mask-image: radial-gradient(ellipse 54% 56% at 50% 46%, #000 var(--mask-in, 52%), rgb(0 0 0 / 55%) calc(var(--mask-in, 52%) + 20%), transparent 100%);
 }
 .char-layer[data-layer="works"] .char-layer__body { top: 55%; right: -1vw; width: min(44vw, 620px); height: 88svh; }
 .char-layer[data-layer="services"] .char-layer__body { top: 56%; right: 1vw; width: min(42vw, 590px); height: 82svh; }
@@ -706,7 +704,7 @@ html[data-vtuber="off"] .char-layer__idle, html[data-vtuber="off"] .char-layer__
 @media (prefers-reduced-motion: reduce) { .char-layer__idle, .char-layer__media { animation: none; } }
 @media (max-width: 899px) {
   .char-layer__body { top: 52%; right: -7vw; width: 77vw; height: 78svh;
-    -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 10%, #000 89%, transparent 100%); mask-image: linear-gradient(180deg, transparent 0%, #000 10%, #000 89%, transparent 100%); }
+    }
   .char-layer[data-layer="character"] .char-layer__body { top: auto; bottom: 4svh; right: -8vw; left: auto; width: 84vw; height: 56svh; translate: var(--ed-x, 0px) var(--ed-y, 0px); }
   .char-layer[data-layer="works"], .char-layer[data-layer="services"], .char-layer[data-layer="contact"] { display: none; }
   .char-layer__media { filter: saturate(.94); }
@@ -757,9 +755,9 @@ button.pricing-card { cursor: pointer; font: inherit; color: inherit; }
   transition: none;
 }
 
-/* ═════════ Soft edges on the hero picture / video: long eased fade from the top, a short one on the sides, and a round fade so no rectangle shows ═════════ */
-.char-layer__body {
-  --edge: 40;   /* 0–100, set per page from the editor (Soft edge) */
+/* ═════════ Soft edges: the mask sits on the picture itself (its box is fitted to the picture's own aspect ratio in character-layers.ts) ═════════ */
+.char-layer__body { --edge: 40; }   /* 0–100, set per page from the editor (Soft edge) */
+.char-layer__media {
   --soft-top: calc(var(--edge) * .75%);
   --soft-edge: calc(var(--edge) * .25%);
   --soft-r: calc(var(--edge) * .95%);
@@ -774,8 +772,15 @@ button.pricing-card { cursor: pointer; font: inherit; color: inherit; }
   -webkit-mask-composite: source-in, source-in; mask-composite: intersect, intersect;
   -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; -webkit-mask-size: 100% 100%; mask-size: 100% 100%;
 }
+/* other outlines: a blurred SVG shape generated in JS (--shape-mask) */
+.char-layer__media[data-shape]:not([data-shape="classic"]) {
+  -webkit-mask-image: var(--shape-mask, none) !important; mask-image: var(--shape-mask, none) !important;
+  -webkit-mask-composite: source-over !important; mask-composite: add !important;
+  -webkit-mask-size: 100% 100% !important; mask-size: 100% 100% !important; -webkit-mask-repeat: no-repeat !important; mask-repeat: no-repeat !important;
+}
+.char-layer__media[data-shape="none"] { -webkit-mask-image: none !important; mask-image: none !important; }
 @media (max-width: 899px) {
-  .char-layer__body { --soft-top: calc(var(--edge) * .5%);
+  .char-layer__media { --soft-top: calc(var(--edge) * .5%);
     -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 var(--soft-top), #000 89%, transparent 100%); mask-image: linear-gradient(180deg, transparent 0, #000 var(--soft-top), #000 89%, transparent 100%); }
 }
 

@@ -58,7 +58,7 @@ export function createKeyedVideo(url: string, key: Key, eager = true): KeyedVide
     if (video.videoWidth && video.readyState >= 2) {
       const sc = Math.min(1, 900 / Math.max(video.videoWidth, video.videoHeight));
       const w = Math.round(video.videoWidth * sc), h = Math.round(video.videoHeight * sc);
-      if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+      if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; canvas.dispatchEvent(new Event('sizechange')); }
       ctx.drawImage(video, 0, 0, w, h);
       if (!blocked) { try { const img = ctx.getImageData(0, 0, w, h); applyKey(img.data, k); ctx.putImageData(img, 0, 0); } catch (e) { blocked = true; console.warn('[keyed video] cannot read pixels (CORS?)', e); } }
     }

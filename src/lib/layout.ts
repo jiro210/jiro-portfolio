@@ -11,6 +11,7 @@ export type Fx = {
   enter: 'none' | 'fade' | 'slide-up' | 'slide-left' | 'slide-right' | 'zoom' | 'blur';
   exit: 'none' | 'fade' | 'slide-up' | 'slide-left' | 'slide-right' | 'zoom' | 'blur';
   edge: number;      // 0–100: how soft the picture's edge is
+  shape?: string;    // outline of the picture: classic | rect | rounded | ellipse | arch | diamond | hexagon | blob | none
   duration: number;  // ms
   distance: number;  // px for slide effects
 };
@@ -100,7 +101,7 @@ export const geoOf = (l: Layout): Geo => (isDesktop() ? l : l.mobile);
 export const SECTIONS: { id: string; label: string }[] = [
   { id: 'hero', label: 'Home' }, { id: 'works', label: 'Works' }, { id: 'services', label: 'Pricing' }, { id: 'character', label: 'About' }, { id: 'contact', label: 'Contact' },
 ];
-export const defaultFx = (): Fx => ({ enter: 'none', exit: 'none', edge: 40, duration: 820, distance: 72 });
+export const defaultFx = (): Fx => ({ enter: 'none', exit: 'none', edge: 40, shape: 'classic', duration: 820, distance: 72 });
 export const emptyLayout = (): Layout => ({
   mobile: emptyGeo(), motion: { mouse: false, scroll: true, breathe: true, strength: 1 }, skills: { items: null }, works: { items: null, collections: defaultCollections() }, pricing: { items: null }, cosmos: { comets: defaultComets() },
   elements: {}, character: {}, fade: {}, docs: { cv: '', portfolio: '' }, audio: { src: '', volume: .28 }, galleryLayout: 'mosaic',

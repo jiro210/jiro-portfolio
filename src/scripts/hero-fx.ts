@@ -53,7 +53,7 @@ export function createHeroFx() {
     for (const [k, v] of Object.entries(layout.hero2d.fx)) map[k] = { ...defaultFx(), ...v };
     (window as unknown as { __heroFx?: unknown }).__heroFx = map;
     // soft edge is set per page and drives the picture's mask
-    for (const s of SECTIONS) setLayerEdge(s.id, { ...defaultFx(), ...(layout.hero2d.fx.all ?? {}), ...(layout.hero2d.fx[s.id] ?? {}) }.edge);
+    for (const s of SECTIONS) { const f = { ...defaultFx(), ...(layout.hero2d.fx.all ?? {}), ...(layout.hero2d.fx[s.id] ?? {}) }; setLayerEdge(s.id, f.edge, f.shape); }
   };
 
   const emit = (event: string, ...args: any[]) => { for (const fn of handlers[event] ?? []) { try { fn(...args); } catch (e) { console.warn('[hero script]', e); } } };

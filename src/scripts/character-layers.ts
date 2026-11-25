@@ -6,8 +6,9 @@
 import { geoOf, isDesktop, SECTIONS, SECTION_IDS, type Layout, type MediaItem } from '../lib/layout';
 import { mountPortraitRig } from './portrait-rig';
 import { createKeyedVideo } from '../lib/chroma';
+import { shapeMask, isShape } from '../lib/shape-mask';
 
-type Slot = { layer: HTMLElement; body: HTMLElement; idle: HTMLElement; el?: HTMLElement; url: string; sig?: string; item?: MediaItem };
+type Slot = { layer: HTMLElement; body: HTMLElement; idle: HTMLElement; el?: HTMLElement; url: string; sig?: string; item?: MediaItem; edge?: number; shape?: string; fitW?: number };
 type FxLike = { enter: string; exit: string; duration: number; distance: number };
 const slots: Record<string, Slot> = {};
 let wrap: HTMLElement | null = null;
@@ -61,6 +62,7 @@ export function mountCharacterLayers(stage: HTMLElement) {
       slot.layer.hidden = far;
       if (far) { const v = vidOf(slot.el); v && !v.paused && v.pause(); continue; }
       slot.layer.style.translate = '';
+      if (slot.el && slot.body.offsetWidth && slot.fitW !== slot.body.offsetWidth) { slot.fitW = slot.body.offsetWidth; restyle(slot); }
       // optional fade while the page scrolls away (set per page in the editor)
       const f = (cfg && (geoOf(cfg).fade?.[s.id] ?? (isDesktop() ? undefined : cfg.fade?.[s.id]))) || null;
       let o = 1;
@@ -138,6 +140,7 @@ export function setLayerMedia(id: string, item: MediaItem | undefined, animate: 
   const next = makeMedia(item, id);
   slot.el = next;
   slot.idle.append(next);
+  restyle(slot);
   const inFx = fxOf(item, id), outFx = fxOf(oldItem, id);
   const play = animate && !!old && !reduced && (inFx.enter !== 'none' || outFx.exit !== 'none');
   const finish = () => { old?.remove(); };
@@ -172,9 +175,41 @@ export function previewLayer(id: string, fx: FxLike, mode: 'enter' | 'exit') {
   out.onfinish = () => { out.cancel(); enter(fx.enter === 'none' ? 'fade' : fx.enter); };
 }
 
-/** Soft edge (0–100) of one page's picture; the stylesheet turns it into the mask. */
-export function setLayerEdge(id: string, edge: number) {
-  slots[id]?.body.style.setProperty('--edge', String(Math.max(0, Math.min(100, edge))));
+/** Natural width / height of whatever is showing (picture, video or keyed video), once known. */
+function aspectOf(e: HTMLElement): number {
+  if (e instanceof HTMLImageElement) return e.naturalWidth && e.naturalHeight ? e.naturalWidth / e.naturalHeight : 0;
+  const v = vidOf(e);
+  if (v && v.videoWidth) return v.videoWidth / v.videoHeight;
+  if (e instanceof HTMLCanvasElement && e.width > 1 && e.height > 1) return e.width / e.height;
+  return 0;
+}
+
+/** Fit the picture's box to ITS OWN aspect ratio (as large as the frame allows, bottom-centred) and build the edge mask for exactly that box. */
+function restyle(slot: Slot) {
+  const e = slot.el; if (!e) return;
+  const ar = aspectOf(e), bw = slot.body.offsetWidth, bh = slot.body.offsetHeight;
+  if (ar && bw && bh) {
+    const w = Math.min(bw, bh * ar), h = w / ar;
+    Object.assign(e.style, { position: 'absolute', inset: 'auto auto 0 auto', left: `${(bw - w) / 2}px`, width: `${w}px`, height: `${h}px`, objectFit: 'fill' });
+  }
+  const shape = isShape(slot.shape) ? slot.shape : 'classic';
+  e.dataset.shape = shape;
+  if (shape !== 'classic' && shape !== 'none') e.style.setProperty('--shape-mask', shapeMask(shape, ar || 0.6, slot.edge ?? 40));
+  if (!(e as any).__arWatch) {
+    (e as any).__arWatch = true;
+    for (const ev of ['load', 'loadedmetadata', 'sizechange']) e.addEventListener(ev, () => restyle(slot));
+  }
+}
+let resizeRaf = 0;
+addEventListener('resize', () => { cancelAnimationFrame(resizeRaf); resizeRaf = requestAnimationFrame(() => { for (const s of Object.values(slots)) restyle(s); }); });
+
+/** Soft edge (0–100) and outline shape of one page's picture; the stylesheet / mask builder do the rest. */
+export function setLayerEdge(id: string, edge: number, shape = 'classic') {
+  const slot = slots[id]; if (!slot) return;
+  const e = Math.max(0, Math.min(100, edge));
+  slot.body.style.setProperty('--edge', String(e));
+  if (slot.edge === e && slot.shape === shape) return;
+  slot.edge = e; slot.shape = shape; restyle(slot);
 }
 
 /** Position / scale / rotation / crop of every page's character (desktop and phone layouts are separate). */
