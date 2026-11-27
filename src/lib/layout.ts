@@ -74,7 +74,7 @@ function normalizePortraitRig(raw: Partial<PortraitRig> | null): PortraitRig {
     neck: typeof raw?.neck === 'number' && Number.isFinite(raw.neck) ? Math.min(90, Math.max(10, raw.neck)) : 46,
   };
 }
-export type CharMotion = { mouse: boolean; scroll: boolean; breathe: boolean; strength: number };
+export type CharMotion = { mouse: boolean; scroll: boolean; breathe: boolean; strength: number; pageSpeed?: number };   // pageSpeed: 0.5–2.5×, speed of the page-to-page glide
 /** Everything that depends on the screen: position / size / visibility of elements, the character's placement, camera and fade. */
 export type Geo = { elements: Record<string, ElOverride>; character: Record<string, Placement>; fade: Record<string, Fade> };
 export const emptyGeo = (): Geo => ({ elements: {}, character: {}, fade: {} });
@@ -103,7 +103,7 @@ export const SECTIONS: { id: string; label: string }[] = [
 ];
 export const defaultFx = (): Fx => ({ enter: 'none', exit: 'none', edge: 40, shape: 'classic', duration: 820, distance: 72 });
 export const emptyLayout = (): Layout => ({
-  mobile: emptyGeo(), motion: { mouse: false, scroll: true, breathe: true, strength: 1 }, skills: { items: null }, works: { items: null, collections: defaultCollections() }, pricing: { items: null }, cosmos: { comets: defaultComets() },
+  mobile: emptyGeo(), motion: { mouse: false, scroll: true, breathe: true, strength: 1, pageSpeed: 1 }, skills: { items: null }, works: { items: null, collections: defaultCollections() }, pricing: { items: null }, cosmos: { comets: defaultComets() },
   elements: {}, character: {}, fade: {}, docs: { cv: '', portfolio: '' }, audio: { src: '', volume: .28 }, galleryLayout: 'mosaic',
   galleryFrames: { desktop: {}, mobile: {} },
   hero2d: { rig: emptyPortraitRig(), media: {}, fx: {}, auto: {}, script: { ts: '', js: '' } },
@@ -114,7 +114,7 @@ export function normalizeLayout(raw: any): Layout {
   const m = l.mobile && typeof l.mobile === 'object' ? l.mobile : {};
   return {
     mobile: { elements: m.elements ?? {}, character: m.character ?? {}, fade: m.fade && typeof m.fade === 'object' ? m.fade : {} },
-    motion: { mouse: l.motion?.mouse === true, scroll: l.motion?.scroll !== false, breathe: l.motion?.breathe !== false, strength: typeof l.motion?.strength === 'number' ? l.motion.strength : 1 },
+    motion: { mouse: l.motion?.mouse === true, scroll: l.motion?.scroll !== false, breathe: l.motion?.breathe !== false, strength: typeof l.motion?.strength === 'number' ? l.motion.strength : 1, pageSpeed: typeof l.motion?.pageSpeed === 'number' ? Math.min(2.5, Math.max(0.5, l.motion.pageSpeed)) : 1 },
     skills: { items: Array.isArray(l.skills?.items) ? l.skills.items.filter((x: any) => x && typeof x.name === 'string').map((x: any, i: number) => ({ id: String(x.id ?? `skill-${i}`), name: String(x.name), category: String(x.category ?? ''), categoryVi: x.categoryVi ? String(x.categoryVi) : undefined, level: typeof x.level === 'number' ? Math.max(0, Math.min(100, x.level)) : null, note: x.note ? String(x.note) : undefined, noteVi: x.noteVi ? String(x.noteVi) : undefined, icon: typeof x.icon === 'string' ? x.icon : undefined })) : null },
     works: { items: Array.isArray(l.works?.items) ? sortGalleryUploads(l.works.items) : null, collections: normalizeCollections(l.works?.collections) }, pricing: { items: Array.isArray(l.pricing?.items) ? l.pricing.items : null },
     cosmos: { comets: { ...defaultComets(), ...(l.cosmos?.comets ?? {}) } },

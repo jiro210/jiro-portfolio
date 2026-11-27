@@ -21,6 +21,9 @@ export function characterPanel(ctx: Ctx): HTMLElement {
   if (!mediaSection) mediaSection = scene;
   root.append(
     placement(ctx),
+    group('Page scroll', { open: false },
+      rangeField('Page change speed', ctx.layout.motion.pageSpeed ?? 1, (v) => ctx.commit((l) => { l.motion.pageSpeed = v; }, { coalesce: 'pspeed' }), { min: 0.5, max: 2.5, step: 0.1 }, (n) => `${n.toFixed(1)}×`),
+      hint('How fast the page glides to the next page when visitors scroll (1× = default, higher = faster). On phones a long page now stops at its end; one more swipe moves on.')),
     group('Vtuber motion', { open: false },
       checkField('Breathing + gentle sway (always on)', ctx.layout.motion.breathe, (v) => ctx.commit((l) => { l.motion.breathe = v; }, { geo: true })),
       rangeField('Motion strength', ctx.layout.motion.strength, (v) => ctx.commit((l) => { l.motion.strength = v; }, { geo: true, coalesce: 'vt' }), { min: 0.2, max: 2.5, step: 0.1 }, (n) => `${n.toFixed(1)}×`),

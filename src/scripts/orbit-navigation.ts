@@ -72,12 +72,13 @@ function move(from: HTMLElement, to: HTMLElement) {
     return;
   }
   const startTime = performance.now();
-  const duration = 1040;
+  const speed = (window as unknown as { __layoutRuntime?: { layout?: { motion?: { pageSpeed?: number } } } }).__layoutRuntime?.layout?.motion?.pageSpeed ?? 1;
+  const duration = 1040 / Math.min(2.5, Math.max(0.5, speed));
   const easing = (t: number) => t * t * (3 - 2 * t);
   const exit = from.animate([{ opacity: 1 }, { opacity: 0 }],
-    { duration: 450, easing: 'ease-in-out', fill: 'both' });
+    { duration: duration * 0.43, easing: 'ease-in-out', fill: 'both' });
   const enter = to.animate([{ opacity: 0 }, { opacity: 1 }],
-    { delay: 305, duration: 735, easing: 'cubic-bezier(.2,.68,.23,1)', fill: 'both' });
+    { delay: duration * 0.29, duration: duration * 0.71, easing: 'cubic-bezier(.2,.68,.23,1)', fill: 'both' });
   let raf = 0;
   stopMotion = () => {
     cancelAnimationFrame(raf);
@@ -96,7 +97,8 @@ function move(from: HTMLElement, to: HTMLElement) {
   raf = requestAnimationFrame(frame);
 }
 
-function navigation(direction: number, touch = false) {
+/** `started` (touch only): was the page already at the end / start of its chapter when the finger went down? A long chapter then stops there, and only a new swipe moves on. */
+function navigation(direction: number, touch = false, started?: { bottom: boolean; top: boolean }) {
     const index = chapters.findIndex((chapter) => {
       const r = chapter.getBoundingClientRect();
       return r.top <= innerHeight * .44 && r.bottom > innerHeight * .44;
@@ -108,15 +110,16 @@ function navigation(direction: number, touch = false) {
     const startingHero = page === 'hero' && index === 0 && scrollY < 25;
     const fits = bounds && bounds.height <= innerHeight * (touch ? 1.12 : 1.36) && (touch || innerWidth >= 820);
     const readingDetail = Boolean(current?.querySelector('.pricing-detail.is-open'));
+    const heldAtEdge = touch && !!started && !(direction > 0 ? started.bottom : started.top);   // reached mid-swipe: wait for a fresh swipe
     const canStep = Boolean(current && target && bounds && (direction > 0
-      ? startingHero || bounds.bottom <= innerHeight + 40 || (fits && !readingDetail)
-      : bounds.top >= -50));
+      ? startingHero || (bounds.bottom <= innerHeight + 40 && !heldAtEdge) || (fits && !readingDetail)
+      : (bounds.top >= -50 && !heldAtEdge) || (fits && bounds.top >= -50)));
     const nextInView = nextPage && nextPage.getBoundingClientRect().bottom <= innerHeight;
     const lastChapter = chapters.at(-1);
     const pastLastChapter = Boolean(lastChapter && lastChapter.getBoundingClientRect().bottom <= innerHeight + 40);
     const route = direction < 0 && previousPages[page] && scrollY < 8 ? localePrefix + previousPages[page]
       : direction > 0 && nextPage && (atPageEnd() || (page === 'hero' && index === chapters.length - 1 &&
-          ((fits && !touch) || (touch && pastLastChapter) || (nextInView && pastLastChapter))))
+          ((fits && !touch) || (touch && pastLastChapter && !heldAtEdge) || (nextInView && pastLastChapter && !heldAtEdge))))
         ? nextPage.href : '';
     if (canStep && current && target) return () => move(current, target);
     if (route) return () => {
@@ -165,12 +168,17 @@ if (!editing && chapters.length) {
     go();
   }, { passive: false });
 
-  let gesture: { x: number; y: number; startedAtEnd: boolean; startedAtTop: boolean; handled: boolean } | null = null;
+  let gesture: { x: number; y: number; startedAtEnd: boolean; startedAtTop: boolean; handled: boolean; edge: { bottom: boolean; top: boolean } } | null = null;
+  const chapterEdge = () => {
+    const c = chapters.find((ch) => { const r = ch.getBoundingClientRect(); return r.top <= innerHeight * .44 && r.bottom > innerHeight * .44; });
+    const r = c?.getBoundingClientRect();
+    return { bottom: !r || r.bottom <= innerHeight + 40, top: !r || r.top >= -50 };
+  };
   addEventListener('touchstart', (event) => {
     gesture = null;
     if (event.touches.length !== 1 || ignore(event.target)) return;
     const finger = event.touches[0];
-    gesture = { x: finger.clientX, y: finger.clientY, startedAtEnd: atPageEnd(), startedAtTop: scrollY < 8, handled: false };
+    gesture = { x: finger.clientX, y: finger.clientY, startedAtEnd: atPageEnd(), startedAtTop: scrollY < 8, handled: false, edge: chapterEdge() };
   }, { passive: true });
   addEventListener('touchmove', (event) => {
     if (!gesture || event.touches.length !== 1 || !event.cancelable) return;
@@ -179,13 +187,34 @@ if (!editing && chapters.length) {
     if (gesture.handled) { event.preventDefault(); return; }
     if (Math.abs(delta) < Math.abs(gesture.x - finger.clientX) * 1.22 || !delta) return;
     if (page !== 'hero' && !(delta > 0 ? gesture.startedAtEnd : gesture.startedAtTop)) return;
-    const go = navigation(Math.sign(delta), true);
+    const go = navigation(Math.sign(delta), true, gesture.edge);
     if (!go && !locked) return;
     event.preventDefault();
     if (Math.abs(delta) < 30 || locked || performance.now() < quietUntil) return;
     gesture.handled = true;
     go?.();
   }, { passive: false });
+  // Phones: a long chapter (Quote, Commission, About…) stops at its end / start. The browser would otherwise carry the same swipe straight
+  // into the next chapter, so the scroll position is held at the boundary until a NEW swipe starts (which then moves to the next page).
+  let hold: { min: number | null; max: number | null } | null = null;
+  addEventListener('touchstart', (event) => {
+    hold = null;
+    if (event.touches.length !== 1 || page !== 'hero' || ignore(event.target)) return;
+    const c = chapters.find((ch) => { const r = ch.getBoundingClientRect(); return r.top <= innerHeight * .44 && r.bottom > innerHeight * .44; });
+    if (!c) return;
+    const r = c.getBoundingClientRect();
+    if (r.height <= innerHeight * 1.12) return;                                   // a short chapter is a page of its own
+    const top = c === chapters[0] ? 0 : topOf(c), bottom = Math.max(top, scrollY + r.bottom - innerHeight);
+    hold = { max: r.bottom <= innerHeight + 40 ? null : bottom, min: r.top >= -50 ? null : top };
+  }, { passive: true });
+  addEventListener('scroll', () => {
+    if (!hold || locked || stopMotion) return;
+    if (hold.max !== null && scrollY > hold.max + 1) scrollTo({ top: hold.max, behavior: 'instant' });
+    else if (hold.min !== null && scrollY < hold.min - 1) scrollTo({ top: hold.min, behavior: 'instant' });
+  }, { passive: true });
+  addEventListener('wheel', () => { hold = null; }, { passive: true });
+  addEventListener('keydown', () => { hold = null; });
+  addEventListener('portfolio:chapter', () => { hold = null; });
   const resetGesture = () => { gesture = null; };
   addEventListener('touchend', resetGesture, { passive: true });
   addEventListener('touchcancel', resetGesture, { passive: true });
