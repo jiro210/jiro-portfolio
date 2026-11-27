@@ -1,4 +1,5 @@
 import { mountCharacterLayers } from './character-layers';
+import { quality } from './quality';
 
 type ThreeModule = typeof import('three');
 
@@ -22,7 +23,7 @@ export async function mountAmbientScene(root: HTMLElement): Promise<() => void> 
     }
 
     renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: !lowPower, powerPreference: 'low-power' });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, lowPower ? .85 : 1));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, lowPower ? .85 : 1, quality().dpr));
     const initialBounds = root.getBoundingClientRect();
     const initialWidth = Math.max(1, initialBounds.width);
     const initialHeight = Math.max(1, initialBounds.height);
@@ -72,7 +73,7 @@ export async function mountAmbientScene(root: HTMLElement): Promise<() => void> 
       orbits.push(line);
     }
 
-    const particleCount = lowPower ? 52 : 126;
+    const particleCount = Math.round((lowPower ? 52 : 126) * quality().particles);
     const positions = new Float32Array(particleCount * 3);
     const seeds: Array<{ angle: number; radius: number; height: number; speed: number }> = [];
     for (let index = 0; index < particleCount; index += 1) {

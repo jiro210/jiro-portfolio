@@ -15,12 +15,14 @@ import { createSolar } from './solar';
 import { bindPlanetDrag } from './planet-drag';
 import { createGravityLens } from './gravity-lens';
 import { isCosmicMotionReduced } from './cosmic-motion';
+import { quality } from './quality';
 
 export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void> {
   let reduced = isCosmicMotionReduced();
   const weak = window.matchMedia('(max-width: 720px)').matches || /Android|iPhone|iPad/i.test(navigator.userAgent);
   const fine = window.matchMedia('(pointer: fine)').matches;
-  const density = weak ? .38 : .78;
+  const Q = quality();
+  const density = (weak ? .38 : .78) * Math.max(.45, Q.particles);
 
   let THREE: typeof import('three');
   try {
@@ -35,9 +37,9 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
     canvas.classList.add('is-fallback');
     return () => {};
   }
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, weak ? .9 : 1.15));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, weak ? Math.min(.9, Q.dpr) : Q.dpr));
   renderer.autoClear = false;
-  const lens = document.querySelector('[data-blackhole]') && !weak ? createGravityLens(THREE) : null;
+  const lens = document.querySelector('[data-blackhole]') && !weak && Q.lens ? createGravityLens(THREE) : null;
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 260);
   camera.position.set(0, 0, 10);
@@ -292,7 +294,7 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
   sky.add(milkyWay);
   // The band's dust and pinpoints keep their screen positions; only the individual brightness varies.
   for (const color of ['#a4d8ff', '#668dff', '#e3efff']) {
-    const count = weak ? 72 : 215;
+    const count = Math.round((weak ? 72 : 215) * Q.particles);
     const points = new Float32Array(count * 3);
     const sizes = new Float32Array(count);
     const phases = new Float32Array(count);

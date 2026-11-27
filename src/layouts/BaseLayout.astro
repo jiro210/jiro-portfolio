@@ -69,6 +69,7 @@ const navItems = [
           <span class="nav-pill">{navItems.map((item) => <a href={localizedHref(item.href)} aria-current={route === item.href ? 'page' : undefined}>{item.label}</a>)}</span>
           <span class="nav-tools">
             <button type="button" class="motion-toggle" data-cosmic-motion aria-pressed="false" title={locale === 'vi' ? 'Bật hoặc tắt chuyển động vũ trụ' : 'Toggle space animations'}>{locale === 'vi' ? 'Hiệu ứng' : 'Effects'}</button>
+            <button type="button" class="motion-toggle quality-toggle" data-quality-toggle title={locale === 'vi' ? 'Chất lượng hiển thị: HD / Full HD / Full' : 'Display quality: HD / Full HD / Full'}>Full</button>
             <button type="button" class="music-toggle" data-music-toggle aria-pressed="false" aria-label={locale === 'vi' ? 'Nhạc nền' : 'Background music'} title={locale === 'vi' ? 'Nhạc nền' : 'Background music'}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11v2m4-5v8m4-12v16m4-12v8m4-5v2"/></svg></button>
           <a class="locale-switch" href={localeHref} aria-label={locale === 'vi' ? 'Switch to English' : 'Chuyển sang tiếng Việt'}>{locale === 'vi' ? 'VI / EN' : 'EN / VI'}</a>
           <span class="nav-social">
@@ -108,6 +109,7 @@ const navItems = [
     </div>
     <slot name="scripts" />
     <script>
+      import '../scripts/quality';
       import '../scripts/site-motion.ts';
       import '../scripts/orbit-navigation';
       import '../scripts/site-settings';

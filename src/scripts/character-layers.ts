@@ -6,6 +6,7 @@
 import { geoOf, isDesktop, SECTIONS, SECTION_IDS, type Layout, type MediaItem } from '../lib/layout';
 import { mountPortraitRig } from './portrait-rig';
 import { createKeyedVideo } from '../lib/chroma';
+import { quality } from './quality';
 import { shapeMask, isShape } from '../lib/shape-mask';
 
 type Slot = { layer: HTMLElement; body: HTMLElement; idle: HTMLElement; el?: HTMLElement; url: string; sig?: string; item?: MediaItem; edge?: number; shape?: string; fitW?: number };
@@ -57,7 +58,7 @@ export function mountCharacterLayers(stage: HTMLElement) {
       // The picture stays where it is (it does not slide with the scroll). It only fades in / out
       // according to how much of its page covers the screen, so two pages cross-fade.
       const cover = Math.max(0, Math.min(r.bottom, vh) - Math.max(r.top, 0)) / Math.min(vh, Math.max(1, r.height));
-      const edge = smooth(0.12, 0.62, cover);
+      const edge = smooth(0.6, 0.92, cover);   // appears only once its page is clearly the one on screen
       const far = edge <= 0.002;
       slot.layer.hidden = far;
       if (far) { const v = vidOf(slot.el); v && !v.paused && v.pause(); continue; }
@@ -103,7 +104,7 @@ const vidOf = (e?: HTMLElement): HTMLVideoElement | undefined => (e instanceof H
 
 function makeMedia(item: MediaItem, id: string): HTMLElement {
   if (item.type === 'video' && item.key) {
-    const c = createKeyedVideo(item.url, item.key, id === 'hero'); c.className = 'char-layer__media'; c.setAttribute('aria-hidden', 'true'); return c;
+    const c = createKeyedVideo(item.url, item.key, id === 'hero', quality().keyed); c.className = 'char-layer__media'; c.setAttribute('aria-hidden', 'true'); return c;
   }
   if (item.type === 'video') {
     const v = document.createElement('video');
@@ -112,9 +113,37 @@ function makeMedia(item: MediaItem, id: string): HTMLElement {
     return v;
   }
   const i = document.createElement('img');
-  i.className = 'char-layer__media'; i.src = item.url; i.alt = ''; i.decoding = 'async'; i.draggable = false;
+  i.className = 'char-layer__media'; i.alt = ''; i.decoding = 'async'; i.draggable = false;
   if (id !== 'hero') i.loading = 'lazy';
+  const limit = quality().image;
+  if (!limit) { i.src = item.url; return i; }
+  // HD / Full HD: the picture is scaled down once in the browser, so it uses less memory and draws faster
+  void lighter(item.url, limit).then((u) => { i.src = u ?? item.url; });   // original only if it is already small or cannot be read
   return i;
+}
+
+const lightCache = new Map<string, Promise<string | null>>();
+function lighter(url: string, limit: number): Promise<string | null> {
+  const k = `${limit}|${url}`;
+  let p = lightCache.get(k);
+  if (!p) {
+    p = (async () => {
+      try {
+        const blob = await (await fetch(url, { mode: 'cors' })).blob();
+        const src = await createImageBitmap(blob);
+        if (Math.max(src.width, src.height) <= limit) { src.close(); return null; }   // already small enough
+        const sc = limit / Math.max(src.width, src.height);
+        const small = await createImageBitmap(blob, { resizeWidth: Math.round(src.width * sc), resizeHeight: Math.round(src.height * sc), resizeQuality: 'high' });
+        src.close();
+        const c = document.createElement('canvas'); c.width = small.width; c.height = small.height;
+        c.getContext('2d')!.drawImage(small, 0, 0); small.close();
+        const out = await new Promise<Blob | null>((ok) => c.toBlob(ok, 'image/webp', 0.92));
+        return out ? URL.createObjectURL(out) : null;
+      } catch { return null; }   // storage without CORS: keep the original
+    })();
+    lightCache.set(k, p);
+  }
+  return p;
 }
 
 /** The effect of one slot: its own settings win, then the page-wide default. */

@@ -36,7 +36,7 @@ export async function loadBitmap(url: string): Promise<ImageBitmap> {
 export type KeyedVideo = HTMLCanvasElement & { video: HTMLVideoElement; setKey(k: Key): void; sample(u: number, v: number): [number, number, number] | null };
 
 /** A <canvas> that plays `url` with its background removed in real time. */
-export function createKeyedVideo(url: string, key: Key, eager = true): KeyedVideo {
+export function createKeyedVideo(url: string, key: Key, eager = true, maxSide = 900): KeyedVideo {
   const video = document.createElement('video');
   video.crossOrigin = 'anonymous'; video.muted = true; video.loop = true; video.playsInline = true; video.preload = eager ? 'auto' : 'metadata'; video.src = url;
   const canvas = document.createElement('canvas') as KeyedVideo;
@@ -56,7 +56,7 @@ export function createKeyedVideo(url: string, key: Key, eager = true): KeyedVide
     if (canvas.offsetParent === null) { video.pause(); setTimeout(frame, 250); return; }   // its page is hidden: wait
     if (video.paused) void video.play().catch(() => {});
     if (video.videoWidth && video.readyState >= 2) {
-      const sc = Math.min(1, 900 / Math.max(video.videoWidth, video.videoHeight));
+      const sc = Math.min(1, maxSide / Math.max(video.videoWidth, video.videoHeight));
       const w = Math.round(video.videoWidth * sc), h = Math.round(video.videoHeight * sc);
       if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; canvas.dispatchEvent(new Event('sizechange')); }
       ctx.drawImage(video, 0, 0, w, h);

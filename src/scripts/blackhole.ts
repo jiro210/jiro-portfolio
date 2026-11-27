@@ -1,6 +1,7 @@
 /** Accretion disk and a continuous pool of infalling light particles. */
 import { flareGravityWell, gravityFlare, setGravityWell } from './gravity-well';
 import { isCosmicMotionReduced, onCosmicMotionChange } from './cosmic-motion';
+import { quality } from './quality';
 
 const VERT = 'attribute vec2 a; void main(){ gl_Position = vec4(a, 0.0, 1.0); }';
 const FRAG = /* glsl */ `
@@ -187,7 +188,7 @@ export function mountBlackHole(canvas: HTMLCanvasElement) {
     radius = Math.min(134, Math.max(59, width * .113));
     setGravityWell(bounds, radius);
     canvas.style.setProperty('--horizon', radius + 'px');
-    dpr = Math.min(devicePixelRatio || 1, innerWidth < 760 ? .9 : 1.1);
+    dpr = Math.min(devicePixelRatio || 1, innerWidth < 760 ? .9 : 1.1, quality().dpr);
     canvas.width = trails.width = Math.round(width * dpr);
     canvas.height = trails.height = Math.round(height * dpr);
     gl?.viewport(0, 0, canvas.width, canvas.height);

@@ -191,3 +191,9 @@ html:has(dialog.gallery-viewer[open]) .cursor { visibility: hidden; }
   [data-orbit="gallery"] .nav { min-height: 84px; }
   [data-orbit="gallery"] .nav-pill { margin-top: 44px; }
 }
+
+/* display quality (HD / Full HD / Full) */
+.quality-toggle { min-width: 52px; font-variant-numeric: tabular-nums; }
+html[data-quality="hd"] .char-layer__media { filter: none; }
+html[data-quality="hd"] :is(.nav-pill, .motion-toggle, .music-toggle) { backdrop-filter: none; }
+html[data-quality="hd"] .char-layer__idle, html[data-quality="hd"] .char-layer__media { animation-duration: 12s; }
