@@ -1,17 +1,53 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { localizedPath } from '../../lib/localized-path';
-import { getPublishedProjects } from '../../data/catalog';
+import { getPublishedProjects, type ProjectBlock } from '../../data/catalog';
 const locale = Astro.url.pathname.startsWith('/vi/') || Astro.url.searchParams.get('lang') === 'vi' ? 'vi' : 'en';
+const vi = locale === 'vi';
 const href = (path: string) => localizedPath(path, locale);
 export async function getStaticPaths() {
   const items = await getPublishedProjects();
-  return items.map((project) => ({ params: { slug: project.slug }, props: { project } }));
+  return items.map((project, i) => ({ params: { slug: project.slug }, props: { project, prev: items[i - 1] ?? null, next: items[i + 1] ?? null } }));
 }
-const { project } = Astro.props;
+const { project, prev, next } = Astro.props;
+const title = (vi && project.titleVi) || project.title;
+const summary = (vi && project.summaryVi) || project.summary;
+const intro = ((vi && project.introVi) || project.introEn || '').split(/\n{2,}/).filter(Boolean);
+const facts = [
+  { k: vi ? 'Lĩnh vực' : 'Category', v: project.category },
+  project.role && { k: vi ? 'Vai trò' : 'Role', v: project.role },
+  project.software?.length && { k: vi ? 'Phần mềm' : 'Software', v: project.software.join(' · ') },
+  project.year && { k: vi ? 'Năm' : 'Year', v: String(project.year) },
+].filter(Boolean) as { k: string; v: string }[];
+const blocks: ProjectBlock[] = project.blocks ?? [];
 ---
-<BaseLayout title={`${project.title} — @jiro`} description={project.summary} currentPath={`/work/${project.slug}`} ogImage={project.coverUrl}>
-  <section class="page-intro frame"><a href={href('/work')} class="eyebrow">← {locale === 'vi' ? 'Quay lại tác phẩm' : 'Back to selected work'}</a><h1 class="display">{project.title}</h1><p>{project.summary}</p></section>
-  <section class="frame"><figure class="project-image" style="aspect-ratio:1.8"><img src={project.coverUrl} alt={project.coverAlt} /></figure></section>
-  <section class="section frame"><div class="section-heading"><div><span class="eyebrow">{locale === 'vi' ? 'Ghi chú dự án' : 'Project notes'}</span><h2 class="display">{locale === 'vi' ? 'Khám phá chi tiết' : 'A closer look'}</h2></div><p>{project.category}{project.year ? ` · ${project.year}` : ''}</p></div><div class="empty-note"><h2 class="display" style="font-size:clamp(28px,5vw,50px)">{locale === 'vi' ? 'Câu chuyện sẽ sớm được bổ sung.' : 'More of this story is on its way.'}</h2><p>{locale === 'vi' ? 'Hình ảnh quy trình, thông tin dự án và phần breakdown sẽ được bổ sung.' : 'Process images, project details and available breakdowns will be added.'}</p></div></section>
+<BaseLayout title={`${title} — @jiro`} description={summary} currentPath={`/work/${project.slug}`} ogImage={project.coverUrl}>
+  <article class="project-page">
+    <header class="project-hero frame" data-reveal>
+      <a href={href('/work')} class="eyebrow">← {vi ? 'Tất cả dự án' : 'All projects'}</a>
+      <figure class="project-hero__media"><img src={project.coverUrl} alt={project.coverAlt} fetchpriority="high" /></figure>
+      <h1 class="display">{title}</h1>
+      <p class="project-hero__summary">{summary}</p>
+    </header>
+    <section class="project-facts frame" aria-label={vi ? 'Thông tin dự án' : 'Project facts'}>
+      <dl>{facts.map((f) => <div><dt>{f.k}</dt><dd>{f.v}</dd></div>)}</dl>
+    </section>
+    {intro.length > 0 && <section class="project-intro frame" data-reveal>{intro.map((para) => <p>{para}</p>)}</section>}
+    <div class="project-blocks frame">
+      {blocks.map((b) => {
+        if (b.type === 'image') return <figure class="pb pb--image" data-reveal><img src={b.src} alt={b.alt ?? ''} loading="lazy" />{b.caption && <figcaption>{b.caption}</figcaption>}</figure>;
+        if (b.type === 'pair') return <figure class="pb pb--pair" data-reveal><div>{b.items.slice(0, 2).map((i) => <img src={i.src} alt={i.alt ?? ''} loading="lazy" />)}</div>{b.caption && <figcaption>{b.caption}</figcaption>}</figure>;
+        if (b.type === 'video') return <figure class="pb pb--video" data-reveal><video src={b.src} poster={b.poster} controls playsinline preload="metadata"></video>{b.caption && <figcaption>{b.caption}</figcaption>}</figure>;
+        return <figure class="pb pb--process" data-reveal><figcaption class="pb__label">{vi ? 'Quy trình' : 'Process'}</figcaption><ol>{b.items.map((i) => <li><img src={i.src} alt={i.alt ?? i.label ?? ''} loading="lazy" />{i.label && <span>{i.label}</span>}</li>)}</ol></figure>;
+      })}
+    </div>
+    <section class="project-cta frame" data-reveal>
+      <div><span class="eyebrow">{vi ? 'Báo giá theo brief' : 'Quote after brief'}</span><h2 class="display">{vi ? 'Cần một nhân vật như thế này?' : 'Need a character like this?'}</h2></div>
+      <a class="button button--bright" href={href('/contact')}>{vi ? 'Gửi brief' : 'Send a brief'} <span class="arrow" aria-hidden="true">↗</span></a>
+    </section>
+    {(prev || next) && <nav class="project-pager frame" aria-label={vi ? 'Dự án khác' : 'More projects'}>
+      {prev ? <a href={href(`/work/${prev.slug}`)}>← {(vi && prev.titleVi) || prev.title}</a> : <span></span>}
+      {next ? <a href={href(`/work/${next.slug}`)}>{(vi && next.titleVi) || next.title} →</a> : <span></span>}
+    </nav>}
+  </article>
 </BaseLayout>

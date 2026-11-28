@@ -3,6 +3,13 @@
  * Phase 2 intentionally contains no invented project or pricing records.
  * Phase 3 replaces these empty reads with the published Supabase view.
  */
+/** One block of a project page, in the order the artist placed it. */
+export type ProjectBlock =
+  | { type: 'image'; src: string; alt?: string; caption?: string }
+  | { type: 'pair'; items: { src: string; alt?: string }[]; caption?: string }
+  | { type: 'video'; src: string; poster?: string; caption?: string }
+  | { type: 'process'; items: { src: string; alt?: string; label?: string }[] };
+
 export type Project = {
   slug: string;
   title: string;
@@ -12,6 +19,14 @@ export type Project = {
   coverAlt: string;
   year?: number;
   featured?: boolean;
+  /** Optional Vietnamese texts; English is used when they are missing. */
+  titleVi?: string;
+  summaryVi?: string;
+  role?: string;
+  software?: string[];
+  introEn?: string;
+  introVi?: string;
+  blocks?: ProjectBlock[];
 };
 
 export type Service = {
@@ -42,11 +57,13 @@ export const services: Service[] = [
   { slug: 'mmd-video', name: 'MMD Video', nameVi: 'Video MMD', summary: 'MikuMikuDance-style dance and motion videos with stage, camera and lighting, scoped to the brief.', summaryVi: 'Video MMD (MikuMikuDance) với vũ đạo, sân khấu, camera và ánh sáng, thực hiện theo brief.' },
 ];
 
+import published from './projects.json';
+
+/** Only projects the artist has approved belong in projects.json. It stays empty until real work is supplied. */
 export async function getPublishedProjects(): Promise<Project[]> {
-  // This is deliberately empty until the Phase 3 public Supabase query is wired.
-  return [];
+  return (published as Project[]).filter((p) => p && p.slug && p.title && p.coverUrl);
 }
 
-export async function getProjectBySlug(_slug: string): Promise<Project | undefined> {
-  return undefined;
+export async function getProjectBySlug(slug: string): Promise<Project | undefined> {
+  return (await getPublishedProjects()).find((p) => p.slug === slug);
 }

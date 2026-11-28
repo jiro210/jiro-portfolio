@@ -29,11 +29,12 @@ const orbit = ['/skills', '/gallery', '/contact'].includes(route) ? route.slice(
 const navItems = [
   { label: locale === 'vi' ? 'Kỹ năng' : 'Skills', href: '/skills' },
   { label: locale === 'vi' ? 'Thư viện' : 'Gallery', href: '/gallery' },
+  { label: locale === 'vi' ? 'Dự án' : 'Projects', href: '/work' },
   { label: locale === 'vi' ? 'Liên hệ' : 'Contact me', href: '/contact' },
 ];
 ---
 <!doctype html>
-<html lang={locale} data-orbit={orbit} data-scene={orbit}>
+<html lang={locale} data-orbit={orbit} data-scene={orbit} data-page={route.startsWith('/work') ? 'projects' : undefined}>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -66,7 +67,7 @@ const navItems = [
         </a>
         <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="primary-navigation"><span>{locale === 'vi' ? 'Điều hướng' : 'Menu'}</span><span aria-hidden="true">+</span></button>
         <div class="nav-links" id="primary-navigation">
-          <span class="nav-pill">{navItems.map((item) => <a href={localizedHref(item.href)} aria-current={route === item.href ? 'page' : undefined}>{item.label}</a>)}</span>
+          <span class="nav-pill">{navItems.map((item) => <a href={localizedHref(item.href)} aria-current={route === item.href || (item.href === '/work' && route.startsWith('/work/')) ? 'page' : undefined}>{item.label}</a>)}</span>
           <span class="nav-tools">
             <button type="button" class="motion-toggle" data-cosmic-motion aria-pressed="false" title={locale === 'vi' ? 'Bật hoặc tắt chuyển động vũ trụ' : 'Toggle space animations'}>{locale === 'vi' ? 'Hiệu ứng' : 'Effects'}</button>
             <button type="button" class="motion-toggle quality-toggle" data-quality-toggle title={locale === 'vi' ? 'Chất lượng hiển thị: HD / Full HD / Full' : 'Display quality: HD / Full HD / Full'}>Full</button>

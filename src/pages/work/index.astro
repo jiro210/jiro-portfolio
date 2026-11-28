@@ -18,11 +18,11 @@ const categoryVi: Record<string, string> = {
 };
 const projects = await getPublishedProjects();
 ---
-<BaseLayout title="Selected Work — @jiro" description="Explore @jiro’s selected 3D character, creature, hard-surface and visual world projects." currentPath="/work">
+<BaseLayout title="Projects — @jiro" description="Explore @jiro’s selected 3D character, creature, hard-surface and visual world projects." currentPath="/work">
   <section class="page-intro frame" data-motion-section="works" data-reveal>
     <span class="eyebrow">{locale === 'vi' ? 'Bộ sưu tập đang được tuyển chọn' : 'A collection in the making'}</span>
-    <h1 class="display">{locale === 'vi' ? <span class="fragment">Tác phẩm<br /><em style="color:var(--accent);font-weight:400">tiêu biểu.</em></span> : <span class="fragment">Selected<br /><em style="color:var(--accent);font-weight:400">work.</em></span>}</h1>
-    <p>{locale === 'vi' ? 'Nhân vật, vật thể và những thế giới tưởng tượng. Các dự án sẽ có hình ảnh và nội dung do @jiro chọn lọc.' : 'Characters, objects and imagined worlds. Project images and stories will be added as @jiro curates the collection.'}</p>
+    <h1 class="display">{locale === 'vi' ? <span class="fragment">Dự án<br /><em style="color:var(--accent);font-weight:400">tiêu biểu.</em></span> : <span class="fragment">Selected<br /><em style="color:var(--accent);font-weight:400">projects.</em></span>}</h1>
+    <p>{locale === 'vi' ? 'Mỗi dự án là một câu chuyện riêng: một nhân vật hoặc sản phẩm, kèm hình ảnh và ghi chú chỉ dành cho dự án đó. Nhiều ảnh lẻ hơn nằm ở Thư viện.' : 'Each project is its own story: one character or product, with images and notes about that project only. For many single images, see the Gallery.'}</p>
   </section>
   <section class="frame" aria-label={locale === 'vi' ? 'Tác phẩm portfolio' : 'Portfolio projects'}>
     {projects.length > 0 && <div class="filter-bar" role="group" aria-label={locale === 'vi' ? 'Lọc theo lĩnh vực' : 'Filter projects by category'}>
@@ -33,7 +33,7 @@ const projects = await getPublishedProjects();
     <div class="work-grid" id="project-grid" aria-live="polite">
       {projects.length ? projects.map((project) => <a class="project-card" href={href(`/work/${project.slug}`)} data-category={project.category} data-reveal="scale">
         <div class="project-image"><img src={project.coverUrl} alt={project.coverAlt} loading="lazy" /></div>
-        <div class="project-meta"><div><h2>{project.title}</h2><p>{locale === 'vi' ? categoryVi[project.category] ?? project.category : project.category}{project.year ? ` · ${project.year}` : ''}</p></div><span class="project-arrow" aria-hidden="true">↗</span></div>
+        <div class="project-meta"><div><h2>{(locale === 'vi' && project.titleVi) || project.title}</h2><p>{locale === 'vi' ? categoryVi[project.category] ?? project.category : project.category}{project.year ? ` · ${project.year}` : ''}</p></div><span class="project-arrow" aria-hidden="true">↗</span></div>
       </a>) : <div class="empty-note" data-reveal="scale"><span class="eyebrow">{locale === 'vi' ? 'Tác phẩm đang được chuẩn bị' : 'Preparing the collection'}</span><h2>{locale === 'vi' ? 'Tác phẩm chỉn chu cần thời gian.' : 'Good work takes time to share.'}</h2><p>{locale === 'vi' ? 'Gallery sẽ chỉ hiển thị dự án thật sau khi hình ảnh và nội dung sẵn sàng. Bạn có thể xem gallery hiện có trên Linktree hoặc trao đổi một dự án mới.' : 'The gallery will show finished projects once their imagery and stories are ready. Explore the existing Linktree gallery or discuss a new project.'}</p><div class="empty-actions"><a class="button" href="https://linktr.ee/jiro210" target="_blank" rel="noreferrer">{locale === 'vi' ? 'Mở Linktree' : 'Open Linktree'} <span class="arrow" aria-hidden="true">↗</span></a><a class="button button--bright" href={href('/contact')}>{locale === 'vi' ? 'Liên hệ @jiro' : 'Contact @jiro'} <span class="arrow" aria-hidden="true">↗</span></a></div></div>}
     </div>
   </section>
