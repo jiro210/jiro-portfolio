@@ -1,9 +1,0 @@
----
-import ProjectPage from '../../work/[slug].astro';
-import { getPublishedProjects } from '../../../data/catalog';
-export async function getStaticPaths() {
-  const items = await getPublishedProjects();
-  return items.map((project, i) => ({ params: { slug: project.slug }, props: { project, prev: items[i - 1] ?? null, next: items[i + 1] ?? null } }));
-}
----
-<ProjectPage {...Astro.props} />

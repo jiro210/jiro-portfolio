@@ -25,7 +25,7 @@ const canonical = siteUrl ? new URL(pagePath, siteUrl).toString() : undefined;
 const localizedHref = (href: string) => localizedPath(href, locale);
 const localeHref = localizedPath(pagePath, locale === 'vi' ? 'en' : 'vi');
 const route = pagePath.replace(/^\/vi(?=\/|$)/, '').replace(/\/$/, '');
-const orbit = ['/skills', '/gallery', '/contact'].includes(route) ? route.slice(1) : 'hero';
+const orbit = ['/skills', '/gallery', '/contact'].includes(route) ? route.slice(1) : route === '/work' ? 'work' : route.startsWith('/work/') ? 'project' : 'hero';
 const navItems = [
   { label: locale === 'vi' ? 'Kỹ năng' : 'Skills', href: '/skills' },
   { label: locale === 'vi' ? 'Thư viện' : 'Gallery', href: '/gallery' },
@@ -34,7 +34,7 @@ const navItems = [
 ];
 ---
 <!doctype html>
-<html lang={locale} data-orbit={orbit} data-scene={orbit} data-page={route.startsWith('/work') ? 'projects' : undefined}>
+<html lang={locale} data-orbit={orbit} data-scene={orbit}>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />

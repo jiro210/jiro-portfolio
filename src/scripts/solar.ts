@@ -16,6 +16,8 @@ export const SCENES: Record<string, SolarScene> = {
   hero: { moon: { x: -0.78, y: -0.58, r: 0.098, depth: .70 }, earth: { x: .37, y: -1.96, r: .88, depth: .16 }, jupiter: { x: .82, y: .52, r: .065, depth: .85 } },
   skills: { moon: { x: .78, y: .57, r: .073, depth: .80 }, earth: { x: .88, y: -.72, r: .11, depth: .69 }, jupiter: { x: -.99, y: -.12, r: .38, depth: .14 } },
   gallery: { moon: { x: .88, y: .73, r: .07, depth: .84 }, earth: { x: -.96, y: -.74, r: .65, depth: .23 }, jupiter: { x: .85, y: -.71, r: .052, depth: .91 } },
+  work: { moon: { x: -.9, y: .55, r: .085, depth: .78 }, earth: { x: .94, y: -.9, r: .46, depth: .3 }, jupiter: { x: -.97, y: -.62, r: .27, depth: .2 } },
+  project: { moon: { x: .9, y: .66, r: .06, depth: .86 }, earth: { x: -1.0, y: -1.0, r: .34, depth: .42 }, jupiter: { x: 1.0, y: -.8, r: .16, depth: .5 } },
   contact: { moon: { x: -.82, y: .32, r: .14, depth: .51 }, earth: { x: .51, y: -2.15, r: .91, depth: .22 }, jupiter: { x: .87, y: .62, r: .07, depth: .83 } },
 };
 
@@ -256,7 +258,7 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
       visitor.arc = planFlyby(destination, aspect, path.radius * 2, path.direction, path.lane);
     }
   }
-  const interactives: Partial<Record<string, BodyId>> = { skills: 'jupiter', gallery: 'earth', contact: 'moon' };
+  const interactives: Partial<Record<string, BodyId>> = { skills: 'jupiter', gallery: 'earth', work: 'jupiter', contact: 'moon' };
   let interactive: BodyId | undefined;
   const setScene = (name: string) => {
     interactive = interactives[name];

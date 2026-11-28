@@ -6,7 +6,7 @@ const locale = root.lang;
 const prefix = locale === 'vi' ? '/vi' : '';
 const normalizePath = (path: string) => path.replace(/\/$/, '') || '/';
 const home = normalizePath(prefix || '/');
-const supported = new Set([home, ...['skills', 'gallery', 'contact'].map((page) => `${prefix}/${page}`)]);
+const supported = new Set([home, ...['skills', 'gallery', 'work', 'contact'].map((page) => `${prefix}/${page}`)]);
 const enabled = supported.has(normalizePath(location.pathname)) && !location.search;
 const cache = new Map<string, Promise<Chapter>>();
 let active = normalizePath(location.pathname);

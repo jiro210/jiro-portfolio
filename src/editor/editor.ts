@@ -11,6 +11,7 @@ import { applyLayout, FONT_STACKS, locale } from '../scripts/layout-apply';
 import type { LayoutRuntime } from '../scripts/layout-runtime';
 import { characterPanel } from './panel-character';
 import { galleryPanel, moveGalleryTile } from './panel-gallery';
+import { pickProject, projectsPanel } from './panel-projects';
 import { resizeGalleryWithKey, startGalleryResize } from './gallery-resize';
 import { pickPrice, pickSkill, pickWork, pricingPanel, skillsPanel, spacePanel, worksPanel } from './panel-content';
 import { mountInbox } from './inbox';
@@ -23,7 +24,7 @@ import { localizedPath } from '../lib/localized-path';
 import { currentBody } from '../scripts/character-layers';
 import { musicSource } from '../scripts/site-audio';
 
-type Target = { kind: 'el'; id: string; el: HTMLElement } | { kind: 'char' } | { kind: 'work'; index: number } | { kind: 'gallery'; index: number } | { kind: 'price'; index: number } | { kind: 'space' } | { kind: 'skills' } | { kind: 'audio' };
+type Target = { kind: 'el'; id: string; el: HTMLElement } | { kind: 'char' } | { kind: 'work'; index: number } | { kind: 'gallery'; index: number } | { kind: 'projects'; index: number } | { kind: 'price'; index: number } | { kind: 'space' } | { kind: 'skills' } | { kind: 'audio' };
 
 export async function startEditor(rt: LayoutRuntime) {
   const route = location.pathname.replace(/^\/vi(?=\/|$)/, '').replace(/\/$/, '') || '/';
@@ -63,6 +64,7 @@ export async function startEditor(rt: LayoutRuntime) {
     select({ kind: 'gallery', index });
     setCollapsed(false);
   };
+  const selectProjects = (index = 0) => { select({ kind: 'projects', index }); setCollapsed(false); };
   const goTo = (page: string, id?: string) => {
     if (page === route) { if (id) document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' }); }
     else location.assign(editPage(page) + (id ? '#' + id : ''));
@@ -73,6 +75,9 @@ export async function startEditor(rt: LayoutRuntime) {
     route === '/gallery'
       ? button('Gallery', selectGallery, 'ed-chip is-on')
       : el('a', { href: editPage('/gallery'), class: 'ed-chip', text: 'Gallery' }),
+    route === '/work' || route.startsWith('/work/')
+      ? button(locale() === 'vi' ? 'Dự án' : 'Projects', () => selectProjects(Math.max(0, layout.projects.items.findIndex((x) => x.slug === route.split('/')[2]))), 'ed-chip is-on')
+      : el('a', { href: editPage('/work'), class: 'ed-chip', text: locale() === 'vi' ? 'Dự án' : 'Projects' }),
     saveBtn,
     button(locale() === 'vi' ? 'Nhạc nền' : 'Music', () => { setCollapsed(false); select({ kind: 'audio' }); }, 'ed-chip'),
     el('span', { class: 'ed-bar__pages' },
@@ -97,14 +102,14 @@ export async function startEditor(rt: LayoutRuntime) {
   toggle.addEventListener('click', () => setCollapsed(!document.documentElement.classList.contains('ed-collapsed')));
   let startCollapsed = false; try { startCollapsed = localStorage.getItem('jiro-editor-collapsed') === '1'; } catch { /* storage blocked */ }
   document.body.append(bar, side, box, toggle);
-  setCollapsed(route === '/gallery' ? false : startCollapsed);
+  setCollapsed(route === '/gallery' || route === '/work' || route.startsWith('/work/') ? false : startCollapsed);
 
   /* ── state helpers ── */
   const scene = () => document.documentElement.dataset.scene ?? 'hero';
   const ctx: Ctx = {
     rt, get layout() { return layout; }, status, scene,
     seedWorks: () => rt.legacyWorks ? clone(rt.legacyWorks) : readWorksFromDom(), seedPricing: () => readPricingFromDom(),
-    select: (t) => select(t.kind === 'work' || t.kind === 'price' || t.kind === 'gallery'
+    select: (t) => select(t.kind === 'work' || t.kind === 'price' || t.kind === 'gallery' || t.kind === 'projects'
       ? { kind: t.kind, index: t.index ?? 0 } : { kind: t.kind }),
     upload: (f, folder, p) => uploadMedia(f, folder, p),
     rerender: () => renderSide(),
@@ -150,14 +155,16 @@ export async function startEditor(rt: LayoutRuntime) {
     if (t?.kind === 'el') t.el.classList.add('ed-selected');
     if (t?.kind === 'work') pickWork(t.index);
     if (t?.kind === 'price') pickPrice(t.index);
+    if (t?.kind === 'projects') pickProject(t.index);
     renderSide(); positionBox();
   }
   const cardOf = (t: Target): HTMLElement | null => (t.kind === 'work' ? document.querySelector<HTMLElement>(`[data-wc-card][data-index="${t.index}"]`)
     : t.kind === 'price' ? document.querySelectorAll<HTMLElement>('.pricing-card')[t.index]
+    : t.kind === 'projects' ? document.querySelector<HTMLElement>(`.pcard[data-project-index="${t.index}"]`)
     : t.kind === 'gallery' ? document.querySelector<HTMLElement>(`[data-gallery-edit-index="${t.index}"]`) : null) ?? null;
   function positionBox() {
     if (!sel) return;
-    if (sel.kind === 'work' || sel.kind === 'price' || sel.kind === 'gallery') { document.querySelectorAll('.ed-selected').forEach((n) => n.classList.remove('ed-selected')); cardOf(sel)?.classList.add('ed-selected'); box.hidden = true; return; }
+    if (sel.kind === 'work' || sel.kind === 'price' || sel.kind === 'gallery' || sel.kind === 'projects') { document.querySelectorAll('.ed-selected').forEach((n) => n.classList.remove('ed-selected')); cardOf(sel)?.classList.add('ed-selected'); box.hidden = true; return; }
     if (sel.kind === 'space' || sel.kind === 'skills' || sel.kind === 'audio') { box.hidden = true; return; }
     const r = rectOf(sel); if (!r || (!r.width && !r.height)) { box.hidden = true; return; }
     box.hidden = false;
@@ -176,6 +183,8 @@ export async function startEditor(rt: LayoutRuntime) {
     const tile = (target as HTMLElement | null)?.closest?.<HTMLElement>('[data-gallery-edit-index]');
     if (tile) return { kind: 'gallery', index: Number(tile.dataset.galleryEditIndex) };
     const e = (target as HTMLElement | null)?.closest?.('[data-edit]') as HTMLElement | null;
+    const pcard = (target as HTMLElement | null)?.closest?.<HTMLElement>('.pcard[data-project-index]');
+    if (pcard) return { kind: 'projects', index: Number(pcard.dataset.projectIndex) };
     const wc = (target as HTMLElement | null)?.closest?.('[data-wc-card]') as HTMLElement | null;
     if (wc) return { kind: 'work', index: wc.dataset.sample === 'true' ? 0 : Number(wc.dataset.index ?? 0) };
     const pc = (target as HTMLElement | null)?.closest?.('.pricing-card') as HTMLElement | null;
@@ -413,6 +422,7 @@ export async function startEditor(rt: LayoutRuntime) {
       };
       group('Media and content', [
         ...(route === '/' ? [button('Works', () => select({ kind: 'work', index: 0 }))] : []),
+        route === '/work' ? button('Projects', () => selectProjects()) : el('a', { class: 'ed-btn', href: editPage('/work'), text: 'Projects' }),
         route === '/gallery' ? button('Gallery', selectGallery) : el('a', { class: 'ed-btn', href: editPage('/gallery'), text: 'Gallery' }),
         button('Skills and tools', () => select({ kind: 'skills' })),
         ...(route === '/' ? [
@@ -434,9 +444,9 @@ export async function startEditor(rt: LayoutRuntime) {
       }
       side.append(index);
     } else {
-      const title = sel.kind === 'el' ? (sel.el.dataset.editLabel ?? sel.id) : { char: 'Character', work: 'Works', gallery: 'Gallery', price: 'Services & pricing', space: 'Space background', skills: 'Skills', audio: locale() === 'vi' ? 'Nhạc nền' : 'Music' }[sel.kind];
+      const title = sel.kind === 'el' ? (sel.el.dataset.editLabel ?? sel.id) : { char: 'Character', work: 'Works', gallery: 'Gallery', projects: locale() === 'vi' ? 'Dự án' : 'Projects', price: 'Services & pricing', space: 'Space background', skills: 'Skills', audio: locale() === 'vi' ? 'Nhạc nền' : 'Music' }[sel.kind];
       side.append(el('div', { class: 'ed-side__head' }, el('b', { text: title }), button('✕', () => select(null), 'ed-mini')));
-      side.append(sel.kind === 'audio' ? musicPanel() : sel.kind === 'gallery' ? galleryPanel(ctx, sel.index)
+      side.append(sel.kind === 'audio' ? musicPanel() : sel.kind === 'gallery' ? galleryPanel(ctx, sel.index) : sel.kind === 'projects' ? projectsPanel(ctx)
         : sel.kind === 'el' ? textInspector(sel) : sel.kind === 'char' ? characterPanel(ctx) : sel.kind === 'work' ? worksPanel(ctx) : sel.kind === 'price' ? pricingPanel(ctx) : sel.kind === 'skills' ? skillsPanel(ctx) : spacePanel(ctx));
     }
     side.scrollTop = keep;
@@ -446,6 +456,7 @@ export async function startEditor(rt: LayoutRuntime) {
   new MutationObserver(() => { if (scene() !== lastScene) { lastScene = scene(); if (sel?.kind === 'char' && !side.contains(document.activeElement)) renderSide(); } }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-scene'] });
 
   if (route === '/gallery') selectGallery();
+  else if (route === '/work' || route.startsWith('/work/')) selectProjects(Math.max(0, layout.projects.items.findIndex((x) => x.slug === route.split('/')[2])));
   else if (new URLSearchParams(location.search).get('tab') === 'music') { setCollapsed(false); select({ kind: 'audio' }); }
   else renderSide();
   refreshBar();

@@ -33,6 +33,51 @@ export const defaultSkills = (): SkillItem[] => [
   { id: 'blender', name: 'Blender', category: '3D modeling · animation · rendering', categoryVi: 'Dựng hình · animation · render', level: null },
   { id: 'mmd', name: 'MMD', category: 'Dance & motion video', categoryVi: 'Video vũ đạo & chuyển động', level: null },
 ];
+/** One block of a project page (Behance / ArtStation style): pictures, videos and text in the order the artist placed them. */
+export type ProjectBlock =
+  | { type: 'image'; url: string; caption?: string }
+  | { type: 'video'; url: string; poster?: string; caption?: string }
+  | { type: 'text'; text: string; textVi?: string };
+export const TITLE_FX = ['none', 'rise', 'fade', 'blur', 'letters', 'glow', 'reveal'] as const;
+export type TitleFx = typeof TITLE_FX[number];
+export type ProjectItem = {
+  id: string; slug: string;
+  title: string; titleVi?: string; titleFx: TitleFx;
+  summary: string; summaryVi?: string;
+  cover: string; coverVideo?: string;
+  tags: string[]; category?: string; role?: string; software?: string[]; year?: number;
+  blocks: ProjectBlock[];
+  published: boolean;
+};
+export const slugify = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'project';
+function normalizeProjects(raw: unknown): ProjectItem[] {
+  if (!Array.isArray(raw)) return [];
+  const used = new Set<string>();
+  return raw.filter((x: any) => x && typeof x === 'object' && typeof x.title === 'string').map((x: any, i) => {
+    let slug = slugify(String(x.slug || x.title)); if (slug === 'view') slug = 'view-project';
+    while (used.has(slug)) slug += '-2';
+    used.add(slug);
+    const url = (v: unknown) => { const u = typeof v === 'string' ? normalizeUrl(v) : ''; return u && !u.toLowerCase().startsWith('mailto:') ? u : ''; };
+    const blocks: ProjectBlock[] = (Array.isArray(x.blocks) ? x.blocks : []).flatMap((b: any): ProjectBlock[] => {
+      if (b?.type === 'text' && typeof b.text === 'string') return [{ type: 'text', text: b.text, textVi: typeof b.textVi === 'string' ? b.textVi : undefined }];
+      if ((b?.type === 'image' || b?.type === 'video') && url(b.url)) return [b.type === 'image'
+        ? { type: 'image', url: url(b.url), caption: typeof b.caption === 'string' ? b.caption : undefined }
+        : { type: 'video', url: url(b.url), poster: url(b.poster) || undefined, caption: typeof b.caption === 'string' ? b.caption : undefined }];
+      return [];
+    });
+    return {
+      id: String(x.id ?? `project-${i}`), slug, title: String(x.title), titleVi: typeof x.titleVi === 'string' && x.titleVi ? x.titleVi : undefined,
+      titleFx: (TITLE_FX as readonly string[]).includes(x.titleFx) ? x.titleFx : 'rise',
+      summary: String(x.summary ?? ''), summaryVi: typeof x.summaryVi === 'string' && x.summaryVi ? x.summaryVi : undefined,
+      cover: url(x.cover), coverVideo: url(x.coverVideo) || undefined,
+      tags: Array.isArray(x.tags) ? x.tags.map((t: unknown) => String(t).trim()).filter(Boolean).slice(0, 12) : [],
+      category: typeof x.category === 'string' && x.category ? x.category : undefined, role: typeof x.role === 'string' && x.role ? x.role : undefined,
+      software: Array.isArray(x.software) ? x.software.map((t: unknown) => String(t).trim()).filter(Boolean).slice(0, 12) : undefined,
+      year: typeof x.year === 'number' && Number.isFinite(x.year) ? x.year : undefined,
+      blocks, published: x.published === true,
+    };
+  });
+}
 export type Collection = { id: string; name: string };
 export const GALLERY_COLLECTION_ID = 'illustration';
 
@@ -82,6 +127,7 @@ export type Layout = {
   mobile: Geo;                     // the phone layout (screens < 900 px wide); the fields below are the desktop layout
   motion: CharMotion;              // does the character react to the mouse / wave while scrolling? (default: stands still)
   skills: { items: SkillItem[] | null };   // null = built-in starter list
+  projects: { items: ProjectItem[] };      // the Projects page: one story per character / product; only `published` ones are public
   works: { items: WorkItem[] | null; collections: Collection[] };      // null = not customised yet (legacy `works` setting / samples are used)
   pricing: { items: PriceItem[] | null };   // null = built-in four service cards
   cosmos: { comets: CometCfg };
@@ -103,7 +149,7 @@ export const SECTIONS: { id: string; label: string }[] = [
 ];
 export const defaultFx = (): Fx => ({ enter: 'none', exit: 'none', edge: 40, shape: 'classic', duration: 820, distance: 72 });
 export const emptyLayout = (): Layout => ({
-  mobile: emptyGeo(), motion: { mouse: false, scroll: true, breathe: true, strength: 1, pageSpeed: 1 }, skills: { items: null }, works: { items: null, collections: defaultCollections() }, pricing: { items: null }, cosmos: { comets: defaultComets() },
+  mobile: emptyGeo(), motion: { mouse: false, scroll: true, breathe: true, strength: 1, pageSpeed: 1 }, skills: { items: null }, projects: { items: [] }, works: { items: null, collections: defaultCollections() }, pricing: { items: null }, cosmos: { comets: defaultComets() },
   elements: {}, character: {}, fade: {}, docs: { cv: '', portfolio: '' }, audio: { src: '', volume: .28 }, galleryLayout: 'mosaic',
   galleryFrames: { desktop: {}, mobile: {} },
   hero2d: { rig: emptyPortraitRig(), media: {}, fx: {}, auto: {}, script: { ts: '', js: '' } },
@@ -116,6 +162,7 @@ export function normalizeLayout(raw: any): Layout {
     mobile: { elements: m.elements ?? {}, character: m.character ?? {}, fade: m.fade && typeof m.fade === 'object' ? m.fade : {} },
     motion: { mouse: l.motion?.mouse === true, scroll: l.motion?.scroll !== false, breathe: l.motion?.breathe !== false, strength: typeof l.motion?.strength === 'number' ? l.motion.strength : 1, pageSpeed: typeof l.motion?.pageSpeed === 'number' ? Math.min(2.5, Math.max(0.5, l.motion.pageSpeed)) : 1 },
     skills: { items: Array.isArray(l.skills?.items) ? l.skills.items.filter((x: any) => x && typeof x.name === 'string').map((x: any, i: number) => ({ id: String(x.id ?? `skill-${i}`), name: String(x.name), category: String(x.category ?? ''), categoryVi: x.categoryVi ? String(x.categoryVi) : undefined, level: typeof x.level === 'number' ? Math.max(0, Math.min(100, x.level)) : null, note: x.note ? String(x.note) : undefined, noteVi: x.noteVi ? String(x.noteVi) : undefined, icon: typeof x.icon === 'string' ? x.icon : undefined })) : null },
+    projects: { items: normalizeProjects(l.projects?.items) },
     works: { items: Array.isArray(l.works?.items) ? sortGalleryUploads(l.works.items) : null, collections: normalizeCollections(l.works?.collections) }, pricing: { items: Array.isArray(l.pricing?.items) ? l.pricing.items : null },
     cosmos: { comets: { ...defaultComets(), ...(l.cosmos?.comets ?? {}) } },
     audio: { src: typeof l.audio?.src === 'string' ? l.audio.src : '', volume: Number.isFinite(l.audio?.volume) ? Math.min(1, Math.max(0, l.audio.volume)) : .28 },
