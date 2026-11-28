@@ -15,8 +15,8 @@ export function bindPlanetDrag(solar: Solar) {
     if (!drag) { root.classList.toggle('planet-grab', !!hit(event)); return; }
     if (drag.id !== event.pointerId) return;
     const elapsed = Math.max(8, event.timeStamp - drag.time);
-    // dragging right must carry the surface to the right (the texture runs the other way, hence the minus)
-    const angle = -(event.clientX - drag.x) * .012;
+    // dragging right must carry the surface to the right; the Earth texture runs the other way round, so only it is flipped
+    const angle = (drag.planet === 'earth' ? -1 : 1) * (event.clientX - drag.x) * .012;
     solar.turnPlanet(drag.planet, angle);
     drag.velocity = drag.velocity * .45 + (angle / elapsed * 1000) * .55;
     drag.x = event.clientX; drag.time = event.timeStamp;
