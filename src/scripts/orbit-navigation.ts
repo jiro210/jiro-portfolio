@@ -197,7 +197,23 @@ if (!editing && chapters.length) {
   // Phones: a long chapter (Quote, Commission, About…) stops at its end / start. The browser would otherwise carry the same swipe straight
   // into the next chapter, so the scroll position is held at the boundary until a NEW swipe starts (which then moves to the next page).
   let hold: { min: number | null; max: number | null } | null = null;
+  let frozen = false;
+  /** Momentum scrolling is stopped ONCE at the boundary (overflow hidden), instead of fighting every frame with scrollTo, which made the stop judder. */
+  const freeze = (at: number) => {
+    if (frozen) return;
+    frozen = true;
+    scrollTo({ top: at, behavior: 'instant' });
+    root.style.overflowY = 'hidden';
+    document.body.style.overflowY = 'hidden';
+  };
+  const thaw = () => {
+    if (!frozen) return;
+    frozen = false;
+    root.style.overflowY = '';
+    document.body.style.overflowY = '';
+  };
   addEventListener('touchstart', (event) => {
+    thaw();
     hold = null;
     if (event.touches.length !== 1 || page !== 'hero' || ignore(event.target)) return;
     const c = chapters.find((ch) => { const r = ch.getBoundingClientRect(); return r.top <= innerHeight * .44 && r.bottom > innerHeight * .44; });
@@ -208,13 +224,13 @@ if (!editing && chapters.length) {
     hold = { max: r.bottom <= innerHeight + 40 ? null : bottom, min: r.top >= -50 ? null : top };
   }, { passive: true });
   addEventListener('scroll', () => {
-    if (!hold || locked || stopMotion) return;
-    if (hold.max !== null && scrollY > hold.max + 1) scrollTo({ top: hold.max, behavior: 'instant' });
-    else if (hold.min !== null && scrollY < hold.min - 1) scrollTo({ top: hold.min, behavior: 'instant' });
+    if (!hold || locked || stopMotion || frozen) return;
+    if (hold.max !== null && scrollY > hold.max + 1) freeze(hold.max);
+    else if (hold.min !== null && scrollY < hold.min - 1) freeze(hold.min);
   }, { passive: true });
-  addEventListener('wheel', () => { hold = null; }, { passive: true });
-  addEventListener('keydown', () => { hold = null; });
-  addEventListener('portfolio:chapter', () => { hold = null; });
+  addEventListener('wheel', () => { hold = null; thaw(); }, { passive: true });
+  addEventListener('keydown', () => { hold = null; thaw(); });
+  addEventListener('portfolio:chapter', () => { hold = null; thaw(); });
   const resetGesture = () => { gesture = null; };
   addEventListener('touchend', resetGesture, { passive: true });
   addEventListener('touchcancel', resetGesture, { passive: true });
