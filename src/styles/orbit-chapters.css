@@ -268,3 +268,8 @@ html[data-orbit="project"] .site-footer { position: relative; z-index: 1; }
 @keyframes pv-reveal { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
 @media (prefers-reduced-motion: reduce) { .pv-title, .pv-title span { animation: none !important; } }
 @media (max-width: 700px) { .pv-back { justify-self: center; } }
+
+/* About: the title, text and CV / Portfolio buttons sit on the vertical middle of the screen (desktop and tablet) */
+@media (min-width: 761px) {
+  .scene-chapter--character .full-body-section__copy { top: 0; height: 100svh; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; }
+}
