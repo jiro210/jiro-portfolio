@@ -17,7 +17,8 @@ export type Fx = {
 };
 export type ItemFx = Pick<Fx, 'enter' | 'exit' | 'duration' | 'distance'>;
 /** One 2D slot: picture or video, with its own transition (how it appears / disappears). */
-export type MediaItem = { url: string; type: 'image' | 'video'; label?: string; fx?: Partial<ItemFx>; key?: { color: string; tol: number; soft: number } };
+import type { Lite } from '../scripts/video-lite';
+export type MediaItem = { url: string; type: 'image' | 'video'; label?: string; lite?: Lite; fx?: Partial<ItemFx>; key?: { color: string; tol: number; soft: number } };
 export type Crop = { t: number; r: number; b: number; l: number };   // percent cut from each edge of the frame
 export type Placement = { x?: number; y?: number; scale?: number; rot?: number; crop?: Partial<Crop> };
 /** Character fades out while this page scrolls away: percentages of the page scrolled. */
@@ -36,7 +37,7 @@ export const defaultSkills = (): SkillItem[] => [
 /** One block of a project page (Behance / ArtStation style): pictures, videos and text in the order the artist placed them. */
 export type ProjectBlock =
   | { type: 'image'; url: string; caption?: string }
-  | { type: 'video'; url: string; poster?: string; caption?: string }
+  | { type: 'video'; url: string; poster?: string; caption?: string; lite?: Lite }
   | { type: 'text'; text: string; textVi?: string };
 export const TITLE_FX = ['none', 'rise', 'fade', 'blur', 'letters', 'glow', 'reveal'] as const;
 export type TitleFx = typeof TITLE_FX[number];
@@ -44,7 +45,7 @@ export type ProjectItem = {
   id: string; slug: string;
   title: string; titleVi?: string; titleFx: TitleFx;
   summary: string; summaryVi?: string;
-  cover: string; coverVideo?: string;
+  cover: string; coverVideo?: string; coverVideoLite?: Lite;
   tags: string[]; category?: string; role?: string; software?: string[]; year?: number;
   blocks: ProjectBlock[];
   published: boolean;
@@ -58,18 +59,19 @@ function normalizeProjects(raw: unknown): ProjectItem[] {
     while (used.has(slug)) slug += '-2';
     used.add(slug);
     const url = (v: unknown) => { const u = typeof v === 'string' ? normalizeUrl(v) : ''; return u && !u.toLowerCase().startsWith('mailto:') ? u : ''; };
+    const lite = (v: any): Lite | undefined => { const o = { hd: url(v?.hd) || undefined, fhd: url(v?.fhd) || undefined }; return o.hd || o.fhd ? o : undefined; };
     const blocks: ProjectBlock[] = (Array.isArray(x.blocks) ? x.blocks : []).flatMap((b: any): ProjectBlock[] => {
       if (b?.type === 'text' && typeof b.text === 'string') return [{ type: 'text', text: b.text, textVi: typeof b.textVi === 'string' ? b.textVi : undefined }];
       if ((b?.type === 'image' || b?.type === 'video') && url(b.url)) return [b.type === 'image'
         ? { type: 'image', url: url(b.url), caption: typeof b.caption === 'string' ? b.caption : undefined }
-        : { type: 'video', url: url(b.url), poster: url(b.poster) || undefined, caption: typeof b.caption === 'string' ? b.caption : undefined }];
+        : { type: 'video', url: url(b.url), poster: url(b.poster) || undefined, caption: typeof b.caption === 'string' ? b.caption : undefined, lite: lite(b.lite) }];
       return [];
     });
     return {
       id: String(x.id ?? `project-${i}`), slug, title: String(x.title), titleVi: typeof x.titleVi === 'string' && x.titleVi ? x.titleVi : undefined,
       titleFx: (TITLE_FX as readonly string[]).includes(x.titleFx) ? x.titleFx : 'rise',
       summary: String(x.summary ?? ''), summaryVi: typeof x.summaryVi === 'string' && x.summaryVi ? x.summaryVi : undefined,
-      cover: url(x.cover), coverVideo: url(x.coverVideo) || undefined,
+      cover: url(x.cover), coverVideo: url(x.coverVideo) || undefined, coverVideoLite: lite(x.coverVideoLite),
       tags: Array.isArray(x.tags) ? x.tags.map((t: unknown) => String(t).trim()).filter(Boolean).slice(0, 12) : [],
       category: typeof x.category === 'string' && x.category ? x.category : undefined, role: typeof x.role === 'string' && x.role ? x.role : undefined,
       software: Array.isArray(x.software) ? x.software.map((t: unknown) => String(t).trim()).filter(Boolean).slice(0, 12) : undefined,

@@ -4,6 +4,7 @@
  * Only published projects are shown to visitors; while the owner is editing, hidden ones are shown too (marked).
  */
 import { TITLE_FX, type ProjectItem } from '../lib/layout';
+import { pickVideo } from './video-lite';
 
 const vi = () => document.documentElement.lang === 'vi';
 const prefix = () => (vi() ? '/vi' : '');
@@ -105,7 +106,7 @@ function card(p: ProjectItem, index: number) {
     media.append(img);
   } else if (p.coverVideo) {
     const v = document.createElement('video');
-    v.src = p.coverVideo; v.muted = true; v.loop = true; v.autoplay = true; v.playsInline = true; v.preload = 'metadata';
+    v.src = pickVideo(p.coverVideo, p.coverVideoLite); v.muted = true; v.loop = true; v.autoplay = true; v.playsInline = true; v.preload = 'metadata';
     media.append(v);
   }
   const cap = document.createElement('span');
@@ -188,7 +189,7 @@ function drawView() {
     }
     const f = document.createElement('figure');
     if (b.type === 'image') { const img = document.createElement('img'); img.src = b.url; img.alt = b.caption ?? ''; img.loading = 'lazy'; img.decoding = 'async'; f.append(img); }
-    else { const v = document.createElement('video'); v.src = b.url; if (b.poster) v.poster = b.poster; v.controls = true; v.playsInline = true; v.preload = 'metadata'; f.append(v); }
+    else { const v = document.createElement('video'); v.src = pickVideo(b.url, b.lite); if (b.poster) v.poster = b.poster; v.controls = true; v.playsInline = true; v.preload = 'metadata'; f.append(v); }
     if (b.caption) { const c = document.createElement('figcaption'); c.textContent = b.caption; f.append(c); }
     blocks.append(f);
   }

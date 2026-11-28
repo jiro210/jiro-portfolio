@@ -6,6 +6,7 @@ import { codeBox } from './code-box';
 import { SHAPES, shapeIcon } from '../lib/shape-mask';
 import { applyKey, createKeyedVideo, hexToRgb, loadBitmap, rgbToHex, type Key } from '../lib/chroma';
 import { el } from './dom';
+import { liteVideoBox } from './lite-video';
 import { button, checkField, colorField, dropZone, group, hint, numField, rangeField, selectField } from './fields';
 
 let mediaSection = '';
@@ -126,6 +127,7 @@ function hero2d(ctx: Ctx) {
       }),
       hint('The first slot is shown first. With several slots, pick one with 👁, set a slideshow below, or switch them with the code box.')),
     cur ? removeBackground(ctx, sec, idx) : null,
+    cur && cur.type === 'video' && !cur.key ? group('Video quality (HD / Full HD copies)', {}, liteVideoBox(ctx, { url: cur.url, folder: 'hero', get: () => cur.lite, set: (lite) => ctx.commit((l) => { const m = l.hero2d.media[sec][idx]; if (lite) m.lite = lite; else delete m.lite; }) })) : null,
     group('Transition', { open: true },
       cur ? el('div', {},
         hint(`Slot ${idx + 1}: how this picture arrives and leaves. Choose an effect and it plays right away on the page.`),

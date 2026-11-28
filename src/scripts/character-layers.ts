@@ -3,6 +3,7 @@
  * with the scroll); a layer fades in while its page covers the screen and fades out as the page leaves.
  * Each layer breathes and sways a little (pure CSS transform animation).
  */
+import { pickVideo } from './video-lite';
 import { geoOf, isDesktop, SECTIONS, SECTION_IDS, type Layout, type MediaItem } from '../lib/layout';
 import { mountPortraitRig } from './portrait-rig';
 import { createKeyedVideo } from '../lib/chroma';
@@ -108,7 +109,7 @@ function makeMedia(item: MediaItem, id: string): HTMLElement {
   }
   if (item.type === 'video') {
     const v = document.createElement('video');
-    v.className = 'char-layer__media'; v.muted = true; v.loop = true; v.playsInline = true; v.preload = id === 'hero' ? 'metadata' : 'none'; v.src = item.url;
+    v.className = 'char-layer__media'; v.muted = true; v.loop = true; v.playsInline = true; v.preload = id === 'hero' ? 'metadata' : 'none'; v.src = pickVideo(item.url, item.lite);
     v.setAttribute('aria-hidden', 'true');
     return v;
   }
@@ -158,7 +159,7 @@ const previews = new WeakMap<Element, Animation[]>();
 export function setLayerMedia(id: string, item: MediaItem | undefined, animate: boolean) {
   const slot = slots[id]; if (!slot) return;
   const url = item?.url ?? '';
-  const sig = url + (item?.key ? JSON.stringify(item.key) : '');
+  const sig = url + (item?.key ? JSON.stringify(item.key) : '') + (item?.lite ? JSON.stringify(item.lite) : '');
   if (sig === slot.sig) { slot.item = item; return; }
   slot.sig = sig;
   const old = slot.el, oldItem = slot.item;

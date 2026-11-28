@@ -5,6 +5,7 @@ import { applyTitleFx } from '../scripts/projects-render';
 import { locale } from '../scripts/layout-apply';
 import type { Ctx } from './ctx';
 import { el } from './dom';
+import { liteVideoBox } from './lite-video';
 import { button, checkField, dropZone, hint, numField, section, selectField, textArea, textField } from './fields';
 
 const FX_LABELS: Record<TitleFx, [string, string]> = {
@@ -62,7 +63,8 @@ export function projectsPanel(ctx: Ctx): HTMLElement {
         ctx.status(t('Cover added. Save to publish.', 'Đã thêm ảnh bìa. Bấm Save để xuất bản.')); ctx.rerender();
       } catch (e) { ctx.status((e as Error).message, true); }
     } }),
-    p.cover || p.coverVideo ? button(t('Remove cover', 'Gỡ ảnh bìa'), () => { edit('cover', (it) => { it.cover = ''; it.coverVideo = undefined; }); ctx.rerender(); }) : null));
+    p.coverVideo && !p.cover ? liteVideoBox(ctx, { url: p.coverVideo, folder: 'projects', get: () => p.coverVideoLite, set: (lite) => edit('coverlite', (it) => { it.coverVideoLite = lite; }) }) : null,
+    p.cover || p.coverVideo ? button(t('Remove cover', 'Gỡ ảnh bìa'), () => { edit('cover', (it) => { it.cover = ''; it.coverVideo = undefined; it.coverVideoLite = undefined; }); ctx.rerender(); }) : null));
 
   /* title + effect */
   const demo = el('h3', { class: 'pv-title', style: 'font-size:34px;text-align:center;margin:6px 0 10px;min-height:1.2em' });
@@ -103,6 +105,7 @@ export function projectsPanel(ctx: Ctx): HTMLElement {
       textArea(b.textVi ?? '', (v) => setBlock('textvi', (blk) => { if (blk.type === 'text') blk.textVi = v || undefined; }), { rows: 4, placeholder: 'VI' }));
     return el('div', { class: 'ed-block' }, head,
       b.type === 'image' ? el('img', { class: 'ed-gallery__preview', src: b.url, alt: '' }) : el('video', { class: 'ed-gallery__preview', src: b.url, muted: true, controls: true, preload: 'metadata' }),
+      b.type === 'video' ? liteVideoBox(ctx, { url: b.url, folder: 'projects', get: () => b.lite, set: (lite) => setBlock('lite', (blk) => { if (blk.type === 'video') blk.lite = lite; }) }) : null,
       textField(t('Caption', 'Chú thích'), b.caption ?? '', (v) => setBlock('cap', (blk) => { if (blk.type !== 'text') blk.caption = v || undefined; }), { max: 200 }));
   };
   const addFiles = async (files: File[]) => {
