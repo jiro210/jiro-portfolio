@@ -42,11 +42,10 @@ export function createGravityCursor() {
   let armed = true;
   let previous: Point | null = null;
   let lastEdge = -1;
-  /** After an ejection the arrow stays where it landed; it only glides back to the real pointer once the mouse moves again. */
-  let settled: { pointer: Point; at: Point } | null = null;
-  let glideUntil = 0;
+  /** After an ejection the arrow keeps moving from where it landed (the real pointer is still inside the hole). The gap closes slowly with the distance the mouse travels, so the arrow never jumps back to the hole. */
+  let drift: { offset: Point; last: Point } | null = null;
   return {
-    cancel() { flight = null; armed = false; previous = null; settled = null; },
+    cancel() { flight = null; armed = false; previous = null; drift = null; },
     step(now: number, pointer: Point, velocity: Point, rendered: Point, enabled: boolean, surface: boolean) {
       const well = readGravityWell();
       const dx = well.x - pointer.x, dy = well.y - pointer.y;
@@ -56,13 +55,19 @@ export function createGravityCursor() {
       if (!enabled || !well.radius || well.y + well.radius < 0) {
         flight = null;
         previous = null;
-        settled = null;
+        drift = null;
         return plain(pointer);
       }
-      if (settled && !flight) {
-        if (!surface) settled = null;                                   // over a button or link the arrow must be on the real pointer
-        else if (Math.hypot(pointer.x - settled.pointer.x, pointer.y - settled.pointer.y) <= 2) return { ...plain(pointer), ...settled.at, follow: 1, keepTicking: false };
-        else { settled = null; glideUntil = now + 520; }                 // the mouse moved: glide from the landing spot to the pointer
+      if (drift && !flight) {
+        if (!surface) drift = null;                                       // over a button or link the arrow must sit on the real pointer
+        else {
+          const travelled = Math.hypot(pointer.x - drift.last.x, pointer.y - drift.last.y);
+          drift.last = { ...pointer };
+          const keep = Math.exp(-travelled / 700);
+          drift.offset = { x: drift.offset.x * keep, y: drift.offset.y * keep };
+          if (Math.hypot(drift.offset.x, drift.offset.y) < 1.5) drift = null;
+          else return { ...plain(pointer), x: clamp(pointer.x + drift.offset.x, 0, innerWidth), y: clamp(pointer.y + drift.offset.y, 0, innerHeight), follow: .3, keepTicking: false };
+        }
       }
 
       // Velocity increases toward the disk and damps during the escape.
@@ -120,10 +125,10 @@ export function createGravityCursor() {
           scale: 1, rotate: 0, alpha: 1 };
         flight = null;
         armed = near > rearmDistance;
-        settled = { pointer: { ...pointer }, at: { ...landing } };
+        drift = { offset: { x: landing.x - pointer.x, y: landing.y - pointer.y }, last: { ...pointer } };
         return { ...plain(pointer), ...landing, follow: 1, keepTicking: false };
       }
-      if (!surface || !armed || !proximity) return { ...plain(pointer), follow: now < glideUntil ? .1 : 1 };
+      if (!surface || !armed || !proximity) return { ...plain(pointer), follow: 1 };
       const wobble = 8 * proximity * proximity;
       return {
         x: aim.x + Math.sin(now * .047) * wobble,
