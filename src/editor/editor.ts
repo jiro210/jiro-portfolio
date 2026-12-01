@@ -12,6 +12,7 @@ import type { LayoutRuntime } from '../scripts/layout-runtime';
 import { characterPanel } from './panel-character';
 import { galleryPanel, moveGalleryTile } from './panel-gallery';
 import { pickProject, projectsPanel } from './panel-projects';
+import { storyPanel } from './panel-story';
 import { resizeGalleryWithKey, startGalleryResize } from './gallery-resize';
 import { pickPrice, pickSkill, pickWork, pricingPanel, skillsPanel, spacePanel, worksPanel } from './panel-content';
 import { mountInbox } from './inbox';
@@ -24,7 +25,7 @@ import { localizedPath } from '../lib/localized-path';
 import { currentBody } from '../scripts/character-layers';
 import { musicSource } from '../scripts/site-audio';
 
-type Target = { kind: 'el'; id: string; el: HTMLElement } | { kind: 'char' } | { kind: 'work'; index: number } | { kind: 'gallery'; index: number } | { kind: 'projects'; index: number } | { kind: 'price'; index: number } | { kind: 'space' } | { kind: 'skills' } | { kind: 'audio' };
+type Target = { kind: 'el'; id: string; el: HTMLElement } | { kind: 'char' } | { kind: 'work'; index: number } | { kind: 'gallery'; index: number } | { kind: 'projects'; index: number } | { kind: 'price'; index: number } | { kind: 'space' } | { kind: 'skills' } | { kind: 'audio' } | { kind: 'story' };
 
 export async function startEditor(rt: LayoutRuntime) {
   const route = location.pathname.replace(/^\/vi(?=\/|$)/, '').replace(/\/$/, '') || '/';
@@ -424,6 +425,7 @@ export async function startEditor(rt: LayoutRuntime) {
         ...(route === '/' ? [button('Works', () => select({ kind: 'work', index: 0 }))] : []),
         route === '/work' ? button('Projects', () => selectProjects()) : el('a', { class: 'ed-btn', href: editPage('/work'), text: 'Projects' }),
         route === '/gallery' ? button('Gallery', selectGallery) : el('a', { class: 'ed-btn', href: editPage('/gallery'), text: 'Gallery' }),
+        button(locale() === 'vi' ? 'Trang điện ảnh /story' : 'Cinematic page /story', () => { setCollapsed(false); select({ kind: 'story' }); }),
         button('Skills and tools', () => select({ kind: 'skills' })),
         ...(route === '/' ? [
           button('Hero character and 2D rig', () => { goTo('/', 'hero'); select({ kind: 'char' }); }),
@@ -444,9 +446,9 @@ export async function startEditor(rt: LayoutRuntime) {
       }
       side.append(index);
     } else {
-      const title = sel.kind === 'el' ? (sel.el.dataset.editLabel ?? sel.id) : { char: 'Character', work: 'Works', gallery: 'Gallery', projects: locale() === 'vi' ? 'Dự án' : 'Projects', price: 'Services & pricing', space: 'Space background', skills: 'Skills', audio: locale() === 'vi' ? 'Nhạc nền' : 'Music' }[sel.kind];
+      const title = sel.kind === 'el' ? (sel.el.dataset.editLabel ?? sel.id) : { char: 'Character', work: 'Works', gallery: 'Gallery', projects: locale() === 'vi' ? 'Dự án' : 'Projects', price: 'Services & pricing', space: 'Space background', skills: 'Skills', audio: locale() === 'vi' ? 'Nhạc nền' : 'Music', story: locale() === 'vi' ? 'Trang /story' : 'Story page' }[sel.kind];
       side.append(el('div', { class: 'ed-side__head' }, el('b', { text: title }), button('✕', () => select(null), 'ed-mini')));
-      side.append(sel.kind === 'audio' ? musicPanel() : sel.kind === 'gallery' ? galleryPanel(ctx, sel.index) : sel.kind === 'projects' ? projectsPanel(ctx)
+      side.append(sel.kind === 'audio' ? musicPanel() : sel.kind === 'gallery' ? galleryPanel(ctx, sel.index) : sel.kind === 'projects' ? projectsPanel(ctx) : sel.kind === 'story' ? storyPanel(ctx)
         : sel.kind === 'el' ? textInspector(sel) : sel.kind === 'char' ? characterPanel(ctx) : sel.kind === 'work' ? worksPanel(ctx) : sel.kind === 'price' ? pricingPanel(ctx) : sel.kind === 'skills' ? skillsPanel(ctx) : spacePanel(ctx));
     }
     side.scrollTop = keep;

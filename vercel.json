@@ -1,6 +1,12 @@
 {
   "rewrites": [
-    { "source": "/work/:slug", "destination": "/work/view/" },
-    { "source": "/vi/work/:slug", "destination": "/vi/work/view/" }
+    {
+      "source": "/work/:slug",
+      "destination": "/work/view/"
+    },
+    {
+      "source": "/vi/work/:slug",
+      "destination": "/vi/work/view/"
+    }
   ]
 }
