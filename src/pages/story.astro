@@ -25,7 +25,6 @@ const links = [
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#000000" />
-    <meta name="robots" content="noindex" />
     <link rel="preconnect" href={SUPABASE_URL} crossorigin="anonymous" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>@jiro — The Eye of the Cosmos</title>
@@ -37,7 +36,7 @@ const links = [
 
     <div class="story-hud">
       <header class="story-top">
-        <a class="story-brand" href={`${base}/`} title={t('Classic site', 'Trang cổ điển')}><i></i>JIRO <small>@jiro</small></a>
+        <a class="story-brand" href={`${base}/?classic=1`} title={t('Classic site', 'Trang cổ điển')}><i></i>JIRO <small>@jiro</small></a>
         <div class="story-top__r">
           <a href={`${base}/work/`}>{t('Projects', 'Dự án')}</a>
           <a href={`${base}/contact/`}>{t('Contact', 'Liên hệ')}</a>
@@ -77,7 +76,7 @@ const links = [
           <div class="story-cta">
             <button type="button" class="story-btn story-btn--bright" data-copy-mail>{t('Copy email', 'Sao chép email')}</button>
             <a class="story-btn" href={`${base}/contact/`}>{t('Send a brief', 'Gửi brief')} ↗</a>
-            <a class="story-btn" href={`${base}/#character`}>{t('About · CV', 'Giới thiệu · CV')}</a>
+            <a class="story-btn" href={`${base}/?classic=1#character`}>{t('About · CV', 'Giới thiệu · CV')}</a>
             <a class="story-btn" href={`${base}/work/`}>{t('Projects', 'Dự án')}</a>
           </div>
           <p class="story-mail"><a href="mailto:akatsukijiro04@gmail.com">akatsukijiro04@gmail.com</a> <span data-copied hidden>{t('Copied', 'Đã sao chép')}</span></p>

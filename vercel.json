@@ -1,6 +1,64 @@
 {
   "rewrites": [
-    { "source": "/work/:slug", "destination": "/work/view/" },
-    { "source": "/vi/work/:slug", "destination": "/vi/work/view/" }
+    {
+      "source": "/work/:slug",
+      "destination": "/work/view/"
+    },
+    {
+      "source": "/vi/work/:slug",
+      "destination": "/vi/work/view/"
+    },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "query",
+          "key": "edit"
+        }
+      ],
+      "destination": "/"
+    },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "query",
+          "key": "classic"
+        }
+      ],
+      "destination": "/"
+    },
+    {
+      "source": "/vi",
+      "has": [
+        {
+          "type": "query",
+          "key": "edit"
+        }
+      ],
+      "destination": "/vi/"
+    },
+    {
+      "source": "/vi",
+      "has": [
+        {
+          "type": "query",
+          "key": "classic"
+        }
+      ],
+      "destination": "/vi/"
+    },
+    {
+      "source": "/",
+      "destination": "/story/"
+    },
+    {
+      "source": "/vi",
+      "destination": "/vi/story/"
+    },
+    {
+      "source": "/vi/",
+      "destination": "/vi/story/"
+    }
   ]
 }
