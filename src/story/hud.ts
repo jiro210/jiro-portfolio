@@ -9,15 +9,19 @@ const prefix = () => (vi() ? '/vi' : '');
 export type ProjectLite = { slug: string; title: string; summary: string; cover: string; tags: string[] };
 
 /** Published projects from the saved layout (same data as /work). Empty list → anchors show an honest "slot" card. */
-export async function loadProjects(): Promise<ProjectLite[]> {
+export type SiteData = { projects: ProjectLite[]; story: { full: string; bust: string } };
+const safe = (u: unknown) => (typeof u === 'string' && /^(https:\/\/|\/)/.test(u) ? u : '');
+export async function loadSite(): Promise<SiteData> {
   try {
     const rows = await rest<{ value: any }[]>('site_settings?select=value&key=eq.layout', { signal: AbortSignal.timeout(3500) });
-    const items: any[] = rows?.[0]?.value?.projects?.items ?? [];
-    return items.filter((p) => p?.published && p.slug).map((p) => ({
+    const v = rows?.[0]?.value ?? {};
+    const items: any[] = v.projects?.items ?? [];
+    const projects = items.filter((p) => p?.published && p.slug).map((p) => ({
       slug: String(p.slug), title: String((vi() && p.titleVi) || p.title || ''), summary: String((vi() && p.summaryVi) || p.summary || ''),
       cover: String(p.cover || ''), tags: Array.isArray(p.tags) ? p.tags.slice(0, 4).map(String) : [],
     }));
-  } catch { return []; }
+    return { projects, story: { full: safe(v.story?.full), bust: safe(v.story?.bust) } };
+  } catch { return { projects: [], story: { full: '', bust: '' } }; }
 }
 
 export function createHud(projects: ProjectLite[]) {

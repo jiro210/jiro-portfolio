@@ -18,24 +18,38 @@ export function bodyCanvas(pose: Pose, black = false): HTMLCanvasElement {
   const W = 640, H = 1400; const [c, g] = canvas(W, H);
   const fill = black ? '#020204' : '#0b0d14', glow = black ? '#bfe9ff' : '#6fe7ff';
   const cx = W / 2;
-  // legs
+  // legs: two long tapering shapes with a small gap
   if (pose !== 'bust') {
-    rim(g, () => { g.beginPath(); g.moveTo(cx - 120, 760); g.quadraticCurveTo(cx - 150, 1100, cx - 105, 1380); g.lineTo(cx - 40, 1380); g.quadraticCurveTo(cx - 40, 1100, cx - 8, 800); g.closePath(); }, fill, glow);
-    rim(g, () => { g.beginPath(); g.moveTo(cx + 120, 760); g.quadraticCurveTo(cx + 150, 1100, cx + 105, 1380); g.lineTo(cx + 40, 1380); g.quadraticCurveTo(cx + 40, 1100, cx + 8, 800); g.closePath(); }, fill, glow);
+    for (const s of [-1, 1]) rim(g, () => {
+      g.beginPath(); g.moveTo(cx + s * 6, 800);
+      g.bezierCurveTo(cx + s * 140, 800, cx + s * 150, 1000, cx + s * 112, 1180);
+      g.bezierCurveTo(cx + s * 100, 1260, cx + s * 96, 1320, cx + s * 100, 1372);
+      g.lineTo(cx + s * 34, 1372);
+      g.bezierCurveTo(cx + s * 38, 1300, cx + s * 30, 1200, cx + s * 22, 1100);
+      g.bezierCurveTo(cx + s * 18, 980, cx + s * 8, 900, cx + s * 6, 800); g.closePath();
+    }, fill, glow);
   }
-  // torso (hourglass)
-  rim(g, () => { g.beginPath(); g.moveTo(cx - 135, 300); g.quadraticCurveTo(cx - 150, 450, cx - 92, 560); g.quadraticCurveTo(cx - 128, 680, cx - 135, 790); g.lineTo(cx + 135, 790); g.quadraticCurveTo(cx + 128, 680, cx + 92, 560); g.quadraticCurveTo(cx + 150, 450, cx + 135, 300); g.closePath(); }, fill, glow);
+  // torso: sloped shoulders, narrow waist, rounded hips (one smooth path)
+  rim(g, () => {
+    g.beginPath(); g.moveTo(cx - 34, 258);
+    g.bezierCurveTo(cx - 80, 280, cx - 150, 290, cx - 168, 330);   // left shoulder
+    g.bezierCurveTo(cx - 150, 430, cx - 112, 500, cx - 98, 560);    // ribs to waist
+    g.bezierCurveTo(cx - 92, 620, cx - 150, 700, cx - 142, 800);    // hip
+    g.lineTo(cx + 142, 800);
+    g.bezierCurveTo(cx + 150, 700, cx + 92, 620, cx + 98, 560);
+    g.bezierCurveTo(cx + 112, 500, cx + 150, 430, cx + 168, 330);
+    g.bezierCurveTo(cx + 150, 290, cx + 80, 280, cx + 34, 258); g.closePath();
+  }, fill, glow);
   // arms
-  const arm = (s: 1 | -1) => rim(g, () => {
+  for (const s of [-1, 1] as const) rim(g, () => {
     g.beginPath();
-    if (pose === 'arms') { g.moveTo(cx + s * 120, 310); g.lineTo(cx + s * 300, 330); g.lineTo(cx + s * 316, 372); g.lineTo(cx + s * 120, 400); }
-    else if (pose === 'bust') { g.moveTo(cx + s * 130, 320); g.quadraticCurveTo(cx + s * 170, 500, cx + s * 40, 560); g.lineTo(cx + s * 10, 520); g.quadraticCurveTo(cx + s * 100, 470, cx + s * 98, 330); }
-    else { g.moveTo(cx + s * 128, 320); g.quadraticCurveTo(cx + s * 190, 560, cx + s * 150, 800); g.lineTo(cx + s * 112, 800); g.quadraticCurveTo(cx + s * 140, 560, cx + s * 100, 330); }
+    if (pose === 'arms') { g.moveTo(cx + s * 150, 318); g.bezierCurveTo(cx + s * 230, 312, cx + s * 290, 322, cx + s * 322, 340); g.lineTo(cx + s * 318, 380); g.bezierCurveTo(cx + s * 270, 372, cx + s * 210, 392, cx + s * 150, 420); }
+    else if (pose === 'bust') { g.moveTo(cx + s * 150, 330); g.bezierCurveTo(cx + s * 196, 470, cx + s * 120, 570, cx + s * 30, 560); g.lineTo(cx + s * 14, 520); g.bezierCurveTo(cx + s * 90, 510, cx + s * 120, 440, cx + s * 110, 340); }
+    else { g.moveTo(cx + s * 150, 322); g.bezierCurveTo(cx + s * 206, 500, cx + s * 196, 700, cx + s * 168, 820); g.lineTo(cx + s * 134, 816); g.bezierCurveTo(cx + s * 150, 690, cx + s * 150, 520, cx + s * 112, 340); }
     g.closePath();
   }, fill, glow);
-  arm(1); arm(-1);
   // neck
-  rim(g, () => { g.beginPath(); g.rect(cx - 30, 262, 60, 60); }, fill, glow);
+  rim(g, () => { g.beginPath(); g.moveTo(cx - 24, 250); g.lineTo(cx - 20, 300); g.lineTo(cx + 20, 300); g.lineTo(cx + 24, 250); g.closePath(); }, fill, glow);
   return c;
 }
 

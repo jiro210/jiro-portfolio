@@ -117,7 +117,14 @@ export function createSpace() {
   group.boom.add(nova);
   const flare = new THREE.Sprite(new THREE.SpriteMaterial({ map: radial(256, [[0, 'rgba(255,255,255,1)'], [.25, 'rgba(160,230,255,.6)'], [1, 'rgba(0,40,120,0)']]), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
   group.boom.add(flare);
-  const ring = new THREE.Mesh(new THREE.RingGeometry(.94, 1, 96), new THREE.MeshBasicMaterial({ color: 0x9fe4ff, transparent: true, opacity: .8, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false }));
+  const cross = (() => { const c = document.createElement('canvas'); c.width = 512; c.height = 512; const g = c.getContext('2d')!;
+    const h = g.createLinearGradient(0, 0, 512, 0); h.addColorStop(0, 'rgba(160,230,255,0)'); h.addColorStop(.5, 'rgba(255,255,255,1)'); h.addColorStop(1, 'rgba(160,230,255,0)');
+    g.fillStyle = h; g.fillRect(0, 252, 512, 8); g.save(); g.translate(256, 256); g.rotate(Math.PI / 2); g.translate(-256, -256); g.fillRect(0, 252, 512, 8); g.restore();
+    const r = g.createRadialGradient(256, 256, 0, 256, 256, 70); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 512, 512);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+  const star = new THREE.Sprite(new THREE.SpriteMaterial({ map: cross, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+  group.boom.add(star);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(.97, 1, 128), new THREE.MeshBasicMaterial({ color: 0x9fe4ff, transparent: true, opacity: .8, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false }));
   group.boom.add(ring);
   const DN = 700, dpos = new Float32Array(DN * 3), ddir = new Float32Array(DN * 3);
   for (let i = 0; i < DN; i++) { const u = Math.random() * 2 - 1, a = Math.random() * 6.2832, r = Math.sqrt(1 - u * u), sp2 = .4 + Math.random(); ddir.set([r * Math.cos(a) * sp2, u * sp2, r * Math.sin(a) * sp2], i * 3); }
@@ -152,10 +159,11 @@ export function createSpace() {
     dA.position.set(-sep, 0, zc); dB.position.set(sep, 0, zc); dA.rotation.y = dB.rotation.y = t * .2;
     const T = range(p, .58, .68); out.novaT = T;
     const boom = p >= .575 && p < .8;
-    nova.visible = flare.visible = ring.visible = debris.visible = boom && T > 0;
+    nova.visible = flare.visible = star.visible = ring.visible = debris.visible = boom && T > 0;
     const R = 4 + Math.pow(T, .6) * 58;
     nova.position.set(0, 0, -95); nova.scale.setScalar(R); (nova.material as THREE.ShaderMaterial).uniforms.uT.value = t; (nova.material as THREE.ShaderMaterial).uniforms.uK.value = T;
     flare.position.copy(nova.position); flare.scale.setScalar(R * (2.4 - T * .9)); (flare.material as THREE.SpriteMaterial).opacity = 1 - sm(p, .64, .72);
+    star.position.copy(nova.position); star.scale.setScalar(R * 5.2); (star.material as THREE.SpriteMaterial).opacity = Math.min(1, T * 8) * (1 - sm(p, .63, .7));
     const rt = range(p, .585, .665);
     ring.position.set(0, 0, THREE.MathUtils.lerp(-95, 4, rt)); ring.scale.setScalar(2 + rt * 150); (ring.material as THREE.MeshBasicMaterial).opacity = (1 - rt) * .9;
     const dp = dg.attributes.position as THREE.BufferAttribute; const dt = Math.pow(T, .7) * 90;

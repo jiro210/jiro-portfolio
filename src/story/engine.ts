@@ -4,7 +4,7 @@ import { Post } from './post';
 import { createEye } from './eye';
 import { createSpace } from './space';
 import { bodyCanvas, headCanvas, loadImageTexture, tex, usingRealImages } from './figure';
-import { createHud, loadProjects } from './hud';
+import { createHud, loadSite, type SiteData } from './hud';
 
 type Pose = 'stand' | 'arms' | 'bust';
 type Phase = 'wait' | 'anchor' | 'kneel' | 'pat' | 'snap' | 'dive' | 'done';
@@ -52,8 +52,10 @@ export async function startStory() {
 
   /* ── FG layers ── */
   const eye = createEye(); fg.add(eye.mesh);
-  const real = ASSETS.fullBodyImage ? await loadImageTexture(ASSETS.fullBodyImage).catch(() => undefined) : undefined;
-  const figA = makeFigure('stand', false, real); const figB = makeFigure('arms', true); const figC = makeFigure('bust', false, ASSETS.bustImage ? await loadImageTexture(ASSETS.bustImage).catch(() => undefined) : undefined);
+  const site: SiteData = await Promise.race([loadSite(), new Promise<SiteData>((r) => setTimeout(() => r({ projects: [], story: { full: '', bust: '' } }), 3800))]);
+  const fullUrl = site.story.full || ASSETS.fullBodyImage, bustUrl = site.story.bust || ASSETS.bustImage;
+  const real = fullUrl ? await loadImageTexture(fullUrl).catch(() => undefined) : undefined;
+  const figA = makeFigure('stand', false, real); const figB = makeFigure('arms', true); const figC = makeFigure('bust', false, bustUrl ? await loadImageTexture(bustUrl).catch(() => undefined) : undefined);
   [figA, figB, figC].forEach((f, i) => { f.root.renderOrder = 3 + i; f.pivot.renderOrder = 3 + i; f.body.renderOrder = 0; f.head.renderOrder = 1; fg.add(f.root); f.opacity(0); });
 
   // doors + light for act 5
@@ -80,8 +82,8 @@ export async function startStory() {
   for (let i = 0; i < SN; i++) spos[i * 3 + 2] = 99;
 
   /* ── HUD + data ── */
-  const projects = await Promise.race([loadProjects(), new Promise<never[]>((r) => setTimeout(() => r([]), 3800))]);
-  const hud = createHud(projects);
+  if (real || bustUrl) document.querySelector<HTMLElement>('[data-ph]')?.remove();
+  const hud = createHud(site.projects);
   const t0 = performance.now();
 
   /* ── input ── */
