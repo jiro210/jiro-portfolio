@@ -31,20 +31,28 @@ const links = [
     <meta name="description" content="He hears colors. An interactive cinematic portfolio by @jiro, 3D character artist." />
   </head>
   <body class="story-body">
+    <div class="story-boot" data-boot aria-hidden="true"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="30" pathLength="100" /></svg><span>JIRO</span></div>
     <div class="story-scroll" data-story-scroll aria-hidden="true"></div>
     <canvas class="story-canvas" data-story-canvas aria-hidden="true"></canvas>
 
     <div class="story-hud">
       <header class="story-top">
         <a class="story-brand" href={`${base}/?classic=1`} title={t('Classic site', 'Trang cổ điển')}><i></i>JIRO <small>@jiro</small></a>
+        <nav class="story-nav" aria-label="Site">
+          <a href={`${base}/?classic=1#character`}>{t('About', 'Giới thiệu')}</a>
+          <a href={`${base}/work/`} class="is-on">{t('Projects', 'Dự án')}</a>
+        </nav>
         <div class="story-top__r">
-          <a href={`${base}/work/`}>{t('Projects', 'Dự án')}</a>
           <a href={`${base}/contact/`}>{t('Contact', 'Liên hệ')}</a>
           <a href={otherLang} aria-label={t('Tiếng Việt', 'English')}>{t('VI', 'EN')}</a>
         </div>
       </header>
 
-      <p class="story-hint" data-hint>[ {t('SCROLL TO BEGIN', 'CUỘN ĐỂ BẮT ĐẦU')} ]</p>
+      <p class="story-hint" data-hint><span data-h1>[ {t('SCROLL TO BEGIN', 'CUỘN ĐỂ BẮT ĐẦU')} ]</span><span data-h2>{t('SCROLL DOWN…', 'CUỘN XUỐNG…')}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></p>
+
+      <div class="story-pat-tip" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 13V5.5a1.5 1.5 0 013 0V11m0-1.5a1.5 1.5 0 013 0V11m0-.5a1.5 1.5 0 013 0V13m0-1.5a1.5 1.5 0 013 0V16a6 6 0 01-6 6h-1.5a6 6 0 01-5-2.7L4.5 15a1.5 1.5 0 012.5-1.7L8 14.5"/><path d="M3 6c1-2 2.500-3 4.500-3.200M2 9.500C2.500 8 3.500 7 4.800 6.400"/></svg><span>{t('GENTLY PAT', 'NHẸ NHÀNG')}<br />{t('/ XOA ĐẦU', '/ XOA ĐẦU')}</span></div>
+
+      <div class="story-frame" aria-hidden="true"><i></i><i></i><i></i><i></i><b class="story-frame__tl">JIRO @ 2026</b><b class="story-frame__bl">JIRO @ 2026</b></div>
 
       {MILESTONES.map((m, i) => <div class={`story-mark story-mark--${m.side}`} data-mark style="opacity:0"><span>{locale === 'vi' ? m.vi : m.en}</span></div>)}
 
@@ -57,6 +65,7 @@ const links = [
 
       <button type="button" class="story-anchor" data-anchor style="opacity:0;pointer-events:none"><b>PROJECT 01</b><span>{t('Open', 'Mở')}</span></button>
       <button type="button" class="story-anchor" data-anchor style="opacity:0;pointer-events:none"><b>PROJECT 02</b><span>{t('Open', 'Mở')}</span></button>
+      <button type="button" class="story-anchor" data-anchor style="opacity:0;pointer-events:none"><b>PROJECT 03</b><span>{t('Open', 'Mở')}</span></button>
 
       <aside class="story-panel" data-panel hidden role="dialog" aria-label="Project">
         <button type="button" class="story-panel__x" data-panel-close aria-label={t('Close', 'Đóng')}>×</button>
@@ -84,7 +93,7 @@ const links = [
         </div>
       </section>
 
-      <p class="story-ph" data-ph>{t('Placeholder character — the real 3D model / render has not been added yet.', 'Nhân vật tạm — chưa gắn model 3D / ảnh render thật.')}</p>
+      <p class="story-ph" data-ph>{t('PLACEHOLDER · CYLINDER + SPHERE STAND-IN — FINAL CHARACTER IN PRODUCTION', 'NHÂN VẬT TẠM · TRỤ + CẦU — NHÂN VẬT THẬT ĐANG LÀM')}</p>
 
       <nav class="story-chapters" aria-label={t('Chapters', 'Các hồi')}>
         <span class="story-bar"><i data-bar></i></span>

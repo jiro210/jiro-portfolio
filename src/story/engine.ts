@@ -1,37 +1,13 @@
 import * as THREE from 'three';
-import { ASSETS, CHAPTER_JUMPS, LOCK_AT, PAT_TARGET, SCREENS, bump, clamp, range, sm } from './config';
+import { CHAPTER_JUMPS, LOCK_AT, PAT_TARGET, SCREENS, bump, clamp, range, sm } from './config';
 import { Post } from './post';
 import { createEye } from './eye';
 import { createSpace } from './space';
-import { bodyCanvas, headCanvas, loadImageTexture, tex, usingRealImages } from './figure';
+import { createDummy, createDust, createFloor, defaultPose } from './dummy';
 import { createHud, loadSite, type SiteData } from './hud';
 
-type Pose = 'stand' | 'arms' | 'bust';
 type Phase = 'wait' | 'anchor' | 'kneel' | 'pat' | 'snap' | 'dive' | 'done';
-const HF = 3;                // figure height in screen units (screen is 2 tall)
-
-function quadMat(map: THREE.Texture) { return new THREE.MeshBasicMaterial({ map, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }); }
-
-function makeFigure(pose: Pose, black: boolean, real?: THREE.Texture) {
-  const root = new THREE.Group();
-  const bodyTex = real ?? tex(bodyCanvas(pose, black));
-  const body = new THREE.Mesh(new THREE.PlaneGeometry(HF * (real ? (real.image as HTMLImageElement).width / (real.image as HTMLImageElement).height : 640 / 1400), HF), quadMat(bodyTex));
-  const pivot = new THREE.Group(); const head = new THREE.Mesh(new THREE.PlaneGeometry(.771, .771), quadMat(tex(headCanvas(black))));
-  head.position.y = .17; pivot.add(head);
-  if (real) pivot.visible = false;
-  root.add(body, pivot);
-  const mats = [body.material as THREE.MeshBasicMaterial, head.material as THREE.MeshBasicMaterial];
-  let k = 1;
-  const api = {
-    root, pivot, head, body,
-    opacity(o: number) { mats.forEach((m) => { m.opacity = o; }); root.visible = o > .003; },
-    /** kneel factor 1 (standing) → .74 (kneeling); feet stay put, head follows the shoulders */
-    setK(v: number) { k = v; body.scale.y = v; body.position.y = -HF / 2 + (HF / 2) * v; pivot.position.y = (-HF / 2 + HF * v) - .536 * v; },
-    get k() { return k; },
-  };
-  api.setK(1);
-  return api;
-}
+const lerp = THREE.MathUtils.lerp;
 
 export async function startStory() {
   const canvas = document.querySelector<HTMLCanvasElement>('[data-story-canvas]')!;
@@ -48,15 +24,16 @@ export async function startStory() {
   const post = new Post(W, H);
   const space = createSpace();
   const bgCam = new THREE.PerspectiveCamera(62, aspect, .1, 1200);
-  const fg = new THREE.Scene(); const fgCam = new THREE.OrthographicCamera(-aspect, aspect, 1, -1, -10, 10);
+  const fg = new THREE.Scene(); const fgBack = new THREE.Scene(); const fgCam = new THREE.OrthographicCamera(-aspect, aspect, 1, -1, -10, 10);
+  const stage = new THREE.Scene(); const stageCam = new THREE.PerspectiveCamera(32, aspect, .05, 80);
 
   /* ── FG layers ── */
   const eye = createEye(); fg.add(eye.mesh);
   const site: SiteData = await Promise.race([loadSite(), new Promise<SiteData>((r) => setTimeout(() => r({ projects: [], story: { full: '', bust: '' } }), 3800))]);
-  const fullUrl = site.story.full || ASSETS.fullBodyImage, bustUrl = site.story.bust || ASSETS.bustImage;
-  const real = fullUrl ? await loadImageTexture(fullUrl).catch(() => undefined) : undefined;
-  const figA = makeFigure('stand', false, real); const figB = makeFigure('arms', true); const figC = makeFigure('bust', false, bustUrl ? await loadImageTexture(bustUrl).catch(() => undefined) : undefined);
-  [figA, figB, figC].forEach((f, i) => { f.root.renderOrder = 3 + i; f.pivot.renderOrder = 3 + i; f.body.renderOrder = 0; f.head.renderOrder = 1; fg.add(f.root); f.opacity(0); });
+
+  // the stand-in character (cylinder + sphere) on a wet black floor with silver dust
+  const dummy = createDummy(); const floor = createFloor(); const dust = createDust();
+  stage.add(floor.mesh, dust.pts, dummy.root);
 
   // doors + light for act 5
   const lightMat = new THREE.ShaderMaterial({
@@ -65,14 +42,23 @@ export async function startStory() {
     fragmentShader: `precision highp float; varying vec2 vUv; uniform float uT,uAspect,uB;
       void main(){ vec2 q=(vUv-.5)*vec2(uAspect,1.); float r=length(q); float a=atan(q.y,q.x);
         float rays=.55+.45*sin(a*22.+uT*.4)*sin(a*9.-uT*.25); float c=exp(-r*1.6)*1.6+exp(-r*5.)*2.4;
-        vec3 col=vec3(.8,.92,1.)*(c*(.55+rays*.45)+.12)*uB; gl_FragColor=vec4(min(col,vec3(2.4)),1.); }`,
+        // horizontal anamorphic streak (neutral silver-white)
+        float streak=exp(-q.y*q.y*90.)*exp(-abs(q.x)*.9)*1.1;
+        vec3 col=vec3(.82,.9,1.)*(c*(.55+rays*.45)+.12+streak)*uB; gl_FragColor=vec4(min(col,vec3(2.6)),1.); }`,
   });
-  const light = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), lightMat); light.frustumCulled = false; light.renderOrder = 2; light.visible = false; fg.add(light);
+  const light = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), lightMat); light.frustumCulled = false; light.renderOrder = 2; light.visible = false; fgBack.add(light);
   const doorMat = () => new THREE.MeshBasicMaterial({ color: 0x050609, transparent: true, depthTest: false, depthWrite: false, toneMapped: false });
   const doorL = new THREE.Mesh(new THREE.PlaneGeometry(4, 2), doorMat()), doorR = new THREE.Mesh(new THREE.PlaneGeometry(4, 2), doorMat());
-  [doorL, doorR].forEach((d) => { d.renderOrder = 3; d.visible = false; fg.add(d); });
+  [doorL, doorR].forEach((d) => { d.renderOrder = 3; d.visible = false; fgBack.add(d); });
   const edgeL = new THREE.Mesh(new THREE.PlaneGeometry(.012, 2), new THREE.MeshBasicMaterial({ color: 0xdff6ff, transparent: true, depthTest: false, toneMapped: false })), edgeR = edgeL.clone();
-  [edgeL, edgeR].forEach((d) => { d.renderOrder = 3; d.visible = false; fg.add(d); });
+  [edgeL, edgeR].forEach((d) => { d.renderOrder = 3; d.visible = false; fgBack.add(d); });
+
+  // cursor dust (screen space, silver, lingers ~1.4 s behind the pointer: shot 01)
+  const CN = 140, cpos = new Float32Array(CN * 3), cvel = new Float32Array(CN * 2), clife = new Float32Array(CN); let cHead = 0;
+  for (let i = 0; i < CN; i++) cpos[i * 3 + 2] = 99;
+  const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.BufferAttribute(cpos, 3));
+  const cdust = new THREE.Points(cg, new THREE.PointsMaterial({ size: 3, sizeAttenuation: false, color: 0xcfd8e6, transparent: true, opacity: .75, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false }));
+  cdust.frustumCulled = false; cdust.renderOrder = 8; fg.add(cdust);
 
   // warm sparks for the head-pat
   const SN = 90, spos = new Float32Array(SN * 3), sv = new Float32Array(SN * 2), sl = new Float32Array(SN); let sHead = 0;
@@ -82,7 +68,7 @@ export async function startStory() {
   for (let i = 0; i < SN; i++) spos[i * 3 + 2] = 99;
 
   /* ── HUD + data ── */
-  if (real || bustUrl) document.querySelector<HTMLElement>('[data-ph]')?.remove();
+  const phEl = document.querySelector<HTMLElement>('[data-ph]');
   const hud = createHud(site.projects);
   const t0 = performance.now();
 
@@ -128,15 +114,21 @@ export async function startStory() {
     pivotNudge = clamp(dx / hp.r, -1, 1);
   }
   let pivotNudge = 0;
-  function headScreen() { const v = new THREE.Vector3(); figA.head.getWorldPosition(v); return { x: (v.x / aspect * .5 + .5) * W, y: (1 - (v.y * .5 + .5)) * H, r: (.771 * figA.root.scale.x * .42 / 2) * H }; }
-  function emitSparks() { for (let n = 0; n < 8; n++) { const i = sHead++ % SN; const v = new THREE.Vector3(); figA.head.getWorldPosition(v); spos[i * 3] = v.x + (Math.random() - .5) * .35; spos[i * 3 + 1] = v.y + .1 + Math.random() * .2; spos[i * 3 + 2] = 0; sv[i * 2] = (Math.random() - .5) * .15; sv[i * 2 + 1] = .25 + Math.random() * .35; sl[i] = 1; } }
+  const hv = new THREE.Vector3(), hr = new THREE.Vector3();
+  function headScreen() {
+    dummy.head.getWorldPosition(hv); const c = hv.clone().project(stageCam);
+    hr.setFromMatrixColumn(stageCam.matrixWorld, 0).multiplyScalar(.27).add(hv).project(stageCam);
+    return { x: (c.x * .5 + .5) * W, y: (1 - (c.y * .5 + .5)) * H, r: Math.abs(hr.x - c.x) * .5 * W };
+  }
+  function emitSparks() { dummy.head.getWorldPosition(hv); const c = hv.clone().project(stageCam); for (let n = 0; n < 8; n++) { const i = sHead++ % SN; spos[i * 3] = c.x * aspect + (Math.random() - .5) * .35; spos[i * 3 + 1] = c.y + .12 + Math.random() * .2; spos[i * 3 + 2] = 0; sv[i * 2] = (Math.random() - .5) * .15; sv[i * 2 + 1] = .25 + Math.random() * .35; sl[i] = 1; } }
   function beginSnap() { if (hudInteract) hudInteract.classList.add('is-snap'); setPhase('snap'); }
 
   /* ── frame ── */
   let last = performance.now();
   const bgv = new THREE.Vector3();
   const project = (x: number, y: number, z: number): [number, number] | null => { bgv.set(x, y, z).project(bgCam); if (bgv.z > 1) return null; return [(bgv.x * .5 + .5) * W, (1 - (bgv.y * .5 + .5)) * H]; };
-  let blinkAt = 3, blink = 0;
+  let blinkAt = 3, blink = 0; const mouseP = new THREE.Vector2(), warpS = new THREE.Vector2();
+  const snapUpV = () => (phase === 'snap' || phase === 'dive' ? sm(snapT, 0, .25) : 0);
 
   function frame(now: number) {
     requestAnimationFrame(frame);
@@ -167,37 +159,59 @@ export async function startStory() {
       if (phase === 'dive') { eyeA = 1 - sm(dive, .82, 1); eyeZoom = THREE.MathUtils.lerp(.9, 38, Math.pow(dive, 2.4)); eye.u.uLook.value.set(0, 0); } } else eye.u.uSnap.value = 0;
     eye.u.uAlpha.value = eyeA; eye.u.uZoom.value = eyeZoom; eye.mesh.visible = eyeA > .003;
 
-    /* character A (acts 1–2) */
-    const show = sm(p, .035, .11) * (1 - sm(p, .246, .262)) * (phase === 'dive' ? 1 - sm(dive, 0, .3) : 1);
-    const fit = Math.min(1, aspect * 1.3);
-    const s = THREE.MathUtils.lerp(1.0, .62, sm(p, .09, .25)) * fit;
-    const headY = THREE.MathUtils.lerp(.5, .52, sm(p, .09, .25));
-    figA.root.scale.setScalar(s);
-    const kk = THREE.MathUtils.lerp(1, .74, kneel); figA.setK(kk);
-    figA.root.position.set(Math.sin(p * 18) * .03 + mouseS.x * .03 * (1 - kneel), (headY - .38 * HF * s) + (kneel * .05) + Math.sin(t * 1.2) * .004, 0);
-    const bow = kneel * .5, patSwing = Math.sin(t * 9) * .06 * Math.abs(pivotNudge);
-    const snapUp = phase === 'snap' || phase === 'dive' ? sm(snapT, 0, .25) : 0;
-    figA.pivot.rotation.z = THREE.MathUtils.lerp(.35 * bow * 2 + patSwing + pivotNudge * .1, 0, snapUp);
-    figA.pivot.position.y += -bow * .12 * (1 - snapUp) * s; figA.pivot.scale.setScalar(1 + snapUp * .06);
-    figA.opacity(show);
+    /* the stand-in character + its camera (acts 1, 2 and 5) */
+    const showA = sm(p, .02, .06) * (1 - sm(p, .246, .262)) * (phase === 'dive' ? 1 - sm(dive, 0, .3) : 1);
+    const seam = sm(p, .858, .866), open = sm(p, .866, .92), forward = sm(p, .9, .955);
+    const doors = p > .85 && p < .975;
+    light.visible = doors; doorL.visible = doorR.visible = edgeL.visible = edgeR.visible = doors;
+    const gap = .004 + open * (aspect + .4) * .5;
+    doorL.position.x = -gap - 2; doorR.position.x = gap + 2; edgeL.position.x = -gap; edgeR.position.x = gap;
+    lightMat.uniforms.uT.value = t; lightMat.uniforms.uAspect.value = aspect; lightMat.uniforms.uB.value = .45 + seam * .35 + forward * .7;
+    const silA = doors ? sm(p, .87, .9) * (1 - sm(p, .955, .972)) : 0;
+    const fin = sm(p, .972, .99) * (p > .97 ? 1 : 0);
+    const narrow = W < 800; const fitD = Math.max(1, 1 / (aspect * 1.2));
+    const pose = defaultPose(); let az = 0, camY = 1.3, dist = 2.9, ty = 1.62, fov = 32, dx = 0, dz = 0, ry = 0;
+    const kn = phase === 'done' ? 0 : kneel;
+    if (p < .27) {
+      const orbit = sm(p, .03, .1), scan = sm(p, .1, .25);
+      az = lerp(-.55, .55, orbit) + lerp(0, .5, scan) + mouseS.x * .07; ty = lerp(1.62, .8, scan); camY = lerp(1.32, .5, scan) + mouseS.y * .05; dist = lerp(2.9, 3.5, scan);
+      pose.k = kn; pose.bow = kn; pose.turn = -.24 * kn; ry = -.24 * kn * (1 - snapUpV());
+      pose.nudge = pivotNudge; pose.snap = snapUpV(); pose.alpha = showA;
+      ty = lerp(ty, .72, kn); dist = lerp(dist, 3.7, kn);
+      if (phase === 'snap' || phase === 'dive') {       // dolly zoom: the camera pushes in while the lens widens, the head keeps its size
+        const z = sm(snapT, .1, 1); const d1 = dist, f1 = fov; az = lerp(az, 0, z); dist = lerp(d1, 1.05, z * (phase === 'dive' ? 1 : .96));
+        fov = 2 * Math.atan(Math.tan(f1 * Math.PI / 360) * dist / d1) * 180 / Math.PI; ty = lerp(ty, 1.0, z); camY = lerp(camY, 1.05, z);
+      }
+      pose.refl = sm(p, .12, .2) * .85 * (phase === 'dive' ? 1 - dive : 1);
+    } else if (p > .85) {
+      pose.sil = silA > 0 ? 1 : 0; pose.alpha = Math.max(silA, fin);
+      if (fin > 0) { pose.crossed = 1; pose.hip = 1; pose.sil = 0; dist = 2.9; ty = narrow ? 1.0 : 1.5; camY = ty; dx = narrow ? 0 : 2.9 * Math.tan(16 * Math.PI / 180) * aspect * .52; pose.refl = 0; }
+      else { dist = 6.2; ty = 1.05; camY = 1.05; dz = lerp(-1.6, .5, forward); pose.push = open; pose.reach = sm(p, .93, .955); pose.refl = open * .9; }
+    }
+    pose.breathe = t;
+    dummy.root.position.set(dx, 0, dz); dummy.root.rotation.y = ry; dummy.update(pose);
+    dist *= fitD;
+    stageCam.fov = fov; stageCam.aspect = aspect; stageCam.updateProjectionMatrix();
+    stageCam.position.set(Math.sin(az) * dist, camY, Math.cos(az) * dist); stageCam.lookAt(0, ty, 0); stageCam.updateMatrixWorld();
+    const stageA = Math.max(pose.alpha, 0);
+    const stageOn = stageA > .004;
+    floor.mat.uniforms.uOp.value = pose.refl * stageA; floor.mat.uniforms.uT.value = t; floor.mesh.visible = pose.refl > .01;
+    dust.mat.uniforms.uT.value = t; dust.mat.uniforms.uDpr.value = dpr(); dust.mat.uniforms.uCalm.value = calm < 1 ? 0 : 1;
+    dust.mat.uniforms.uOp.value = (fin > 0 ? .45 * fin : stageA * (p > .85 ? .35 : .9)) * (calm < 1 ? .6 : 1); dust.pts.visible = dust.mat.uniforms.uOp.value > .004;
+    if (phEl) phEl.style.opacity = stageA > .08 ? '1' : '0';
     // sparks
     const sp = sg.attributes.position as THREE.BufferAttribute;
     for (let i = 0; i < SN; i++) { if (sl[i] > 0) { sl[i] -= dt * .8; spos[i * 3] += sv[i * 2] * dt; spos[i * 3 + 1] += sv[i * 2 + 1] * dt; if (sl[i] <= 0) spos[i * 3 + 2] = 99; } } sp.needsUpdate = true;
 
-    /* act 5: doors, light, silhouette, final bust */
-    const seam = sm(p, .858, .866), open = sm(p, .866, .92), forward = sm(p, .9, .955);
-    const doors = p > .85 && p < .975;
-    light.visible = doors; doorL.visible = doorR.visible = edgeL.visible = edgeR.visible = doors;
-    const g = .004 + open * (aspect + .4) * .5 + (seam > 0 ? .0 : 0);
-    doorL.position.x = -g - 2; doorR.position.x = g + 2; edgeL.position.x = -g; edgeR.position.x = g;
-    lightMat.uniforms.uT.value = t; lightMat.uniforms.uAspect.value = aspect; lightMat.uniforms.uB.value = .45 + seam * .35 + forward * .7;
-    const sil = doors ? sm(p, .87, .9) * (1 - sm(p, .955, .972)) : 0;
-    figB.root.scale.setScalar(THREE.MathUtils.lerp(.5, 1.25, forward) * fit); figB.root.position.set(0, THREE.MathUtils.lerp(-.62, -.1, forward) - .02 * Math.sin(t), 0);
-    figB.pivot.visible = true; figB.opacity(sil);
-    const fin = sm(p, .972, .99);
-    const narrow = W < 800; const bustS = narrow ? .6 : .98;
-    figC.root.scale.setScalar(bustS); figC.root.position.set(narrow ? 0 : aspect * .48, (narrow ? .74 : .55) - .38 * HF * bustS, 0);
-    figC.opacity(fin * (p > .97 ? 1 : 0));
+    // cursor warp + lagged dust (shot 01)
+    const spd = Math.hypot(mouse.x - mouseP.x, mouse.y - mouseP.y) / Math.max(dt, 1e-3); mouseP.copy(mouse);
+    warpS.lerp(mouse, 1 - Math.exp(-dt * 1.6));
+    const early = 1 - sm(p, .04, .13);
+    post.u.uWarp.value.set(warpS.x * .5 + .5, warpS.y * .5 + .5, hasPointer ? clamp(.18 + spd * .25) * early * calm : 0); post.u.uAspect.value = aspect;
+    if (hasPointer && early > .05 && spd > .08) for (let n = 0; n < 2; n++) { const i = cHead++ % CN; cpos[i * 3] = mouse.x * aspect + (Math.random() - .5) * .08; cpos[i * 3 + 1] = mouse.y + (Math.random() - .5) * .08; cpos[i * 3 + 2] = 0; cvel[i * 2] = (Math.random() - .5) * .05; cvel[i * 2 + 1] = (Math.random() - .5) * .05; clife[i] = 1.4; }
+    const cp = cg.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < CN; i++) if (clife[i] > 0) { clife[i] -= dt; cpos[i * 3] += cvel[i * 2] * dt; cpos[i * 3 + 1] += cvel[i * 2 + 1] * dt; if (clife[i] <= 0) cpos[i * 3 + 2] = 99; } cp.needsUpdate = true;
+    (cdust.material as THREE.PointsMaterial).size = 3 * dpr();
 
     /* background space */
     const env = { dive: dive, travel: p * 700 + t * 24 + dive * 40, streak: Math.max(streak, dive * .9) };
@@ -221,18 +235,20 @@ export async function startStory() {
     post.u.uGlitch.value = (snapFx + (phase === 'dive' ? .4 : 0)) * calm;
     const finalFlash = 1.7 * sm(p, .945, .972) * (1 - sm(p, .972, .99));
     post.u.uFlash.value = (sp2.flash + finalFlash + snapFx * .5 + dive * dive * .4) * (calm < 1 ? .5 : 1);
-    post.u.uDark.value = sm(p, .835, .852) * (1 - sm(p, .856, .866));
+    post.u.uDark.value = sm(p, .845, .857) * (1 - sm(p, .861, .869));
     post.u.uCenter.value.set(.5, .5);
     post.u.uBloom.value = p > .85 && p < .975 ? .08 : .35; post.u.uExpose.value = 1; post.u.uVig.value = p < .25 ? .9 : .5;
 
     // draw
     renderer.setRenderTarget(post.rt); renderer.clear(true, true, true);
     if (bgOn) renderer.render(space.scene, bgCam);
+    renderer.clearDepth(); renderer.render(fgBack, fgCam);
+    if (stageOn) { renderer.clearDepth(); renderer.render(stage, stageCam); }
     renderer.clearDepth(); renderer.render(fg, fgCam);
     post.draw(renderer);
 
     hud.update(p, { anchors: sp2.anchors, project, locked });
-    if (anchor && !anchor.hidden) { const ax = (figA.root.position.x / aspect * .5 + .5) * W; anchor.style.left = `${ax + Math.min(W * .16, 160)}px`; anchor.style.top = `${H * .5}px`; }
+    if (anchor && !anchor.hidden) { anchor.style.left = `${W * .5 + Math.min(W * .16, 160)}px`; anchor.style.top = `${H * .5}px`; }
   }
 
   function resize() {
@@ -243,6 +259,7 @@ export async function startStory() {
     bgCam.aspect = aspect; bgCam.updateProjectionMatrix();
   }
   addEventListener('resize', resize); resize();
-  (window as any).__story = { post, space, setP(v: number) { p = prev = v; target = v; scrollTo({ top: v * maxScroll(), behavior: 'instant' as ScrollBehavior }); }, get p() { return p; }, get phase() { return phase; }, jump, get locked() { return locked; } };
+  (window as any).__story = { post, space, setP(v: number) { p = prev = v; target = v; scrollTo({ top: v * maxScroll(), behavior: 'instant' as ScrollBehavior }); }, get p() { return p; }, get phase() { return phase; }, jump, get locked() { return locked; }, head: () => headScreen() };
   requestAnimationFrame(frame);
+  setTimeout(() => root.classList.add('story-booted'), Math.max(0, 1500 - performance.now()));
 }

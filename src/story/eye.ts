@@ -44,9 +44,18 @@ export function createEye() {
         // skin around the eye, fading to ink
         float skinD=length(q*vec2(.8,1.25));
         vec3 skin=vec3(.11,.08,.075)*smoothstep(.55,.12,skinD)*(.6+.4*n(q*60.));
+        float lensIn=smoothstep(.42,.36,length(q*vec2(1.,1.04)));
+        skin*=mix(1.,.06,lensIn);
         vec3 outc=mix(skin,vec3(0.),lash*.9);
-        vec3 fin=mix(outc,col,inside)+vec3(.02,.03,.05)*smoothstep(.5,.0,skinD)*.4;
+        vec3 fin=mix(outc,col,inside)+vec3(.02,.03,.05)*smoothstep(.5,.0,skinD)*.4*(1.-lensIn);
         fin*=smoothstep(.62,.18,length(q*vec2(.75,1.)));   // ink vignette
+        // round spectacle frame + lens glare (storyboard shot 01)
+        float rd=length(q*vec2(1.,1.04));
+        float rim=smoothstep(.0075,.0,abs(rd-.40))*smoothstep(.62,.3,length(q));
+        float lens=smoothstep(.40,.34,rd);
+        float glare=smoothstep(.05,.0,abs((q.x*.7+q.y)-.16+.05*sin(uTime*.4)))*lens*.10;
+        fin+=vec3(.62,.68,.74)*rim*(.35+.65*smoothstep(-.4,.4,q.x+q.y))+vec3(.55,.75,1.)*glare;
+        fin+=vec3(.004,.008,.012)*lens;
         gl_FragColor=vec4(fin,uAlpha);
       }`,
   });
