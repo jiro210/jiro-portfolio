@@ -28,7 +28,7 @@ export function createHud(projects: ProjectLite[]) {
   const root = document.documentElement;
   const chapters = $$('[data-chapter]');
   const bar = $('[data-bar]');
-  const hint = $('[data-hint]');
+  const hint = $('[data-hint]'); const h1 = $('[data-h1]'); const h2 = $('[data-h2]');
   const marks = $$('[data-mark]');
   const anchors = $$('[data-anchor]');
   const panel = $('[data-panel]');
@@ -65,7 +65,9 @@ export function createHud(projects: ProjectLite[]) {
       const idx = p < .245 ? 0 : p < .26 ? 1 : p < .65 ? 2 : p < .85 ? 3 : 4;
       chapters.forEach((c, i) => c.setAttribute('aria-current', i === idx ? 'step' : 'false'));
       if (bar) bar.style.transform = `scaleX(${clamp(p)})`;
-      if (hint) hint.style.opacity = String(1 - sm(p, 0, .025));
+      if (h1) h1.style.opacity = String(1 - sm(p, 0, .02));
+      if (h2) h2.style.opacity = (sm(p, .035, .06) * (1 - sm(p, .1, .13))).toFixed(3);
+      root.classList.toggle('story-frame-on', p > .855);
       marks.forEach((m, i) => { const at = MILESTONES[i].at; const a = sm(p, at - .02, at) * (1 - sm(p, at + .018, at + .04)); m.style.opacity = a.toFixed(3); m.style.transform = `translateY(${((1 - a) * 12).toFixed(1)}px)`; });
       anchors.forEach((el, i) => {
         const a = o.anchors[i]; const s = a && o.project(a.x, a.y, a.z);
