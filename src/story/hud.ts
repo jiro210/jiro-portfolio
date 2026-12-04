@@ -75,7 +75,7 @@ export function createHud(projects: ProjectLite[]) {
         el.style.opacity = on.toFixed(3); el.style.pointerEvents = on > .4 ? 'auto' : 'none'; el.tabIndex = on > .4 ? 0 : -1;
         if (s) el.style.transform = `translate(${s[0].toFixed(1)}px, ${s[1].toFixed(1)}px) translate(-50%,-50%)`;
       });
-      const f = sm(p, .985, .998);
+      const f = sm(p, .974, .988);
       if (finale) { finale.style.opacity = f.toFixed(3); finale.style.pointerEvents = f > .5 ? 'auto' : 'none'; finale.toggleAttribute('inert', f < .5); }
       root.classList.toggle('story-final', f > .5);
     },

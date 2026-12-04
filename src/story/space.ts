@@ -24,14 +24,14 @@ function rock(seed: number) {
   geo.computeVertexNormals(); return geo;
 }
 
-function planetMat(a: THREE.ColorRepresentation, b: THREE.ColorRepresentation) {
+function planetMat(a: THREE.ColorRepresentation, b: THREE.ColorRepresentation, gain = 1) {
   return new THREE.ShaderMaterial({
-    uniforms: { uA: { value: new THREE.Color(a) }, uB: { value: new THREE.Color(b) }, uL: { value: new THREE.Vector3(.5, .6, .6).normalize() } },
+    uniforms: { uA: { value: new THREE.Color(a) }, uB: { value: new THREE.Color(b) }, uL: { value: new THREE.Vector3(.5, .6, .6).normalize() }, uG: { value: gain } },
     vertexShader: 'varying vec3 vN, vP; varying vec3 vW; void main(){ vN=normalize(normalMatrix*normal); vP=position; vW=(modelViewMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-    fragmentShader: `precision highp float; varying vec3 vN,vP,vW; uniform vec3 uA,uB,uL; ${NOISE}
+    fragmentShader: `precision highp float; varying vec3 vN,vP,vW; uniform vec3 uA,uB,uL; uniform float uG; ${NOISE}
       void main(){ float n=fbm(vP.xy*1.6+vP.z*2.1); vec3 base=mix(uA,uB,smoothstep(.3,.75,n));
         float l=clamp(dot(normalize(vN),uL)*.9+.1,0.,1.); float fr=pow(1.-clamp(dot(normalize(vN),normalize(-vW)),0.,1.),3.);
-        gl_FragColor=vec4(base*l*1.3+vec3(.3,.7,1.)*fr*.7*l,1.); }`,
+        gl_FragColor=vec4((base*l*1.3+vec3(.3,.7,1.)*fr*.7*l)*uG,1.); }`,
   });
 }
 
@@ -61,7 +61,7 @@ export function createSpace() {
     vertexShader: 'varying vec3 vD; void main(){ vD=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
     fragmentShader: `precision highp float; varying vec3 vD; uniform float uOp,uT; ${NOISE}
       void main(){ vec2 p=vec2(atan(vD.z,vD.x)*1.6,vD.y*3.); float n=fbm(p*1.2+uT*.01), m=fbm(p*2.6-3.+n);
-        vec3 c=mix(vec3(.01,.02,.06),vec3(.03,.18,.34),smoothstep(.35,.8,n))+vec3(.18,.05,.3)*smoothstep(.5,.85,m)*.8+vec3(0.,.28,.4)*pow(m,4.)*.6;
+        vec3 c=mix(vec3(.01,.02,.06),vec3(.03,.18,.34),smoothstep(.35,.8,n))+vec3(.0,.1,.3)*smoothstep(.5,.85,m)*.8+vec3(0.,.28,.4)*pow(m,4.)*.6;
         gl_FragColor=vec4(c*uOp,1.); }`,
   }));
   group.stars.add(neb);
@@ -99,18 +99,35 @@ export function createSpace() {
     transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, vertexColors: true,
     uniforms: { uTravel: { value: 0 }, uLen: { value: 1 }, uOp: { value: 1 } },
     vertexShader: `attribute float aEnd; varying vec3 vC; varying float vA; uniform float uTravel,uLen;
-      void main(){ vec3 p=position; float L=120.; p.z=mod(p.z+uTravel,L)-L; p.z-=aEnd*uLen; vC=color; vA=(1.-aEnd)*smoothstep(-L,-L+25.,p.z)*smoothstep(1.,-6.,p.z);
+      void main(){ vec3 p=position; float L=40.; p.z=mod(p.z+uTravel,L)-L; p.z-=aEnd*uLen; vC=color; vA=(1.-aEnd)*smoothstep(-30.,-23.,p.z)*smoothstep(1.,-6.,p.z);
         gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.); }`,
     fragmentShader: 'precision highp float; varying vec3 vC; varying float vA; uniform float uOp; void main(){ gl_FragColor=vec4(vC*vA*uOp*1.4,1.); }',
   });
   const streaks = new THREE.LineSegments(lg, streakMat); streaks.frustumCulled = false; group.tunnel.add(streaks);
+  // black hole at the end of the spiral: black disc, thin glowing cyan rim, a few stars + a faint warm nebula inside
+  const holeMat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, depthTest: false, uniforms: { uT: { value: 0 }, uOp: { value: 1 } },
+    vertexShader: 'varying vec2 vP; void main(){ vP=position.xy; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+    fragmentShader: `precision highp float; varying vec2 vP; uniform float uT,uOp; ${NOISE}
+      void main(){ float r=length(vP); float a=atan(vP.y,vP.x);
+        float inside=smoothstep(1.,.965,r);
+        vec2 sp=vP*34.; float st=pow(h21(floor(sp)),40.)*smoothstep(.5,.15,length(fract(sp)-.5));
+        vec3 inner=vec3(.0,.003,.01)+vec3(.9,.95,1.)*st*1.5+vec3(.9,.4,.15)*pow(fbm(vP*4.+3.),3.)*.18+vec3(.1,.3,.5)*pow(fbm(vP*6.-uT*.02),4.)*.2;
+        float flick=.75+.25*sin(a*5.+uT*1.3)*sin(a*3.-uT*.8)+.2*vn(vec2(a*4.,uT*.7));
+        float rim=exp(-pow((r-1.)/.03,2.))*2.6*flick, halo=exp(-max(r-1.,0.)*7.)*.55*step(1.,r)*flick, inr=exp(-max(1.-r,0.)*22.)*.9*step(r,1.);
+        vec3 glow=mix(vec3(.15,.85,1.),vec3(.8,1.,1.),clamp(rim*.3,0.,1.))*(rim+halo+inr);
+        vec3 col=inner*inside+glow; float al=clamp(max(inside,max(rim,halo+inr)),0.,1.)*step(r,1.7);
+        gl_FragColor=vec4(col*uOp,al*uOp); }`,
+  });
+  const hole = new THREE.Mesh(new THREE.CircleGeometry(1.7, 96), holeMat); hole.renderOrder = 1; hole.frustumCulled = false; group.tunnel.add(hole);
+  tunnel.renderOrder = 0; streaks.renderOrder = 2;
   // 7 silver wire gates the viewer flies through (the tunnel's hero objects); cyan inner rings from gate 3 on
   const gates = Array.from({ length: 7 }, (_, i) => {
     const g = new THREE.Group();
     const m1 = new THREE.MeshBasicMaterial({ color: 0xdfe6f0, transparent: true, toneMapped: false, depthWrite: false });
     const m2 = new THREE.MeshBasicMaterial({ color: 0x5fe6ff, transparent: true, toneMapped: false, depthWrite: false });
-    g.add(new THREE.Mesh(new THREE.TorusGeometry(4.6, .07, 8, 72), m1), new THREE.Mesh(new THREE.TorusGeometry(4.0, .035, 8, 72), m2));
-    g.children[1].visible = i >= 2; group.tunnel.add(g); return { g, m1, m2, off: i * 20 * (1 + .15 * Math.sin(i * 7.1)) };
+    g.add(new THREE.Mesh(new THREE.TorusGeometry(4.6, .07, 8, 72), m1), new THREE.Mesh(new THREE.TorusGeometry(4.0, .035, 8, 72), m2)); g.children.forEach((c) => { c.renderOrder = 2; });
+    g.children[1].visible = i >= 2; group.tunnel.add(g); return { g, m1, m2, off: i * 8.4 * (1 + .12 * Math.sin(i * 7.1)) };
   });
 
   /* ── two dwarf planets + supernova ── */
@@ -158,6 +175,42 @@ export function createSpace() {
         gl_FragColor=vec4(c*uOp*(.35+uK*.65),1.); }`,
   }));
   cloud.renderOrder = -1; group.boom.add(cloud);
+  // fibrous shock-wave shell: thick ridged-noise ring with radial filaments (reference: blue supernova shell)
+  const shellMat = new THREE.ShaderMaterial({
+    transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, uniforms: { uT: { value: 0 }, uK: { value: 0 }, uOp: { value: 1 } },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+    fragmentShader: `precision highp float; varying vec2 vUv; uniform float uT,uK,uOp; ${NOISE}
+      float ridge(vec2 p){ float a=.5,s=0.; for(int i=0;i<5;i++){ s+=a*(1.-abs(2.*vn(p)-1.)); p=p*2.1+3.7; a*=.5; } return s; }
+      void main(){ vec2 q=(vUv-.5)*2.; float d=length(q); float a=atan(q.y,q.x);
+        vec2 w=vec2(cos(a),sin(a));
+        float rs=.74;                                                  // shell radius in quad units
+        float f1=ridge(vec2(a*3.2,d*5.5-uT*.04)), f2=ridge(vec2(a*9.,d*12.+f1*2.));
+        float fil=pow(f1*.6+f2*.55,2.2);                                 // ridged fibres
+        float th=.07+.09*f1;                                             // uneven thickness
+        float body=exp(-pow((d-rs)/th,2.));
+        float lace=exp(-pow((d-rs-.05)/(.2*(.4+f2)),2.))*.35*fil;        // tattered outer lace
+        float inner=smoothstep(rs,.15,d)*(.15+.5*fil);
+        float edge=smoothstep(1.,.86,d);
+        vec3 deep=vec3(.02,.2,.78), mid=vec3(.1,.62,1.), hi=vec3(.75,.97,1.);
+        vec3 c=mix(deep,mid,clamp(fil*1.4,0.,1.))*(body*(.7+1.8*fil)+lace+inner);
+        c+=hi*pow(body*fil,2.)*1.5;
+        gl_FragColor=vec4(c*edge*uOp*(.5+.5*smoothstep(0.,.3,uK)),1.); }`,
+  });
+  const shell = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), shellMat); shell.renderOrder = 0; group.boom.add(shell);
+  // dark planets / rocks silhouetted against the blast (they sit in front of it, so they occlude it); lit only by a thin cyan rim
+  const silMat = new THREE.ShaderMaterial({
+    uniforms: {}, vertexShader: 'varying vec3 vN, vV; void main(){ vN=normalize(normalMatrix*normal); vec4 mv=modelViewMatrix*vec4(position,1.); vV=-mv.xyz; gl_Position=projectionMatrix*mv; }',
+    fragmentShader: 'precision highp float; varying vec3 vN,vV; void main(){ float fr=pow(1.-clamp(dot(normalize(vN),normalize(vV)),0.,1.),2.6); gl_FragColor=vec4(vec3(.004,.008,.015)+vec3(.2,.7,1.)*fr*.9,1.); }',
+  });
+  const sils = [
+    { m: new THREE.Mesh(new THREE.SphereGeometry(1, 40, 28), silMat), pos: [-40, 20, -84], s: 8.5 },
+    { m: new THREE.Mesh(new THREE.SphereGeometry(1, 40, 28), silMat), pos: [47, -26, -80], s: 10 },
+    { m: new THREE.Mesh(rock(21), silMat), pos: [-26, -30, -78], s: 4.2 },
+    { m: new THREE.Mesh(rock(22), silMat), pos: [30, 27, -86], s: 3.4 },
+    { m: new THREE.Mesh(rock(23), silMat), pos: [-8, 36, -88], s: 2.2 },
+    { m: new THREE.Mesh(rock(24), silMat), pos: [15, -38, -82], s: 2.6 },
+  ];
+  sils.forEach((o) => { o.m.position.set(o.pos[0], o.pos[1], o.pos[2]); o.m.scale.setScalar(o.s); group.boom.add(o.m); });
   const far = [
     { m: new THREE.Mesh(new THREE.SphereGeometry(9, 40, 28), planetMat(0x1e4f9a, 0x9fd6ff)), pos: [-62, 30, -170] },
     { m: new THREE.Mesh(new THREE.SphereGeometry(16, 40, 28), planetMat(0x0f3b86, 0x78c4f0)), pos: [74, -34, -150] },
@@ -188,6 +241,13 @@ export function createSpace() {
   const dust: THREE.Mesh[] = [];
   for (let i = 0; i < 14; i++) { const m = new THREE.Mesh(rock(10 + i), mat); m.scale.setScalar(.12 + Math.random() * .3); m.userData = { a: Math.random() * 6.28, r: 3 + Math.random() * 8, z: -10 - Math.random() * 70, s: .3 + Math.random() }; group.meteors.add(m); dust.push(m); }
 
+  // final page: dim planets in a dark star-field (no coloured nebula)
+  const fin = [
+    { m: new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), planetMat(0x0c1426, 0x35456a, .55)), pos: [-46, 24, -125], s: 11 },
+    { m: new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), planetMat(0x0a0f1c, 0x2a3552, .5)), pos: [58, -26, -150], s: 7 },
+  ];
+  fin.forEach((o) => { o.m.position.set(o.pos[0], o.pos[1], o.pos[2]); o.m.scale.setScalar(o.s); group.stars.add(o.m); });
+
   const out = { shake: 0, flash: 0, glance: 0, dark: 0, anchors: [{ x: 0, y: 0, z: 0, on: 0 }, { x: 0, y: 0, z: 0, on: 0 }, { x: 0, y: 0, z: 0, on: 0 }], novaT: 0 };
 
   function update(p: number, t: number, env: { dive: number; travel: number; streak: number }) {
@@ -196,14 +256,17 @@ export function createSpace() {
     group.tunnel.visible = inTunnel > .01; tunnelMat.uniforms.uOp.value = inTunnel;
     tunnelMat.uniforms.uT.value = t; tunnelMat.uniforms.uTravel.value = env.travel; tunnelMat.uniforms.uWarp.value = env.streak;
     streakMat.uniforms.uTravel.value = env.travel * .35; streakMat.uniforms.uLen.value = .6 + env.streak * 26; streakMat.uniforms.uOp.value = inTunnel;
+    hole.position.set(0, 0, -26); hole.scale.setScalar(6 * (1 + 1.3 * range(p, .33, .5))); hole.visible = inTunnel > .01;
+    holeMat.uniforms.uT.value = t; holeMat.uniforms.uOp.value = inTunnel;
     gates.forEach((q, i) => {
-      const z = -(((q.off + env.travel * .5) % 140) + 5); const far = clamp(1 - (-z - 5) / 130), near = clamp((-z - 6) / 10);
+      const z = -(((q.off + env.travel * .5) % 60) + 5); const far = clamp(1 - (-z - 5) / 60), near = clamp((-z - 6) / 10) * sm(z, -30, -24);
       q.g.position.z = z; q.g.rotation.z = t * .08 * (i % 2 ? 1 : -1); const o = inTunnel * far * near;
       q.m1.opacity = o * .9; q.m2.opacity = o * .7; q.g.visible = o > .01;
     });
     const starsOn = (p > .4 && p < .855) || p > .965;
     group.stars.visible = starsOn; (neb.material as THREE.ShaderMaterial).uniforms.uT.value = t;
-    (neb.material as THREE.ShaderMaterial).uniforms.uOp.value = p > .965 ? .55 : sm(p, .4, .5);
+    (neb.material as THREE.ShaderMaterial).uniforms.uOp.value = p > .965 ? .1 : sm(p, .4, .5);
+    fin.forEach((o) => { o.m.visible = p > .965; });
     stars.material.opacity = p > .965 ? .9 : sm(p, .4, .48);
 
     // planets → collision → supernova
@@ -220,6 +283,9 @@ export function createSpace() {
     cloud.visible = nova.visible; cloud.position.set(0, 0, -112); cloud.scale.setScalar(R * 7.5);
     (cloud.material as THREE.ShaderMaterial).uniforms.uT.value = t; (cloud.material as THREE.ShaderMaterial).uniforms.uK.value = T;
     (cloud.material as THREE.ShaderMaterial).uniforms.uOp.value = 1 - sm(p, .7, .8);
+    shell.visible = nova.visible; shell.position.set(0, 0, -95.5); shell.scale.setScalar(5 + Math.pow(T, .72) * 52);
+    shellMat.uniforms.uT.value = t; shellMat.uniforms.uK.value = T; shellMat.uniforms.uOp.value = 1 - sm(p, .7, .8);
+    sils.forEach((o, i) => { o.m.visible = nova.visible; o.m.position.x = o.pos[0] + Math.sin(t * .05 + i) * .6; o.m.rotation.set(t * .03 * (i + 1), t * .02 * i, 0); });
     far.forEach((f, i) => { f.m.visible = nova.visible; f.m.rotation.y = t * (.05 + i * .02); });
     flare.position.copy(nova.position); flare.scale.setScalar(R * (2.4 - T * .9)); (flare.material as THREE.SpriteMaterial).opacity = 1 - sm(p, .64, .72);
     star.position.copy(nova.position); star.scale.setScalar(R * 5.2); (star.material as THREE.SpriteMaterial).opacity = Math.min(1, T * 8) * (1 - sm(p, .63, .7));

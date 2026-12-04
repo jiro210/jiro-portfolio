@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CHAPTER_JUMPS, LOCK_AT, PAT_TARGET, SCREENS, bump, clamp, range, sm } from './config';
+import { CHAPTER_JUMPS, DOOR_LIGHT, LOCK_AT, PAT_TARGET, SCREENS, bump, clamp, range, sm } from './config';
 import { Post } from './post';
 import { createEye } from './eye';
 import { createSpace } from './space';
@@ -24,7 +24,7 @@ export async function startStory() {
   const post = new Post(W, H);
   const space = createSpace();
   const bgCam = new THREE.PerspectiveCamera(62, aspect, .1, 1200);
-  const fg = new THREE.Scene(); const fgBack = new THREE.Scene(); const fgCam = new THREE.OrthographicCamera(-aspect, aspect, 1, -1, -10, 10);
+  const fg = new THREE.Scene(); const fgBack = new THREE.Scene(); const fgDoors = new THREE.Scene(); const fgCam = new THREE.OrthographicCamera(-aspect, aspect, 1, -1, -10, 10);
   const stage = new THREE.Scene(); const stageCam = new THREE.PerspectiveCamera(32, aspect, .05, 80);
 
   /* ── FG layers ── */
@@ -35,23 +35,44 @@ export async function startStory() {
   const dummy = createDummy(); const floor = createFloor(); const dust = createDust();
   stage.add(floor.mesh, dust.pts, dummy.root);
 
-  // doors + light for act 5
+  // doors + light for act 5 (colour: DOOR_LIGHT in config.ts). Order: light → silhouette → doors, so she is only seen through the crack.
   const lightMat = new THREE.ShaderMaterial({
-    transparent: true, depthTest: false, depthWrite: false, uniforms: { uT: { value: 0 }, uAspect: { value: aspect }, uB: { value: 1 } },
+    transparent: true, depthTest: false, depthWrite: false, uniforms: { uT: { value: 0 }, uAspect: { value: aspect }, uB: { value: 1 }, uCol: { value: new THREE.Color(DOOR_LIGHT) }, uWhite: { value: 0 }, uSlit: { value: 1 } },
     vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }',
-    fragmentShader: `precision highp float; varying vec2 vUv; uniform float uT,uAspect,uB;
+    fragmentShader: `precision highp float; varying vec2 vUv; uniform float uT,uAspect,uB,uWhite,uSlit; uniform vec3 uCol;
       void main(){ vec2 q=(vUv-.5)*vec2(uAspect,1.); float r=length(q); float a=atan(q.y,q.x);
-        float rays=.55+.45*sin(a*22.+uT*.4)*sin(a*9.-uT*.25); float c=exp(-r*1.6)*1.6+exp(-r*5.)*2.4;
-        // horizontal anamorphic streak (neutral silver-white)
+        float rays=.3+.7*pow(.5+.5*sin(a*22.+uT*.4)*sin(a*9.-uT*.25),1.4);
+        float core=exp(-r*5.)*2.4; float c=exp(-r*1.6)*1.6+core;
         float streak=exp(-q.y*q.y*90.)*exp(-abs(q.x)*.9)*1.1;
-        vec3 col=vec3(.82,.9,1.)*(c*(.55+rays*.45)+.12+streak)*uB; gl_FragColor=vec4(min(col,vec3(2.6)),1.); }`,
+        float slit=exp(-q.x*q.x*260.)*smoothstep(.62,.0,abs(q.y))*uSlit*1.6;   // the vertical slit of light between the doors
+        vec3 tint=mix(uCol,vec3(1.),clamp(core*.5+uWhite,0.,1.));
+        vec3 col=tint*(c*(.5+rays*.5)+.1+streak+slit)*uB; gl_FragColor=vec4(min(col,vec3(2.8)),1.); }`,
   });
   const light = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), lightMat); light.frustumCulled = false; light.renderOrder = 2; light.visible = false; fgBack.add(light);
-  const doorMat = () => new THREE.MeshBasicMaterial({ color: 0x050609, transparent: true, depthTest: false, depthWrite: false, toneMapped: false });
-  const doorL = new THREE.Mesh(new THREE.PlaneGeometry(4, 2), doorMat()), doorR = new THREE.Mesh(new THREE.PlaneGeometry(4, 2), doorMat());
-  [doorL, doorR].forEach((d) => { d.renderOrder = 3; d.visible = false; fgBack.add(d); });
-  const edgeL = new THREE.Mesh(new THREE.PlaneGeometry(.012, 2), new THREE.MeshBasicMaterial({ color: 0xdff6ff, transparent: true, depthTest: false, toneMapped: false })), edgeR = edgeL.clone();
-  [edgeL, edgeR].forEach((d) => { d.renderOrder = 3; d.visible = false; fgBack.add(d); });
+  // dark metal door leaf drawn on a canvas: inset frame, half-octagon panel on the seam side, bevel lines, a vertical handle
+  const doorTex = (left: boolean) => {
+    const W2 = 1300, H2 = 1000, c = document.createElement('canvas'); c.width = W2; c.height = H2; const g = c.getContext('2d')!;
+    const gr = g.createLinearGradient(0, 0, W2, 0); gr.addColorStop(left ? 1 : 0, '#1b222c'); gr.addColorStop(left ? 0 : 1, '#0c1016'); g.fillStyle = gr; g.fillRect(0, 0, W2, H2);
+    g.save(); if (left) { g.translate(W2, 0); g.scale(-1, 1); }                // draw as the RIGHT leaf (seam at x=0), mirror for the left
+    const line = (w: number, col: string) => { g.lineWidth = w; g.strokeStyle = col; g.lineJoin = 'round'; };
+    line(10, 'rgba(150,170,190,.55)'); g.strokeRect(-20, 40, 1230, 920);               // outer frame (meets the seam)
+    line(3, 'rgba(120,140,160,.35)'); g.strokeRect(-20, 78, 1190, 844);
+    const oct = (cx: number, cy: number, rw: number, rh: number, cut: number) => { g.beginPath(); g.moveTo(cx - rw + cut, cy - rh); g.lineTo(cx + rw - cut, cy - rh); g.lineTo(cx + rw, cy - rh + cut); g.lineTo(cx + rw, cy + rh - cut); g.lineTo(cx + rw - cut, cy + rh); g.lineTo(cx - rw + cut, cy + rh); g.lineTo(cx - rw, cy + rh - cut); g.lineTo(cx - rw, cy - rh + cut); g.closePath(); };
+    line(8, 'rgba(160,180,200,.6)'); oct(40, 500, 330, 330, 120); g.stroke();       // half-octagon panel; the other half sits on the other leaf
+    line(3, 'rgba(110,130,150,.4)'); oct(40, 500, 288, 288, 100); g.stroke();
+    g.fillStyle = 'rgba(8,11,16,.55)'; oct(40, 500, 288, 288, 100); g.fill();
+    line(4, 'rgba(120,140,160,.4)'); g.strokeRect(520, 130, 500, 250); g.strokeRect(520, 620, 500, 250);   // upper / lower inset panels
+    g.fillStyle = 'rgba(190,205,220,.85)'; g.beginPath(); g.roundRect(396, 470, 22, 230, 11); g.fill();     // handle
+    g.fillStyle = 'rgba(190,205,220,.5)'; g.fillRect(386, 482, 42, 8); g.fillRect(386, 680, 42, 8);
+    g.restore(); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+  };
+  const DW = 2.6;                                                                 // door-leaf width in ortho units (screen half-width = aspect)
+  const doorMat = (left: boolean) => new THREE.MeshBasicMaterial({ map: doorTex(left), color: 0xffffff, transparent: true, depthTest: false, depthWrite: false, toneMapped: false });
+  const doorL = new THREE.Mesh(new THREE.PlaneGeometry(DW, 2), doorMat(true)), doorR = new THREE.Mesh(new THREE.PlaneGeometry(DW, 2), doorMat(false));
+  [doorL, doorR].forEach((d) => { d.renderOrder = 3; d.visible = false; fgDoors.add(d); });
+  const edgeL = new THREE.Mesh(new THREE.PlaneGeometry(.012, 2), new THREE.MeshBasicMaterial({ color: 0xfff1d0, transparent: true, depthTest: false, toneMapped: false })), edgeR = edgeL.clone();
+  [edgeL, edgeR].forEach((d) => { d.renderOrder = 4; d.visible = false; fgDoors.add(d); });
+  const doorTint = new THREE.Color(), doorCol = new THREE.Color(DOOR_LIGHT), whiteC = new THREE.Color(1, 1, 1);
 
   // cursor dust (screen space, silver, lingers ~1.4 s behind the pointer: shot 01)
   const CN = 140, cpos = new Float32Array(CN * 3), cvel = new Float32Array(CN * 2), clife = new Float32Array(CN); let cHead = 0;
@@ -75,6 +96,10 @@ export async function startStory() {
   /* ── input ── */
   const mouse = new THREE.Vector2(), mouseS = new THREE.Vector2(); let hasPointer = false;
   addEventListener('pointermove', (e) => { mouse.set((e.clientX / W) * 2 - 1, -((e.clientY / H) * 2 - 1)); hasPointer = true; onPat(e); }, { passive: true });
+  // phones: the browser can swallow pointermove during a touch drag, so head-pat also listens to touch events directly
+  const touchPat = (e: TouchEvent) => { const t = e.touches[0]; if (!t) return; mouse.set((t.clientX / W) * 2 - 1, -((t.clientY / H) * 2 - 1)); hasPointer = true; onPat(t); if (phase === 'pat' && e.cancelable) e.preventDefault(); };
+  addEventListener('touchstart', (e) => { const t = e.touches[0]; if (t) { lastX = t.clientX; touchPat(e); } }, { passive: false });
+  addEventListener('touchmove', touchPat, { passive: false });
 
   /* ── scroll (native, damped) ── */
   const spacer = document.querySelector<HTMLElement>('[data-story-scroll]')!; spacer.style.height = `${SCREENS * 100}svh`;
@@ -98,16 +123,16 @@ export async function startStory() {
   const unlock = () => { locked = false; root.classList.remove('story-locked'); };
   function finishInteraction(skip = false) {
     if (phase === 'done') return;
-    unlock(); setPhase('done'); dive = 0; if (hudInteract) hudInteract.hidden = true;
+    unlock(); setPhase('done'); dive = 0; if (hudInteract) hudInteract.hidden = true; if (anchor) anchor.hidden = true;
     if (skip) { p = Math.max(p, LOCK_AT); }
   }
   anchor?.addEventListener('click', () => { if (phase !== 'anchor') return; setPhase('kneel'); say('', ''); if (anchor) anchor.hidden = true; });
   document.querySelector('[data-act2-skip]')?.addEventListener('click', () => { if (phase === 'pat' || phase === 'anchor' || phase === 'kneel') beginSnap(); });
   let lastX = 0, dir = 0, travelX = 0;
-  function onPat(e: PointerEvent) {
+  function onPat(e: { clientX: number; clientY: number }) {
     if (phase !== 'pat') return;
     const hp = headScreen(); const dx = e.clientX - hp.x, dy = e.clientY - hp.y;
-    if (Math.hypot(dx / (hp.r * 1.1), dy / (hp.r * 1.25)) > 1) { dir = 0; return; }
+    if (Math.hypot(dx / (hp.r * 1.1), dy / (hp.r * 1.25)) > 1) { dir = 0; travelX = 0; lastX = e.clientX; return; }
     travelX += e.clientX - lastX; lastX = e.clientX;
     const s = Math.sign(travelX);
     if (Math.abs(travelX) > 46 && s !== dir) { dir = s; travelX = 0; pats++; emitSparks(); if (counter) counter.textContent = `${Math.min(pats, PAT_TARGET)}/${PAT_TARGET}`; if (pats >= PAT_TARGET) beginSnap(); }
@@ -121,7 +146,7 @@ export async function startStory() {
     return { x: (c.x * .5 + .5) * W, y: (1 - (c.y * .5 + .5)) * H, r: Math.abs(hr.x - c.x) * .5 * W };
   }
   function emitSparks() { dummy.head.getWorldPosition(hv); const c = hv.clone().project(stageCam); for (let n = 0; n < 8; n++) { const i = sHead++ % SN; spos[i * 3] = c.x * aspect + (Math.random() - .5) * .35; spos[i * 3 + 1] = c.y + .12 + Math.random() * .2; spos[i * 3 + 2] = 0; sv[i * 2] = (Math.random() - .5) * .15; sv[i * 2 + 1] = .25 + Math.random() * .35; sl[i] = 1; } }
-  function beginSnap() { if (hudInteract) hudInteract.classList.add('is-snap'); setPhase('snap'); }
+  function beginSnap() { if (hudInteract) hudInteract.classList.add('is-snap'); if (anchor) anchor.hidden = true; setPhase('snap'); }
 
   /* ── frame ── */
   let last = performance.now();
@@ -162,15 +187,20 @@ export async function startStory() {
     /* the stand-in character + its camera (acts 1, 2 and 5) */
     const showA = sm(p, .02, .06) * (1 - sm(p, .246, .262)) * (phase === 'dive' ? 1 - sm(dive, 0, .3) : 1);
     const seam = sm(p, .858, .866), open = sm(p, .866, .92), forward = sm(p, .9, .955);
-    const doors = p > .85 && p < .975;
+    const doors = p > .85 && p < .972;
     light.visible = doors; doorL.visible = doorR.visible = edgeL.visible = edgeR.visible = doors;
-    const gap = .004 + open * (aspect + .4) * .5;
-    doorL.position.x = -gap - 2; doorR.position.x = gap + 2; edgeL.position.x = -gap; edgeR.position.x = gap;
-    lightMat.uniforms.uT.value = t; lightMat.uniforms.uAspect.value = aspect; lightMat.uniforms.uB.value = .45 + seam * .35 + forward * .7;
-    const silA = doors ? sm(p, .87, .9) * (1 - sm(p, .955, .972)) : 0;
-    const fin = sm(p, .972, .99) * (p > .97 ? 1 : 0);
+    const gap = .018 + open * (aspect + .4) * .5, dsx = Math.max(1, aspect / 2.5);
+    doorL.scale.x = doorR.scale.x = dsx; doorL.position.x = -gap - DW * dsx / 2; doorR.position.x = gap + DW * dsx / 2; edgeL.position.x = -gap; edgeR.position.x = gap;
+    lightMat.uniforms.uT.value = t; lightMat.uniforms.uAspect.value = aspect; lightMat.uniforms.uB.value = .5 + seam * .35 + forward * .7;
+    lightMat.uniforms.uWhite.value = sm(p, .93, .968); lightMat.uniforms.uSlit.value = 1 - open;
+    // door leaves are lit by the light behind them: near-black at the crack, warm metal once the gap opens
+    doorTint.copy(whiteC).lerp(doorCol, .6).multiplyScalar(.9 + open * 3.2 + forward * 1.6);
+    (doorL.material as THREE.MeshBasicMaterial).color.copy(doorTint); (doorR.material as THREE.MeshBasicMaterial).color.copy(doorTint);
+    (edgeL.material as THREE.MeshBasicMaterial).color.copy(doorCol).lerp(whiteC, .55).multiplyScalar(1 + open); (edgeR.material as THREE.MeshBasicMaterial).color.copy((edgeL.material as THREE.MeshBasicMaterial).color);
+    const silA = doors ? sm(p, .86, .885) * (1 - sm(p, .955, .972)) : 0;
+    const fin = sm(p, .968, .984) * (p > .965 ? 1 : 0);
     const narrow = W < 800; const fitD = Math.max(1, 1 / (aspect * 1.2));
-    const pose = defaultPose(); let az = 0, camY = 1.3, dist = 2.9, ty = 1.62, fov = 32, dx = 0, dz = 0, ry = 0;
+    const pose = defaultPose(); pose.alpha = 0; let az = 0, camY = 1.3, dist = 2.9, ty = 1.62, fov = 32, dx = 0, dz = 0, ry = 0;
     const kn = phase === 'done' ? 0 : kneel;
     if (p < .27) {
       const orbit = sm(p, .03, .1), scan = sm(p, .1, .25);
@@ -184,8 +214,8 @@ export async function startStory() {
       }
       pose.refl = sm(p, .12, .2) * .85 * (phase === 'dive' ? 1 - dive : 1);
     } else if (p > .85) {
-      pose.sil = silA > 0 ? 1 : 0; pose.alpha = Math.max(silA, fin);
-      if (fin > 0) { pose.crossed = 1; pose.hip = 1; pose.sil = 0; dist = 2.9; ty = narrow ? 1.0 : 1.5; camY = ty; dx = narrow ? 0 : 2.9 * Math.tan(16 * Math.PI / 180) * aspect * .52; pose.refl = 0; }
+      pose.sil = silA > 0 ? 1 : 0; pose.warm = pose.sil; pose.alpha = Math.max(silA, fin);
+      if (fin > 0) { pose.crossed = 1; pose.hip = 1; pose.sil = 0; pose.warm = 0; dist = narrow ? 6.9 / fitD : 2.9; ty = narrow ? .42 : 1.5; camY = ty; dx = narrow ? 0 : 2.9 * Math.tan(16 * Math.PI / 180) * aspect * .52; pose.refl = 0; }
       else { dist = 6.2; ty = 1.05; camY = 1.05; dz = lerp(-1.6, .5, forward); pose.push = open; pose.reach = sm(p, .93, .955); pose.refl = open * .9; }
     }
     pose.breathe = t;
@@ -197,8 +227,8 @@ export async function startStory() {
     const stageOn = stageA > .004;
     floor.mat.uniforms.uOp.value = pose.refl * stageA; floor.mat.uniforms.uT.value = t; floor.mesh.visible = pose.refl > .01;
     dust.mat.uniforms.uT.value = t; dust.mat.uniforms.uDpr.value = dpr(); dust.mat.uniforms.uCalm.value = calm < 1 ? 0 : 1;
-    dust.mat.uniforms.uOp.value = (fin > 0 ? .45 * fin : stageA * (p > .85 ? .35 : .9)) * (calm < 1 ? .6 : 1); dust.pts.visible = dust.mat.uniforms.uOp.value > .004;
-    if (phEl) phEl.style.opacity = stageA > .08 ? '1' : '0';
+    dust.mat.uniforms.uOp.value = (fin > 0 ? .3 * fin : p > .85 ? stageA * .3 : 0) * (calm < 1 ? .6 : 1);   // act I stays pure black: no dust specks before the cosmos dust.pts.visible = dust.mat.uniforms.uOp.value > .004;
+    if (phEl) { phEl.style.opacity = stageA > .08 && !(p > .86 && p < .975) && !(p >= .975 && narrow) ? '1' : '0'; phEl.dataset.mode = p > .9 ? 'fin' : 'std'; }
     // sparks
     const sp = sg.attributes.position as THREE.BufferAttribute;
     for (let i = 0; i < SN; i++) { if (sl[i] > 0) { sl[i] -= dt * .8; spos[i * 3] += sv[i * 2] * dt; spos[i * 3 + 1] += sv[i * 2 + 1] * dt; if (sl[i] <= 0) spos[i * 3 + 2] = 99; } } sp.needsUpdate = true;
@@ -217,7 +247,8 @@ export async function startStory() {
     const env = { dive: dive, travel: p * 700 + t * 24 + dive * 40, streak: Math.max(streak, dive * .9) };
     const sp2 = space.update(p, t, env);
     const bgOn = (p >= .25 && p < .86) || dive > 0 || p > .965;
-    const wLook = sm(p, .26, .3) * (1 - sm(p, .44, .56)) + .25 * sm(p, .56, .86);
+    const tunnelK = sm(p, .25, .275) * (1 - sm(p, .42, .52));
+    const wLook = (sm(p, .26, .3) * (1 - sm(p, .44, .56)) + .25 * sm(p, .56, .86)) * (1 - .8 * tunnelK);   // keep the black hole near the centre
     bgCam.fov = 62 + env.streak * 16 + dive * 30;
     bgCam.rotation.order = 'YXZ';
     bgCam.rotation.y = -mouseS.x * 1.35 * wLook + sp2.glance + (dive > 0 ? 0 : 0);
@@ -233,7 +264,7 @@ export async function startStory() {
     post.u.uRGB.value = (.0015 + env.streak * .004 + snapFx * .02 + sp2.shake * .006 + dive * .012) * calm;
     post.u.uNoise.value = .018 + (snapFx * .35 + dive * .12) * calm;
     post.u.uGlitch.value = (snapFx + (phase === 'dive' ? .4 : 0)) * calm;
-    const finalFlash = 1.7 * sm(p, .945, .972) * (1 - sm(p, .972, .99));
+    const finalFlash = 1.7 * sm(p, .945, .968) * (1 - sm(p, .968, .984));
     post.u.uFlash.value = (sp2.flash + finalFlash + snapFx * .5 + dive * dive * .4) * (calm < 1 ? .5 : 1);
     post.u.uDark.value = sm(p, .845, .857) * (1 - sm(p, .861, .869));
     post.u.uCenter.value.set(.5, .5);
@@ -244,6 +275,7 @@ export async function startStory() {
     if (bgOn) renderer.render(space.scene, bgCam);
     renderer.clearDepth(); renderer.render(fgBack, fgCam);
     if (stageOn) { renderer.clearDepth(); renderer.render(stage, stageCam); }
+    if (doors) { renderer.clearDepth(); renderer.render(fgDoors, fgCam); }
     renderer.clearDepth(); renderer.render(fg, fgCam);
     post.draw(renderer);
 

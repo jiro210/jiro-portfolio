@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { DOOR_LIGHT } from './config';
 
 /**
  * Stand-in for the real character: a cylinder body with a sphere head (plus thin arms, choker and round glasses so the
@@ -18,22 +19,23 @@ export type DummyPose = {
   reach: number;    // right arm reaching toward the viewer 0..1
   hip: number;      // hip-dip 0..1
   alpha: number;
+  warm: number;     // 0..1 rim light tints to DOOR_LIGHT (act V silhouette)
   refl: number;     // wet-floor reflection strength 0..1
 };
 
-export const defaultPose = (): DummyPose => ({ k: 0, bow: 0, turn: 0, snap: 0, nudge: 0, breathe: 0, sil: 0, crossed: 0, push: 0, reach: 0, hip: 0, alpha: 1, refl: 0 });
+export const defaultPose = (): DummyPose => ({ k: 0, bow: 0, turn: 0, snap: 0, nudge: 0, breathe: 0, sil: 0, crossed: 0, push: 0, reach: 0, hip: 0, alpha: 0, warm: 0, refl: 0 });
 
 const VERT = /* glsl */`
   varying vec3 vN; varying vec3 vV; varying vec3 vW;
   void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; vN=normalize(mat3(modelMatrix)*normal); vV=normalize(cameraPosition-w.xyz); gl_Position=projectionMatrix*viewMatrix*w; }`;
 const FRAG = /* glsl */`
   precision highp float; varying vec3 vN; varying vec3 vV; varying vec3 vW;
-  uniform float uSil,uAlpha,uRefl,uTime; uniform vec3 uKey;
+  uniform float uSil,uAlpha,uRefl,uTime; uniform vec3 uKey,uRim;
   void main(){
     vec3 n=normalize(vN), v=normalize(vV);
     float fr=pow(1.-clamp(dot(n,v),0.,1.),4.2);
     float side=pow(clamp(dot(n,normalize(uKey))*.5+.5,0.,1.),2.2);
-    vec3 silver=vec3(.80,.85,.92);
+    vec3 silver=uRim;
     vec3 base=mix(vec3(.011,.013,.019),vec3(0.),uSil);
     base+=vec3(.05,.04,.09)*clamp(dot(n,vec3(0.,.3,1.)),0.,1.)*(1.-uSil)*.18;                      // ink-violet fill
     vec3 r=reflect(-normalize(uKey),n); float spec=pow(clamp(dot(r,v),0.,1.),38.);
@@ -46,7 +48,7 @@ const FRAG = /* glsl */`
 function mkMat(refl: boolean) {
   return new THREE.ShaderMaterial({
     vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: !refl,
-    uniforms: { uSil: { value: 0 }, uAlpha: { value: 1 }, uRefl: { value: refl ? 1 : 0 }, uTime: { value: 0 }, uKey: { value: new THREE.Vector3(-.7, .55, -.6) } },
+    uniforms: { uSil: { value: 0 }, uAlpha: { value: 1 }, uRefl: { value: refl ? 1 : 0 }, uTime: { value: 0 }, uKey: { value: new THREE.Vector3(-.7, .55, -.6) }, uRim: { value: new THREE.Color(.80, .85, .92) } },
   });
 }
 
@@ -65,12 +67,17 @@ function build(mat: THREE.ShaderMaterial) {
   head.add(gl);
   const armGeo = new THREE.CylinderGeometry(.045, .04, .85, 16).translate(0, -.425, 0);
   const armL = new THREE.Mesh(armGeo, mat), armR = new THREE.Mesh(armGeo, mat); rig.add(armL, armR);
-  const cross = new THREE.Mesh(new THREE.CylinderGeometry(.046, .046, .74, 16).rotateZ(Math.PI / 2), mat); rig.add(cross);
-  return { rig, body, torso, hipBand, neck, head, choker, rim, armL, armR, cross };
+  // crossed arms (final pose): two forearms laid across the chest in an X + two fists, upper arms fold down to the elbows
+  const foreGeo = new THREE.CylinderGeometry(.043, .04, .56, 16).rotateZ(Math.PI / 2);
+  const foreL = new THREE.Mesh(foreGeo, mat), foreR = new THREE.Mesh(foreGeo, mat);
+  const fistL = new THREE.Mesh(new THREE.SphereGeometry(.05, 16, 12), mat), fistR = new THREE.Mesh(new THREE.SphereGeometry(.05, 16, 12), mat);
+  const cross = new THREE.Group(); cross.add(foreL, foreR, fistL, fistR); rig.add(cross);
+  return { rig, body, torso, hipBand, neck, head, choker, rim, armL, armR, cross, foreL, foreR, fistL, fistR };
 }
 
 export function createDummy() {
   const mat = mkMat(false), matR = mkMat(true);
+  const warmRim = new THREE.Color(), warmCol = new THREE.Color(DOOR_LIGHT);
   const A = build(mat), B = build(matR);
   const root = new THREE.Group(); root.add(A.rig);
   const refl = new THREE.Group(); refl.scale.y = -1; refl.add(B.rig); root.add(refl);
@@ -86,17 +93,22 @@ export function createDummy() {
     s.neck.rotation.set(p.bow * .75 * look - p.snap * .12, p.turn * look, p.nudge * .16 * look + Math.sin(p.breathe * 9) * .03 * Math.abs(p.nudge));
     const sh = H * .9, rest = .07;
     const sp = THREE.MathUtils.lerp(rest, 1.42, p.push);
-    const arms = 1 - p.crossed;
+    const cr = p.crossed;
     s.armL.position.set(-.34, sh, top.z * .85); s.armR.position.set(.34, sh, top.z * .85);
-    s.armL.rotation.set(p.bow * .2 * p.k, 0, sp); s.armR.rotation.set(-p.reach * 1.5 + p.bow * .2 * p.k, 0, -sp);
-    s.armL.visible = s.armR.visible = arms > .02;
-    s.cross.visible = p.crossed > .02; s.cross.position.set(0, H * .72, top.z * .8 + .3); s.cross.rotation.z = -.05;
+    s.armL.rotation.set(THREE.MathUtils.lerp(p.bow * .2 * p.k, -.95, cr), 0, sp); s.armR.rotation.set(THREE.MathUtils.lerp(-p.reach * 1.5 + p.bow * .2 * p.k, -.95, cr), 0, -sp);
+    s.armL.scale.y = s.armR.scale.y = THREE.MathUtils.lerp(1, .47, cr);   // upper arm shortens to shoulder → elbow
+    s.cross.visible = cr > .02;
+    const ey = H * .72, ez = top.z * .8 + .34;                                      // elbow height / depth in front of the torso
+    s.foreL.position.set(-.07, ey + .035, ez); s.foreL.rotation.z = .16;        // left forearm: elbow (left) → across to the right
+    s.foreR.position.set(.07, ey - .035, ez + .045); s.foreR.rotation.z = -.16; // right forearm in front of it
+    s.fistL.position.set(.2, ey + .035 + .045, ez); s.fistR.position.set(-.2, ey - .035 - .045, ez + .045);
     s.rim.opacity = p.alpha * (1 - p.sil * .4);
   }
 
   function update(p: DummyPose) {
     apply(A, p); apply(B, p);
     mat.uniforms.uSil.value = matR.uniforms.uSil.value = p.sil;
+    warmRim.set(.80, .85, .92).lerp(warmCol, p.warm); (mat.uniforms.uRim.value as THREE.Color).copy(warmRim); (matR.uniforms.uRim.value as THREE.Color).copy(warmRim);
     mat.uniforms.uAlpha.value = p.alpha; matR.uniforms.uAlpha.value = p.alpha * p.refl;
     refl.visible = p.refl > .01; root.visible = p.alpha > .004;
   }

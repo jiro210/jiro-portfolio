@@ -45,3 +45,9 @@ export const sm = (p: number, a: number, b: number) => smooth(range(p, a, b));
 export const bump = (p: number, a: number, b: number) => Math.sin(Math.PI * range(p, a, b));
 /** slow in the middle (k<1) — used for the slow-motion meteor flybys. */
 export const slowMid = (u: number, k = 0.85) => u + (k * Math.sin(2 * Math.PI * u)) / (2 * Math.PI);
+
+/**
+ * Act V (doors) light colour. ONE line to change: set to '#d6ebff' to get the old silver-white back.
+ * The core still fades to pure white at the whiteout; gold is used in this scene only.
+ */
+export const DOOR_LIGHT = '#ffd98a';
