@@ -8,7 +8,6 @@ import PrivacyPage from '../privacy.astro';
 import ServicesPage from '../services.astro';
 import WorkPage from '../work/index.astro';
 import WorkViewPage from '../work/view.astro';
-import StoryPage from '../story.astro';
 
 import SkillsPage from '../skills.astro';
 import GalleryPage from '../gallery.astro';
@@ -19,7 +18,6 @@ const pageByKey = {
   home: HomePage,
   work: WorkPage,
   'work/view': WorkViewPage,
-  story: StoryPage,
   contact: ContactPage,
   services: ServicesPage,
   pricing: PricingPage,
@@ -36,7 +34,6 @@ export function getStaticPaths() {
     { params: { slug: 'gallery' }, props: { page: 'gallery' } },
     { params: { slug: 'work' }, props: { page: 'work' } },
     { params: { slug: 'work/view' }, props: { page: 'work/view' } },
-    { params: { slug: 'story' }, props: { page: 'story' } },
     { params: { slug: 'contact' }, props: { page: 'contact' } },
     { params: { slug: 'services' }, props: { page: 'services' } },
     { params: { slug: 'pricing' }, props: { page: 'pricing' } },
