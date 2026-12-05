@@ -11,10 +11,12 @@ import WorkViewPage from '../work/view.astro';
 
 import SkillsPage from '../skills.astro';
 import GalleryPage from '../gallery.astro';
+import ModelsPage from '../models.astro';
 
 const pageByKey = {
   skills: SkillsPage,
   gallery: GalleryPage,
+  models: ModelsPage,
   home: HomePage,
   work: WorkPage,
   'work/view': WorkViewPage,
@@ -32,6 +34,7 @@ export function getStaticPaths() {
     { params: { slug: undefined }, props: { page: 'home' } },
     { params: { slug: 'skills' }, props: { page: 'skills' } },
     { params: { slug: 'gallery' }, props: { page: 'gallery' } },
+    { params: { slug: 'models' }, props: { page: 'models' } },
     { params: { slug: 'work' }, props: { page: 'work' } },
     { params: { slug: 'work/view' }, props: { page: 'work/view' } },
     { params: { slug: 'contact' }, props: { page: 'contact' } },

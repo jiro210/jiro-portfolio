@@ -1,0 +1,111 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import '../styles/models.css';
+
+const locale = Astro.url.pathname === '/vi' || Astro.url.pathname.startsWith('/vi/') || Astro.url.searchParams.get('lang') === 'vi' ? 'vi' : 'en';
+const t = (en: string, vi: string) => (locale === 'vi' ? vi : en);
+---
+<BaseLayout title={t('3D Models · Jiro', 'Mô hình 3D · Jiro')} description={t('Interactive 3D character viewer: orbit, wireframe, texture maps, UV layout and polycount.', 'Xem nhân vật 3D tương tác: xoay, lưới wireframe, map texture, UV và số tris.')} currentPath="/models">
+  <section class="route-chapter section frame vm-page" id="models" aria-labelledby="models-heading" data-models data-locale={locale}>
+    <div class="section-heading scene-heading">
+      <div>
+        <span class="eyebrow">{t('Interactive viewer', 'Trình xem tương tác')}</span>
+        <h1 id="models-heading" class="display">{t('3D Models', 'Mô hình 3D')}</h1>
+      </div>
+      <p>{t('Open a character to orbit it, inspect the wireframe, texture maps, UV layout and polycount.', 'Mở một nhân vật để xoay, xem lưới wireframe, map texture, UV và số tris.')}</p>
+    </div>
+
+    <div class="vm-toolbar">
+      <label class="button vm-pick">
+        <input type="file" accept=".glb,model/gltf-binary" data-vm-local hidden />
+        {t('Preview a .glb from your computer', 'Xem thử file .glb từ máy bạn')}
+      </label>
+      <span class="vm-hint">{t('Runs in your browser — nothing is uploaded.', 'Chạy ngay trong trình duyệt — không tải lên đâu cả.')}</span>
+      <span class="vm-admin-tag" data-vm-admin-tag hidden>{t('Signed in as admin: open a file, then "Publish".', 'Đang đăng nhập admin: mở file rồi bấm "Đăng".')}</span>
+    </div>
+
+    <div class="vm-grid" data-vm-grid aria-live="polite"></div>
+    <p class="vm-empty" data-vm-empty hidden>
+      {t('No characters published yet. Drop a .glb above to try the viewer.', 'Chưa đăng nhân vật nào. Chọn một file .glb ở trên để thử trình xem.')}
+    </p>
+  </section>
+
+  <div class="vm-modal" data-vm-modal role="dialog" aria-modal="true" aria-labelledby="vm-title" hidden>
+    <div class="vm-backdrop" data-vm-close></div>
+    <div class="vm-panel" data-vm-panel>
+      <header class="vm-top">
+        <div class="vm-heading">
+          <h2 id="vm-title" data-vm-title></h2><p data-vm-desc></p>
+          <div class="vm-publish-form" data-vm-publish-form hidden>
+            <input type="text" data-vm-name maxlength="80" placeholder={t('Character name', 'Tên nhân vật')} aria-label={t('Character name', 'Tên nhân vật')} />
+            <input type="text" data-vm-notes maxlength="300" placeholder={t('Short note (software, role, style)…', 'Ghi chú ngắn (phần mềm, vai trò, phong cách)…')} aria-label={t('Short note', 'Ghi chú ngắn')} />
+          </div>
+        </div>
+        <div class="vm-top-actions">
+          <button type="button" class="vm-btn vm-publish" data-vm-publish hidden>{t('Publish', 'Đăng')}</button>
+          <button type="button" class="vm-btn vm-remove" data-vm-remove hidden>{t('Remove', 'Gỡ')}</button>
+          <button type="button" class="vm-btn" data-vm-close aria-label={t('Close', 'Đóng')}>✕</button>
+        </div>
+      </header>
+
+      <div class="vm-body">
+        <div class="vm-stage" data-vm-stage>
+          <div class="vm-host" data-vm-host></div>
+          <div class="vm-loading" data-vm-loading><span data-vm-loading-text>{t('Loading model…', 'Đang tải mô hình…')}</span><i><b data-vm-bar></b></i></div>
+          <p class="vm-error" data-vm-error hidden></p>
+
+          <div class="vm-modes" role="group" aria-label={t('View mode', 'Chế độ xem')}>
+            <button type="button" data-mode="shaded" aria-pressed="true">{t('Shaded', 'Đủ màu')}</button>
+            <button type="button" data-mode="texture" aria-pressed="false">{t('Texture', 'Texture')}</button>
+            <button type="button" data-mode="clay" aria-pressed="false">{t('Clay', 'Đất sét')}</button>
+            <button type="button" data-mode="wire" aria-pressed="false">{t('Wireframe', 'Lưới')}</button>
+            <button type="button" data-mode="uv" aria-pressed="false">{t('UV check', 'Kiểm UV')}</button>
+            <button type="button" data-mode="normals" aria-pressed="false">{t('Normals', 'Normals')}</button>
+          </div>
+          <div class="vm-channel" data-vm-channel hidden>
+            <label>{t('Map', 'Map')}
+              <select data-vm-channel-select>
+                <option value="map">Base color</option><option value="normalMap">Normal</option><option value="roughnessMap">Roughness</option>
+                <option value="metalnessMap">Metalness</option><option value="aoMap">AO</option><option value="emissiveMap">Emissive</option><option value="alphaMap">Alpha</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="vm-tools">
+            <button type="button" data-tool="zoom-in" aria-label={t('Zoom in', 'Phóng to')}>＋</button>
+            <button type="button" data-tool="zoom-out" aria-label={t('Zoom out', 'Thu nhỏ')}>－</button>
+            <button type="button" data-tool="reset" aria-label={t('Reset view', 'Về góc nhìn gốc')}>⟲</button>
+            <button type="button" data-tool="wire-overlay" aria-pressed="false" title={t('Wireframe over shading', 'Lưới phủ lên màu')}>⌗</button>
+            <button type="button" data-tool="grid" aria-pressed="true" title={t('Floor grid', 'Lưới sàn')}>▦</button>
+            <button type="button" data-tool="rotate" aria-pressed="false" title={t('Auto-rotate', 'Tự xoay')}>↻</button>
+            <button type="button" data-tool="anim" aria-pressed="false" title={t('Play animation', 'Chạy animation')} hidden>▶</button>
+          </div>
+          <p class="vm-controls-hint">{t('Drag: orbit · Wheel/pinch: zoom · Right-drag/two fingers: pan', 'Kéo: xoay · Lăn/chụm: zoom · Chuột phải/hai ngón: dịch')}</p>
+        </div>
+
+        <aside class="vm-side" data-vm-side>
+          <section>
+            <h3>{t('Geometry', 'Hình học')}</h3>
+            <dl class="vm-stats" data-vm-stats></dl>
+          </section>
+          <section>
+            <h3>{t('Texture maps', 'Map texture')}</h3>
+            <div class="vm-textures" data-vm-textures></div>
+            <p class="vm-note" data-vm-textures-empty hidden>{t('This model has no embedded textures.', 'Mô hình này không có texture nhúng.')}</p>
+          </section>
+          <section class="vm-uv" data-vm-uv hidden>
+            <h3>{t('UV layout', 'Bố cục UV')}</h3>
+            <canvas data-vm-uv-canvas width="640" height="640"></canvas>
+            <label class="vm-uv-pick">{t('Mesh', 'Mesh')} <select data-vm-uv-mesh></select></label>
+            <p class="vm-note" data-vm-uv-note></p>
+          </section>
+        </aside>
+      </div>
+    </div>
+  </div>
+
+  <p class="vm-toast" data-vm-toast role="status" hidden></p>
+  <script>
+    import '../scripts/models-page';
+  </script>
+</BaseLayout>

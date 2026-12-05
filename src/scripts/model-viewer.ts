@@ -1,0 +1,314 @@
+/**
+ * Sketchfab-style GLB viewer (Three.js): orbit / zoom / pan, shading modes, wireframe overlay,
+ * texture-channel inspection, UV checker, geometry statistics and UV-layout data.
+ * Loaded on demand (dynamic import) so it never weighs on the other pages.
+ */
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+
+export type ViewMode = 'shaded' | 'texture' | 'clay' | 'wire' | 'uv' | 'normals';
+export type Channel = 'map' | 'normalMap' | 'roughnessMap' | 'metalnessMap' | 'aoMap' | 'emissiveMap' | 'alphaMap';
+export const CHANNELS: Channel[] = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap', 'alphaMap'];
+
+export type TextureInfo = { id: string; slots: Channel[]; width: number; height: number; vramBytes: number; source: CanvasImageSource | null; materials: string[] };
+export type ModelStats = {
+  tris: number; verts: number; meshes: number; materials: number; bones: number; animations: number;
+  textures: TextureInfo[]; vramBytes: number; size: [number, number, number]; fileBytes: number; skinned: boolean;
+};
+export type UVMesh = { name: string; uv: ArrayLike<number>; index: ArrayLike<number> | null; material: string };
+
+const WIRE = new THREE.Color('#7fe7ff');
+let sharedDraco: DRACOLoader | null = null;
+
+function checkerTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 1024;
+  const g = c.getContext('2d')!; const n = 16, s = c.width / n;
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { g.fillStyle = (x + y) % 2 ? '#2b2b33' : '#d9d6de'; g.fillRect(x * s, y * s, s, s); }
+  g.fillStyle = '#ff5d73'; g.font = 'bold 34px monospace';
+  for (let y = 0; y < n; y += 4) for (let x = 0; x < n; x += 4) g.fillText(`${x / 4},${y / 4}`, x * s + 8, y * s + 40);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
+  return t;
+}
+
+export class ModelViewer {
+  readonly renderer: THREE.WebGLRenderer;
+  readonly scene = new THREE.Scene();
+  readonly camera = new THREE.PerspectiveCamera(32, 1, 0.01, 1000);
+  readonly controls: OrbitControls;
+  stats: ModelStats | null = null;
+  mode: ViewMode = 'shaded';
+  channel: Channel = 'map';
+  wireOverlay = false;
+
+  private root: THREE.Object3D | null = null;
+  private meshes: THREE.Mesh[] = [];
+  private overlays: THREE.Mesh[] = [];
+  private grid: THREE.GridHelper | null = null;
+  private mixer: THREE.AnimationMixer | null = null;
+  private clips: THREE.AnimationClip[] = [];
+  private action: THREE.AnimationAction | null = null;
+  private clock = new THREE.Clock();
+  private dirty = true;
+  private raf = 0;
+  private disposed = false;
+  private home = { pos: new THREE.Vector3(), target: new THREE.Vector3() };
+  private extent = 1;
+  private ro: ResizeObserver;
+  private checker: THREE.Texture | null = null;
+  private clay = new THREE.MeshStandardMaterial({ color: '#b9b4bd', roughness: 0.82, metalness: 0, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+  private normals = new THREE.MeshNormalMaterial({ polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+  private wireDark = new THREE.MeshBasicMaterial({ color: '#0b0b10', polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+  private wireMat = new THREE.MeshBasicMaterial({ color: WIRE, wireframe: true, transparent: true, opacity: 0.55, depthTest: true });
+  private derived = new Map<THREE.Material, THREE.Material>();
+  autoRotate = false;
+
+  constructor(private host: HTMLElement) {
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.05;
+    this.renderer.domElement.className = 'vm-canvas';
+    host.appendChild(this.renderer.domElement);
+
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.scene.environmentIntensity = 0.85;
+    const key = new THREE.DirectionalLight('#ffffff', 1.6); key.position.set(3, 5, 4); this.scene.add(key);
+    const rim = new THREE.DirectionalLight('#9fc8ff', 1.1); rim.position.set(-4, 2, -3); this.scene.add(rim);
+
+    this.controls = new OrbitControls(this.camera, this.renderer.domElement);
+    this.controls.enableDamping = true; this.controls.dampingFactor = 0.08; this.controls.zoomToCursor = true;
+    this.controls.addEventListener('change', () => { this.dirty = true; });
+    this.controls.addEventListener('start', () => { this.controls.autoRotate = false; });
+
+    this.ro = new ResizeObserver(() => this.resize()); this.ro.observe(host); this.resize();
+    const loop = () => {
+      if (this.disposed) return;
+      this.raf = requestAnimationFrame(loop);
+      const dt = this.clock.getDelta();
+      if (this.mixer && this.action?.isRunning()) { this.mixer.update(dt); this.dirty = true; }
+      if (this.autoRotate && !this.controlsActive()) { this.controls.autoRotate = true; }
+      this.controls.autoRotateSpeed = 1.6;
+      if (this.controls.update() || this.controls.autoRotate) this.dirty = true;
+      if (this.dirty) { this.dirty = false; this.renderer.render(this.scene, this.camera); }
+    };
+    loop();
+  }
+
+  private controlsActive() { return false; }
+
+  resize() {
+    const w = Math.max(1, this.host.clientWidth), h = Math.max(1, this.host.clientHeight);
+    this.renderer.setSize(w, h, false); this.renderer.domElement.style.width = '100%'; this.renderer.domElement.style.height = '100%';
+    this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.dirty = true;
+  }
+
+  /** Load a GLB from a URL (with progress) or from a local File. */
+  async load(source: string | File, onProgress?: (fraction: number) => void): Promise<ModelStats> {
+    const loader = new GLTFLoader();
+    sharedDraco ??= new DRACOLoader().setDecoderPath('/draco/');
+    loader.setDRACOLoader(sharedDraco); loader.setMeshoptDecoder(MeshoptDecoder);
+    let fileBytes = 0;
+    const gltf: any = await new Promise((resolve, reject) => {
+      if (typeof source === 'string') {
+        loader.load(source, resolve, (e) => { if (e.lengthComputable) { fileBytes = e.total; onProgress?.(e.loaded / e.total); } }, () => reject(new Error('Could not load the model file.')));
+      } else {
+        fileBytes = source.size;
+        source.arrayBuffer().then((buf) => loader.parse(buf, '', resolve, (e) => reject(new Error(e?.message || 'Invalid GLB file')))).catch(reject);
+      }
+    });
+    onProgress?.(1);
+    this.clear();
+    this.root = gltf.scene as THREE.Object3D;
+    this.scene.add(this.root);
+    this.collect();
+    this.clips = gltf.animations ?? [];
+    if (this.clips.length) { this.mixer = new THREE.AnimationMixer(this.root); this.action = this.mixer.clipAction(this.clips[0]); this.action.play(); this.action.paused = true; }
+    this.stats = this.measure(fileBytes);
+    this.frame();
+    this.setMode('shaded');
+    return this.stats;
+  }
+
+  private clear() {
+    if (this.root) {
+      this.scene.remove(this.root);
+      this.root.traverse((o: any) => { o.geometry?.dispose?.(); });
+    }
+    for (const o of this.overlays) o.removeFromParent();
+    this.overlays = []; this.meshes = []; this.mixer = null; this.action = null; this.clips = []; this.derived.clear();
+    if (this.grid) { this.scene.remove(this.grid); this.grid.geometry.dispose(); this.grid = null; }
+  }
+
+  private collect() {
+    this.meshes = [];
+    this.root!.traverse((o: any) => {
+      if (!o.isMesh) return;
+      o.userData.orig = o.material;
+      o.frustumCulled = false; // skinned bounds are unreliable
+      this.meshes.push(o);
+    });
+  }
+
+  private measure(fileBytes: number): ModelStats {
+    let tris = 0, verts = 0;
+    const mats = new Set<THREE.Material>();
+    const skeletons = new Set<THREE.Skeleton>();
+    const texMap = new Map<THREE.Texture, TextureInfo>();
+    for (const m of this.meshes) {
+      const g = m.geometry; const pos = g.attributes.position; if (!pos) continue;
+      const count = ((m as any).isInstancedMesh ? (m as THREE.InstancedMesh).count : 1);
+      tris += (g.index ? g.index.count : pos.count) / 3 * count; verts += pos.count * count;
+      if ((m as any).isSkinnedMesh && (m as THREE.SkinnedMesh).skeleton) skeletons.add((m as THREE.SkinnedMesh).skeleton);
+      const list = Array.isArray(m.userData.orig) ? m.userData.orig : [m.userData.orig];
+      for (const mat of list as THREE.MeshStandardMaterial[]) {
+        mats.add(mat);
+        for (const slot of CHANNELS) {
+          const t = (mat as any)[slot] as THREE.Texture | null | undefined; if (!t) continue;
+          const img: any = t.image; const w = img?.width ?? 0, h = img?.height ?? 0;
+          let info = texMap.get(t);
+          if (!info) { info = { id: t.name || `texture ${texMap.size + 1}`, slots: [], width: w, height: h, vramBytes: Math.round(w * h * 4 * 1.33), source: img ?? null, materials: [] }; texMap.set(t, info); }
+          if (!info.slots.includes(slot)) info.slots.push(slot);
+          const mn = mat.name || 'material'; if (!info.materials.includes(mn)) info.materials.push(mn);
+        }
+      }
+    }
+    let bones = 0; skeletons.forEach((s) => { bones += s.bones.length; });
+    const box = new THREE.Box3().setFromObject(this.root!); const size = box.getSize(new THREE.Vector3());
+    const textures = [...texMap.values()];
+    return { tris: Math.round(tris), verts, meshes: this.meshes.length, materials: mats.size, bones, animations: this.clips.length, textures, vramBytes: textures.reduce((a, t) => a + t.vramBytes, 0), size: [size.x, size.y, size.z], fileBytes, skinned: skeletons.size > 0 };
+  }
+
+  private frame() {
+    const box = new THREE.Box3().setFromObject(this.root!);
+    const size = box.getSize(new THREE.Vector3()); const center = box.getCenter(new THREE.Vector3());
+    const max = Math.max(size.x, size.y, size.z) || 1; this.extent = max;
+    const dist = (max / 2) / Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) * 1.55;
+    this.camera.near = max / 500; this.camera.far = max * 200; this.camera.updateProjectionMatrix();
+    this.home.target.copy(center);
+    this.home.pos.set(center.x + dist * 0.42, center.y + max * 0.08, center.z + dist * 0.92);
+    this.controls.minDistance = max * 0.04; this.controls.maxDistance = max * 12;
+    this.grid = new THREE.GridHelper(max * 3, 30, 0x4a4660, 0x23212e);
+    this.grid.position.set(center.x, box.min.y - max * 0.002, center.z);
+    (this.grid.material as THREE.Material).transparent = true; (this.grid.material as THREE.Material).opacity = 0.7;
+    this.scene.add(this.grid);
+    this.resetView();
+  }
+
+  resetView() { this.camera.position.copy(this.home.pos); this.controls.target.copy(this.home.target); this.controls.update(); this.dirty = true; }
+  zoom(factor: number) {
+    const dir = this.camera.position.clone().sub(this.controls.target);
+    const len = THREE.MathUtils.clamp(dir.length() * factor, this.controls.minDistance, this.controls.maxDistance);
+    this.camera.position.copy(this.controls.target).add(dir.setLength(len)); this.controls.update(); this.dirty = true;
+  }
+  setGrid(on: boolean) { if (this.grid) this.grid.visible = on; this.dirty = true; }
+  setAutoRotate(on: boolean) { this.autoRotate = on; this.controls.autoRotate = on; this.dirty = true; }
+  hasAnimation() { return this.clips.length > 0; }
+  toggleAnimation(): boolean { if (!this.action) return false; this.action.paused = !this.action.paused; this.dirty = true; return !this.action.paused; }
+
+  setChannel(c: Channel) { this.channel = c; if (this.mode === 'texture') this.apply(); }
+  setWireOverlay(on: boolean) { this.wireOverlay = on; this.apply(); }
+  setMode(m: ViewMode) { this.mode = m; this.apply(); }
+
+  private derive(mat: THREE.Material): THREE.Material {
+    const key = mat;
+    let d = this.derived.get(key);
+    const std = mat as THREE.MeshStandardMaterial;
+    if (this.mode === 'texture') {
+      const tex = (std as any)[this.channel] as THREE.Texture | null | undefined;
+      const basic = new THREE.MeshBasicMaterial({ map: tex ?? null, color: tex ? '#ffffff' : (this.channel === 'map' ? std.color ?? '#888' : '#26242c'), transparent: !!std.transparent || this.channel === 'alphaMap', alphaTest: std.alphaTest, side: std.side, toneMapped: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+      if (this.channel === 'alphaMap' && tex) { basic.map = null; basic.color = new THREE.Color('#fff'); basic.alphaMap = tex; basic.transparent = true; }
+      return basic;
+    }
+    if (!d) {
+      if (this.mode === 'uv') { this.checker ??= checkerTexture(); d = new THREE.MeshBasicMaterial({ map: this.checker, side: std.side, toneMapped: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }); }
+      this.derived.set(key, d!);
+    }
+    return d!;
+  }
+
+  private apply() {
+    for (const o of this.overlays) o.removeFromParent();
+    this.overlays = [];
+    for (const m of this.meshes) {
+      const orig = m.userData.orig as THREE.Material | THREE.Material[];
+      const wrap = (fn: (x: THREE.Material) => THREE.Material) => (Array.isArray(orig) ? orig.map(fn) : fn(orig));
+      switch (this.mode) {
+        case 'shaded': m.material = Array.isArray(orig) ? orig.map((x) => this.tuned(x)) : this.tuned(orig); break;
+        case 'clay': m.material = this.clay; break;
+        case 'normals': m.material = this.normals; break;
+        case 'wire': m.material = this.wireDark; break;
+        case 'texture': case 'uv': m.material = wrap((x) => this.derive(x)); break;
+      }
+      if (this.mode === 'wire' || this.wireOverlay) this.addOverlay(m);
+    }
+    this.dirty = true;
+  }
+
+  private tuned(mat: THREE.Material) { (mat as any).polygonOffset = true; (mat as any).polygonOffsetFactor = 1; (mat as any).polygonOffsetUnits = 1; return mat; }
+
+  private addOverlay(m: THREE.Mesh) {
+    const w: THREE.Mesh = (m as any).isSkinnedMesh
+      ? new THREE.SkinnedMesh(m.geometry, this.wireMat)
+      : new THREE.Mesh(m.geometry, this.wireMat);
+    if ((m as any).isSkinnedMesh) {
+      const sm = m as THREE.SkinnedMesh; (w as THREE.SkinnedMesh).bind(sm.skeleton, sm.bindMatrix);
+      w.position.copy(sm.position); w.quaternion.copy(sm.quaternion); w.scale.copy(sm.scale);
+      (sm.parent ?? this.root!).add(w);
+    } else { m.add(w); }
+    w.frustumCulled = false; w.renderOrder = 2; this.overlays.push(w);
+  }
+
+  /** UV sets, for the 2D UV-layout panel. */
+  uvMeshes(): UVMesh[] {
+    return this.meshes.filter((m) => m.geometry.attributes.uv).map((m) => {
+      const mat = (Array.isArray(m.userData.orig) ? m.userData.orig[0] : m.userData.orig) as THREE.Material;
+      return { name: m.name || 'mesh', uv: m.geometry.attributes.uv.array, index: m.geometry.index ? m.geometry.index.array : null, material: mat?.name || 'material' };
+    });
+  }
+
+  /** Square-ish JPEG thumbnail from the default angle. */
+  async thumbnail(width = 640, height = 800): Promise<Blob> {
+    const prev = { pos: this.camera.position.clone(), target: this.controls.target.clone() };
+    const prevMode = this.mode, prevOverlay = this.wireOverlay, prevGrid = this.grid?.visible ?? false;
+    this.setWireOverlay(false); this.setMode('shaded'); if (this.grid) this.grid.visible = false; this.resetView();
+    this.renderer.render(this.scene, this.camera);
+    const src = this.renderer.domElement; const c = document.createElement('canvas'); c.width = width; c.height = height;
+    const g = c.getContext('2d')!; g.fillStyle = '#0d0c12'; g.fillRect(0, 0, width, height);
+    const scale = Math.max(width / src.width, height / src.height);
+    const dw = src.width * scale, dh = src.height * scale; g.drawImage(src, (width - dw) / 2, (height - dh) / 2, dw, dh);
+    this.camera.position.copy(prev.pos); this.controls.target.copy(prev.target); this.controls.update();
+    this.setMode(prevMode); this.setWireOverlay(prevOverlay); if (this.grid) this.grid.visible = prevGrid;
+    return await new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('thumbnail failed'))), 'image/jpeg', 0.86));
+  }
+
+  dispose() {
+    this.disposed = true; cancelAnimationFrame(this.raf); this.ro.disconnect(); this.clear();
+    this.controls.dispose(); this.renderer.dispose(); this.renderer.domElement.remove();
+  }
+}
+
+/** Draw a UV layout (and optionally the texture behind it) onto a 2D canvas. glTF UV origin is top-left. */
+export function drawUV(canvas: HTMLCanvasElement, meshes: UVMesh[], background: CanvasImageSource | null, only: number | null = null) {
+  const S = canvas.width, g = canvas.getContext('2d')!;
+  g.clearRect(0, 0, S, S); g.fillStyle = '#0a0a0e'; g.fillRect(0, 0, S, S);
+  if (background) { g.globalAlpha = 0.55; try { g.drawImage(background, 0, 0, S, S); } catch { /* unreadable source */ } g.globalAlpha = 1; }
+  g.strokeStyle = 'rgba(127,231,255,.75)'; g.lineWidth = Math.max(0.6, S / 1400);
+  const list = only === null ? meshes : [meshes[only]].filter(Boolean);
+  for (const m of list) {
+    const idx = m.index; const n = idx ? idx.length : m.uv.length / 2;
+    const stride = n / 3 > 250000 ? Math.ceil(n / 3 / 250000) : 1;
+    g.beginPath();
+    for (let t = 0; t < n; t += 3 * stride) {
+      const a = idx ? idx[t] : t, b = idx ? idx[t + 1] : t + 1, c = idx ? idx[t + 2] : t + 2;
+      g.moveTo(m.uv[a * 2] * S, m.uv[a * 2 + 1] * S); g.lineTo(m.uv[b * 2] * S, m.uv[b * 2 + 1] * S); g.lineTo(m.uv[c * 2] * S, m.uv[c * 2 + 1] * S); g.closePath();
+    }
+    g.stroke();
+  }
+  g.strokeStyle = 'rgba(255,255,255,.28)'; g.strokeRect(0.5, 0.5, S - 1, S - 1);
+}

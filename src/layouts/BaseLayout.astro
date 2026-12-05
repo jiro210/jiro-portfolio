@@ -25,10 +25,11 @@ const canonical = siteUrl ? new URL(pagePath, siteUrl).toString() : undefined;
 const localizedHref = (href: string) => localizedPath(href, locale);
 const localeHref = localizedPath(pagePath, locale === 'vi' ? 'en' : 'vi');
 const route = pagePath.replace(/^\/vi(?=\/|$)/, '').replace(/\/$/, '');
-const orbit = ['/skills', '/gallery', '/contact'].includes(route) ? route.slice(1) : route === '/work' ? 'work' : route.startsWith('/work/') ? 'project' : 'hero';
+const orbit = ['/skills', '/gallery', '/contact'].includes(route) ? route.slice(1) : route === '/models' ? 'gallery' : route === '/work' ? 'work' : route.startsWith('/work/') ? 'project' : 'hero';
 const navItems = [
   { label: locale === 'vi' ? 'Kỹ năng' : 'Skills', href: '/skills' },
   { label: locale === 'vi' ? 'Thư viện' : 'Gallery', href: '/gallery' },
+  { label: locale === 'vi' ? 'Mô hình 3D' : '3D Models', href: '/models' },
   { label: locale === 'vi' ? 'Dự án' : 'Projects', href: '/work' },
   { label: locale === 'vi' ? 'Liên hệ' : 'Contact me', href: '/contact' },
 ];
