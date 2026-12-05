@@ -1,12 +1,13 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import '../styles/models.css';
+import { localizedPath } from '../lib/localized-path';
 
 const locale = Astro.url.pathname === '/vi' || Astro.url.pathname.startsWith('/vi/') || Astro.url.searchParams.get('lang') === 'vi' ? 'vi' : 'en';
 const t = (en: string, vi: string) => (locale === 'vi' ? vi : en);
 ---
 <BaseLayout title={t('3D Models · Jiro', 'Mô hình 3D · Jiro')} description={t('Interactive 3D character viewer: orbit, wireframe, texture maps, UV layout and polycount.', 'Xem nhân vật 3D tương tác: xoay, lưới wireframe, map texture, UV và số tris.')} currentPath="/models">
-  <section class="route-chapter section frame vm-page" id="models" aria-labelledby="models-heading" data-models data-locale={locale}>
+  <section class="route-chapter section frame vm-page" id="models" aria-labelledby="models-heading" data-motion-section="models" data-models data-locale={locale}>
     <div class="section-heading scene-heading">
       <div>
         <span class="eyebrow">{t('Interactive viewer', 'Trình xem tương tác')}</span>
@@ -29,6 +30,7 @@ const t = (en: string, vi: string) => (locale === 'vi' ? vi : en);
       {t('No characters published yet. Drop a .glb above to try the viewer.', 'Chưa đăng nhân vật nào. Chọn một file .glb ở trên để thử trình xem.')}
     </p>
   </section>
+  <div class="frame chapter-exit"><a class="button" data-next-page href={localizedPath('/work', locale)}>{t('Next: Projects', 'Sang dự án')} <span aria-hidden="true">→</span></a></div>
 
   <div class="vm-modal" data-vm-modal role="dialog" aria-modal="true" aria-labelledby="vm-title" hidden>
     <div class="vm-backdrop" data-vm-close></div>

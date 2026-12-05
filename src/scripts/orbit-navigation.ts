@@ -10,7 +10,7 @@ const maxY = () => Math.max(0, root.scrollHeight - innerHeight);
 const topOf = (element: HTMLElement) => Math.max(0, element.getBoundingClientRect().top + scrollY);
 let page = root.dataset.orbit ?? 'hero';
 const localePrefix = root.lang === 'vi' ? '/vi' : '';
-const previousPages: Record<string, string> = { skills: '/#character', gallery: '/skills', work: '/gallery', contact: '/work' };
+const previousPages: Record<string, string> = { skills: '/#character', gallery: '/skills', models: '/gallery', work: '/models', contact: '/work' };
 
 if (!editing) {
   // Keep the planets’ previous destination across genuine page navigation.

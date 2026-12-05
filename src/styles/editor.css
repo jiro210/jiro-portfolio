@@ -160,3 +160,12 @@ html.ed-modal { overscroll-behavior: none; }
 .ed-block__tools { display: flex; gap: 4px; }
 .ed-projects .ed-gallery__preview { max-height: 120px; }
 .ed-projects .pv-title { color: #f3ebf9; }
+
+/* 3D Models panel */
+.ed-modellist { display: grid; gap: 8px; }
+.ed-modelrow { display: grid; grid-template-columns: 56px 1fr auto; gap: 8px; align-items: start; padding: 8px; border: 1px solid #2c2540; border-radius: 10px; background: #130f1b; }
+.ed-modelrow img { width: 56px; height: 70px; object-fit: cover; border-radius: 6px; background: #0d0c12; }
+.ed-modelrow__fields { display: grid; gap: 5px; min-width: 0; }
+.ed-modelrow__fields small { color: #9a90ad; font-size: 11px; }
+.ed-modelrow__btns { display: grid; grid-template-columns: repeat(2, 28px); gap: 4px; }
+.ed-modelrow__btns .ed-mini { display: grid; place-items: center; height: 28px; text-decoration: none; }
