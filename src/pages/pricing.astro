@@ -2,7 +2,7 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { localizedPath } from '../lib/localized-path';
 import '../styles/pricing-info.css';
-import { levels, levelSets, services, addons, process, tvc, terms } from '../data/pricing-info';
+import { levels, services, addons, process, tvc, terms } from '../data/pricing-info';
 const locale = Astro.url.pathname === '/vi' || Astro.url.pathname.startsWith('/vi/') || Astro.url.searchParams.get('lang') === 'vi' ? 'vi' : 'en';
 const t = (x: { en: string; vi: string }) => x[locale];
 const s = (en: string, vi: string) => (locale === 'vi' ? vi : en);
@@ -21,11 +21,6 @@ const href = (path: string) => localizedPath(path, locale);
     <div class="pi-levels">
       {levels.map((l) => <article class="pi-level" data-reveal="scale"><span class="pi-level__n">0{l.id}</span><h3>{t(l.name)}</h3><p>{t(l.desc)}</p><small>{s('Typical time', 'Thời gian dự kiến')}: {t(l.days)}</small></article>)}
     </div>
-    {levelSets.map((set) => <div class="pi-set" data-reveal>
-      <h3>{t(set.title)}</h3>
-      <div class="pi-set__row">{set.items.map((it) => <figure><img src={it.img} alt={t(it.label)} loading="lazy" decoding="async" width="360" height="360" /><figcaption>{t(it.label)}</figcaption></figure>)}</div>
-    </div>)}
-    <p class="pi-note">{s('Illustrations are clay-style references for each level, not finished work.', 'Hình minh họa là mẫu clay tham khảo cho từng cấp độ, không phải sản phẩm hoàn thiện.')}</p>
   </section>
 
   <section class="section frame pi" id="scope" data-motion-section="scope">

@@ -11,20 +11,6 @@ export const levels = [
   { id: 3, name: L('Level 3 · Complex', 'Cấp độ 3 · Phức tạp'), desc: L('Production-grade detail: many mechanical parts, dense joints and cables, or sharp anatomy with layered outfits, armor and ornate carving.', 'Độ chi tiết cấp sản xuất: cơ khí nhiều linh kiện, khớp nối/dây dẫn dày đặc, hoặc giải phẫu sắc nét, nhiều tầng trang phục, giáp và chạm khắc cầu kỳ.'), days: L('2 – 4 working weeks', '2 – 4 tuần làm việc') },
 ] as const;
 
-/** Illustrations of the levels (clay renders from the quote document). */
-export const levelSets = [
-  { title: L('Hard surface & products', 'Sản phẩm kỹ thuật & Hard surface'), items: [
-    { img: '/pricing/hs-1.webp', label: L('Level 1 — clean basic forms, rounded edges', 'Cấp 1 — hình khối cơ bản, cạnh bo gọn') },
-    { img: '/pricing/hs-2.webp', label: L('Level 2 — panels, buttons, joints', 'Cấp 2 — chia mảng, nút bấm, khớp nối') },
-    { img: '/pricing/hs-3.webp', label: L('Level 3 — many mechanical parts, pistons, cables', 'Cấp 3 — cơ khí nhiều linh kiện, piston, dây dẫn') },
-  ] },
-  { title: L('Characters & creatures', 'Nhân vật & sinh vật'), items: [
-    { img: '/pricing/ch-1.webp', label: L('Level 1 — bust or simple chibi', 'Cấp 1 — tượng bán thân / chibi tối giản') },
-    { img: '/pricing/ch-2.webp', label: L('Level 2 — full-body stylized, medium outfit', 'Cấp 2 — toàn thân stylized, trang phục vừa') },
-    { img: '/pricing/ch-3.webp', label: L('Level 3 — sharp anatomy, armor, ornate cloth', 'Cấp 3 — giải phẫu sắc nét, giáp, nếp vải cầu kỳ') },
-  ] },
-];
-
 export const services = [
   { name: L('Hard surface & products', 'Sản phẩm kỹ thuật & Hard surface'), tiers: [L('Packaging, bottles, minimal accessories', 'Hộp bao bì, chai lọ, phụ kiện tối giản'), L('Handheld devices, appliances with panels and buttons (no CAD drawings)', 'Thiết bị cầm tay, đồ gia dụng có panel, nút bấm (chưa gồm bản vẽ CAD)'), L('Robot arms, drones, mecha, vehicles with dense mechanics', 'Cánh tay robot, drone, mecha, phương tiện cơ giới kết cấu dày đặc')] },
   { name: L('Characters & creatures', 'Nhân vật & sinh vật'), tiers: [L('Bust or simple chibi, few accessories (rigging not included)', 'Tượng bán thân hoặc chibi đơn giản, ít phụ kiện (chưa gồm rigging)'), L('Full-body stylized, outfit and hair, up to 1–2 accessories, standard standing pose', 'Toàn thân cách điệu, trang phục, tóc, tối đa 1–2 phụ kiện, tư thế đứng tiêu chuẩn'), L('Realistic or high-detail warrior/creature: sharp anatomy, layered armor, strand hair; high-poly sculpt delivered', 'Tả thực hoặc chiến binh/sinh vật chi tiết cao: giải phẫu sắc nét, nhiều lớp giáp, tóc tách sợi; bàn giao bản high-poly')] },
