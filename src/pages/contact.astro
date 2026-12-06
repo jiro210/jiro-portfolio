@@ -21,5 +21,6 @@ const locale = Astro.url.pathname === '/vi' || Astro.url.pathname.startsWith('/v
       <p class="form-status" id="form-status" aria-live="polite"></p>
     </form>
   </section>
+  <a class="to-first" href={localizedPath('/', locale)} aria-label={locale === 'vi' ? 'Về trang đầu' : 'Back to the first page'}><span aria-hidden="true">↑</span> {locale === 'vi' ? 'Về trang đầu' : 'Back to top'}</a>
   <div class="frame chapter-exit"><a class="button" data-next-page href={localizedPath('/', locale)}>{locale === 'vi' ? 'Về trang chủ' : 'Back to Home'} <span aria-hidden="true">→</span></a></div>
 </BaseLayout>

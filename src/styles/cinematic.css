@@ -855,3 +855,15 @@ button.pricing-card { cursor: pointer; font: inherit; color: inherit; }
 
 .hero-cta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
 @media (max-width: 600px) { .hero-cta .button { flex: 1 1 100%; justify-content: center; } }
+
+/* nav always above the black hole / canvases, and always clickable */
+.site-header { z-index: 60; }
+.nav-pill, .nav-tools, .nav .brand { position: relative; z-index: 61; pointer-events: auto; }
+/* each home chapter fills the screen so the next chapter never peeks into it */
+#selected-work, #services, #character { min-height: 100svh; }
+/* last page: way back to the start */
+.to-first { position: fixed; right: 96px; bottom: 34px; z-index: 70; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px; border: 1px solid rgb(190 160 255 / 38%); border-radius: 999px; color: #f1ecf8; font-size: 13px; letter-spacing: .06em; background: rgb(14 9 30 / 78%); backdrop-filter: blur(12px); box-shadow: 0 0 28px rgb(130 70 255 / 28%); transition: transform .3s, border-color .3s; }
+.to-first:hover, .to-first:focus-visible { transform: translateY(-3px); border-color: rgb(210 190 255 / 80%); }
+@media (max-width: 600px) { .to-first { right: 84px; bottom: 22px; padding: 0 14px; } }
+.nav-pill a, .nav-tools, .nav-tools * { white-space: nowrap; }
+@media (max-width: 1100px) { .nav-pill { gap: 16px; padding-inline: 20px; } .nav-pill a { font-size: 13px; } }
