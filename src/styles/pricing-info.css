@@ -1,0 +1,43 @@
+/* /pricing — levels, scope, add-ons, process (no prices) */
+.pi { padding-block: clamp(48px, 8vw, 96px); }
+.pi .section-heading { margin-bottom: 32px; }
+.pi-levels { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 14px; }
+.pi-level, .pi-service, .pi-addon, .pi-step, .pi-terms, .pi-tvc { border: 1px solid rgb(200 190 235 / 16%); border-radius: 14px; background: linear-gradient(155deg, rgb(24 18 40 / 70%), rgb(10 8 18 / 70%)); backdrop-filter: blur(10px); }
+.pi-level { position: relative; display: grid; gap: 8px; padding: 22px; }
+.pi-level__n { color: #7fe7ff; font: 500 12px/1 var(--mono, ui-monospace, monospace); letter-spacing: .2em; }
+.pi-level h3, .pi-service h3, .pi-addon h3, .pi-step h3 { margin: 0; font-family: var(--serif); font-weight: 400; font-size: 24px; color: #f1ecf8; }
+.pi-level p, .pi-addon p, .pi-step p { margin: 0; color: #c9c1d8; font-size: 14px; line-height: 1.6; }
+.pi-level small, .pi-step small { color: #9fb4cc; font-size: 12px; letter-spacing: .03em; }
+.pi-set { margin-top: 30px; }
+.pi-set > h3 { margin: 0 0 12px; color: #aaa1bd; font: 600 11px/1 var(--sans, Inter, sans-serif); letter-spacing: .2em; text-transform: uppercase; }
+.pi-set__row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px; }
+.pi-set figure { margin: 0; overflow: hidden; border: 1px solid rgb(200 190 235 / 14%); border-radius: 12px; background: #0d0c12; }
+.pi-set img { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; transition: transform .6s cubic-bezier(.2, .7, .2, 1); }
+.pi-set figure:hover img { transform: scale(1.05); }
+.pi-set figcaption { padding: 10px 12px; color: #c9c1d8; font-size: 12px; line-height: 1.45; }
+.pi-note { max-width: 680px; margin: 22px 0 0; color: #9d95ad; font-size: 12px; line-height: 1.6; }
+.pi-services { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 14px; }
+.pi-service { display: grid; align-content: start; gap: 12px; padding: 22px; }
+.pi-service p { margin: 0; color: #c9c1d8; font-size: 14px; line-height: 1.55; }
+.pi-service ol { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.pi-service li { display: grid; grid-template-columns: 22px 1fr; gap: 10px; color: #cfc8dc; font-size: 13px; line-height: 1.55; }
+.pi-service li b { display: grid; place-items: center; width: 22px; height: 22px; border: 1px solid rgb(127 231 255 / 40%); border-radius: 50%; color: #7fe7ff; font: 500 11px/1 var(--mono, ui-monospace, monospace); }
+.pi-service li em { color: #f1ecf8; font-style: normal; font-weight: 600; }
+.pi-service--tvc { grid-column: 1 / -1; }
+.pi-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.pi-chips li { display: block; padding: 6px 12px; border: 1px solid rgb(127 231 255 / 30%); border-radius: 999px; color: #bdeeff; font-size: 12px; }
+.pi-link { justify-self: start; color: #bdeeff; font-size: 13px; }
+.pi-addons { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 12px; }
+.pi-addon { display: grid; gap: 6px; padding: 18px 20px; }
+.pi-addon h3 { font-size: 20px; }
+.pi-steps { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.pi-step { display: grid; grid-template-columns: 54px 1fr; gap: 14px; align-items: start; padding: 18px 20px; }
+.pi-step__n { color: #7fe7ff; font: 500 20px/1 var(--mono, ui-monospace, monospace); }
+.pi-step > div { display: grid; gap: 6px; }
+.pi-step h3 { font-size: 22px; }
+.pi-tvc { margin-top: 18px; padding: 6px 18px 18px; }
+.pi-tvc summary { cursor: pointer; padding: 14px 0; color: #e8e2f0; font-size: 14px; letter-spacing: .04em; }
+.pi-steps--tvc .pi-step { background: rgb(255 255 255 / 3%); }
+.pi-terms { display: grid; gap: 12px; margin: 0; padding: 22px 22px 22px 40px; color: #cfc8dc; font-size: 14px; line-height: 1.6; }
+@media (max-width: 600px) { .pi-step { grid-template-columns: 40px 1fr; } }
+@media (prefers-reduced-motion: reduce) { .pi-set img { transition: none; } }

@@ -1,25 +1,74 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { localizedPath } from '../lib/localized-path';
-import { services } from '../data/catalog';
+import '../styles/pricing-info.css';
+import { levels, levelSets, services, addons, process, tvc, terms } from '../data/pricing-info';
 const locale = Astro.url.pathname === '/vi' || Astro.url.pathname.startsWith('/vi/') || Astro.url.searchParams.get('lang') === 'vi' ? 'vi' : 'en';
+const t = (x: { en: string; vi: string }) => x[locale];
+const s = (en: string, vi: string) => (locale === 'vi' ? vi : en);
 const href = (path: string) => localizedPath(path, locale);
 ---
-<BaseLayout title="Pricing — @jiro" description="The custom quote process for 3D art requests by @jiro." currentPath="/pricing">
-  <section class="page-intro frame" data-motion-section="pricing" data-reveal><span class="eyebrow">{locale === 'vi' ? 'Ước tính phù hợp cho dự án của bạn' : 'An estimate shaped around your project'}</span><h1 class="display">{locale === 'vi' ? <span class="fragment">Báo giá<br /><em style="color:var(--accent);font-weight:400">theo brief.</em></span> : <span class="fragment">Pricing<br /><em style="color:var(--accent);font-weight:400">by brief.</em></span>}</h1><p>{locale === 'vi' ? 'Mỗi brief có phạm vi riêng. @jiro hiện không công bố giá cố định; báo giá sẽ được xác nhận sau khi xem yêu cầu.' : '@jiro does not publish fixed rates yet. Each estimate is confirmed after reviewing the project brief.'}</p></section>
-  <section class="section frame" style="padding-top:0" aria-label={locale === 'vi' ? 'Dịch vụ và cách yêu cầu báo giá' : 'Services and quote process'}>
-    <div class="pricing-grid">
-      {services.map((service, index) => <article class="pricing-card" data-reveal="scale" data-reveal-delay={String(index + 1)}><span class="pricing-card__index">0{index + 1} / {locale === 'vi' ? 'PHẠM VI' : 'SCOPE'}</span><h2>{locale === 'vi' ? service.nameVi : service.name}</h2><p>{locale === 'vi' ? service.summaryVi : service.summary}</p><strong>{locale === 'vi' ? 'Báo giá theo brief' : 'Quote after brief'}</strong></article>)}
+<BaseLayout title={s('Pricing — @jiro', 'Báo giá — @jiro')} description={s('Complexity levels, add-ons and the step-by-step process for 3D commissions by @jiro. Prices are quoted after the brief.', 'Cấp độ chi tiết, hạng mục bổ sung và quy trình làm việc cho job 3D của @jiro. Giá được báo sau khi xem brief.')} currentPath="/pricing">
+  <section class="page-intro frame" data-motion-section="pricing" data-reveal>
+    <span class="eyebrow">{s('An estimate shaped around your project', 'Ước tính phù hợp cho dự án của bạn')}</span>
+    <h1 class="display">{locale === 'vi' ? <span class="fragment">Báo giá<br /><em style="color:var(--accent);font-weight:400">theo brief.</em></span> : <span class="fragment">Pricing<br /><em style="color:var(--accent);font-weight:400">by brief.</em></span>}</h1>
+    <p>{s('Every brief has its own scope. Rates are not published — message me your brief and I will reply with a clear quote. Below is how the work is levelled and how a project runs.', 'Mỗi brief có phạm vi riêng. Mức giá không công khai — hãy nhắn brief cho mình, mình sẽ báo giá rõ ràng. Bên dưới là cách phân cấp độ và quy trình làm việc.')}</p>
+    <a class="button button--bright" style="margin-top:22px" href={href('/contact')}>{s('Send a brief for a quote', 'Gửi brief để nhận báo giá')} <span class="arrow" aria-hidden="true">↗</span></a>
+  </section>
+
+  <section class="section frame pi" id="levels" data-motion-section="levels">
+    <div class="section-heading" data-reveal><div><span class="eyebrow">01</span><h2 class="display">{locale === 'vi' ? <span class="fragment">Ba cấp độ<br />chi tiết.</span> : <span class="fragment">Three levels<br />of detail.</span>}</h2></div><p>{s('The level decides the effort, so it decides the quote. Pick the closest match; I will confirm it from your references.', 'Cấp độ quyết định công sức nên quyết định báo giá. Chọn mức gần nhất, mình sẽ xác nhận lại theo hình tham khảo của bạn.')}</p></div>
+    <div class="pi-levels">
+      {levels.map((l) => <article class="pi-level" data-reveal="scale"><span class="pi-level__n">0{l.id}</span><h3>{t(l.name)}</h3><p>{t(l.desc)}</p><small>{s('Typical time', 'Thời gian dự kiến')}: {t(l.days)}</small></article>)}
+    </div>
+    {levelSets.map((set) => <div class="pi-set" data-reveal>
+      <h3>{t(set.title)}</h3>
+      <div class="pi-set__row">{set.items.map((it) => <figure><img src={it.img} alt={t(it.label)} loading="lazy" decoding="async" width="360" height="360" /><figcaption>{t(it.label)}</figcaption></figure>)}</div>
+    </div>)}
+    <p class="pi-note">{s('Illustrations are clay-style references for each level, not finished work.', 'Hình minh họa là mẫu clay tham khảo cho từng cấp độ, không phải sản phẩm hoàn thiện.')}</p>
+  </section>
+
+  <section class="section frame pi" id="scope" data-motion-section="scope">
+    <div class="section-heading" data-reveal><div><span class="eyebrow">02</span><h2 class="display">{locale === 'vi' ? <span class="fragment">Dịch vụ<br />&amp; phạm vi.</span> : <span class="fragment">Services<br />&amp; scope.</span>}</h2></div><p>{s('What each level covers for each kind of work.', 'Mỗi cấp độ bao gồm gì cho từng loại công việc.')}</p></div>
+    <div class="pi-services">
+      {services.map((sv, i) => <article class="pi-service" data-reveal="scale">
+        <span class="pricing-card__index">0{i + 1}</span><h3>{t(sv.name)}</h3>
+        <ol>{sv.tiers.map((x, k) => <li><b>{k + 1}</b><span>{t(x)}</span></li>)}</ol>
+      </article>)}
+      <article class="pi-service pi-service--tvc" data-reveal="scale">
+        <span class="pricing-card__index">06</span><h3>{t(tvc.title)}</h3><p>{t(tvc.lead)}</p>
+        <ul class="pi-chips">{tvc.lengths.map((x) => <li>{t(x)}</li>)}</ul>
+        <ol>{tvc.tiers.map((x, k) => <li><b>{k + 1}</b><span><em>{t(x.name)}.</em> {t(x.desc)}</span></li>)}</ol>
+        <a class="pi-link" href={tvc.examples} target="_blank" rel="noopener noreferrer">{s('See examples', 'Xem ví dụ')} ↗</a>
+      </article>
     </div>
   </section>
-  <section class="section frame" data-motion-section="details">
-    <div class="section-heading" data-reveal><div><span class="eyebrow">{locale === 'vi' ? 'Những yếu tố tạo nên báo giá' : 'What shapes an estimate'}</span><h2 class="display">{locale === 'vi' ? <span class="fragment">Những chi tiết<br />quan trọng.</span> : <span class="fragment">The details<br />that matter.</span>}</h2></div><p>{locale === 'vi' ? 'Hãy chia sẻ những gì bạn biết. Các phần chưa rõ có thể được làm sáng tỏ cùng nhau.' : 'Share what you know so far. We can clarify the parts that are still undecided.'}</p></div>
-    <div class="service-list">
-      <div class="service-row"><span class="service-number">01</span><h3>{locale === 'vi' ? 'Phạm vi & số lượng' : 'Scope & quantity'}</h3><p>{locale === 'vi' ? 'Loại mô hình, số lượng, cảnh, khung hình hoặc chuyển động.' : 'Asset types and counts, scenes, shots or motion.'}</p></div>
-      <div class="service-row"><span class="service-number">02</span><h3>{locale === 'vi' ? 'Độ chi tiết & hoàn thiện' : 'Detail & finish'}</h3><p>{locale === 'vi' ? 'Bề mặt, texture, ánh sáng, topology và trình bày cần thiết.' : 'Surfaces, textures, lighting, topology and presentation needs.'}</p></div>
-      <div class="service-row"><span class="service-number">03</span><h3>{locale === 'vi' ? 'Thời gian & mục đích' : 'Timing & intended use'}</h3><p>{locale === 'vi' ? 'Hạn mong muốn, các mốc duyệt và nơi tác phẩm sẽ xuất hiện.' : 'Target date, review milestones and where the work will appear.'}</p></div>
+
+  <section class="section frame pi" id="addons" data-motion-section="addons">
+    <div class="section-heading" data-reveal><div><span class="eyebrow">03</span><h2 class="display">{locale === 'vi' ? <span class="fragment">Hạng mục<br />bổ sung.</span> : <span class="fragment">Optional<br />add-ons.</span>}</h2></div><p>{s('Mix and match; each is scoped and quoted with your brief.', 'Chọn thêm tùy nhu cầu; mỗi hạng mục được báo cùng brief của bạn.')}</p></div>
+    <div class="pi-addons">
+      {addons.map((a) => <div class="pi-addon" data-reveal><h3>{t(a.name)}</h3><p>{t(a.desc)}</p></div>)}
     </div>
-    <p class="muted" style="max-width:680px;margin-top:24px;font-size:12px">{locale === 'vi' ? 'Chưa có giá cố định hoặc thời gian hoàn thành được công bố. @jiro sẽ xác nhận báo giá và lịch trình cuối trước khi bắt đầu.' : 'No fixed rates or turnaround times are published. @jiro will confirm the final quote and schedule before work begins.'}</p>
-    <a class="button button--bright" style="margin-top:25px" href={href('/contact')}>{locale === 'vi' ? 'Gửi brief để nhận báo giá' : 'Send a brief for a quote'} <span class="arrow" aria-hidden="true">↗</span></a>
+  </section>
+
+  <section class="section frame pi" id="process" data-motion-section="process">
+    <div class="section-heading" data-reveal><div><span class="eyebrow">04</span><h2 class="display">{locale === 'vi' ? <span class="fragment">Quy trình<br />làm việc.</span> : <span class="fragment">How a project<br />runs.</span>}</h2></div><p>{s('You approve at every milestone, so nothing is a surprise.', 'Bạn duyệt ở từng mốc nên không có gì bất ngờ.')}</p></div>
+    <ol class="pi-steps">
+      {process.map((p, i) => <li class="pi-step" data-reveal><span class="pi-step__n">0{i + 1}</span><div><h3>{t(p.name)}</h3><p>{t(p.work)}</p><small>{t(p.you)}</small></div></li>)}
+    </ol>
+    <details class="pi-tvc">
+      <summary>{s('Commercial (TVC) pipeline — 10 steps', 'Quy trình TVC sản phẩm — 10 bước')}</summary>
+      <ol class="pi-steps pi-steps--tvc">
+        {tvc.steps.map((st, i) => <li class="pi-step"><span class="pi-step__n">{String(i + 1).padStart(2, '0')}</span><div><h3>{t(st[0])}</h3><p>{t(st[1])}</p>{st[2] && <small>{t(st[2])}</small>}</div></li>)}
+      </ol>
+      <p class="pi-note">{t(tvc.excluded)}</p>
+    </details>
+  </section>
+
+  <section class="section frame pi" id="terms" data-motion-section="terms">
+    <div class="section-heading" data-reveal><div><span class="eyebrow">05</span><h2 class="display">{locale === 'vi' ? <span class="fragment">Quy định<br />chung.</span> : <span class="fragment">Good to<br />know.</span>}</h2></div></div>
+    <ul class="pi-terms" data-reveal>{terms.map((x) => <li>{t(x)}</li>)}</ul>
+    <p class="pi-note">{s('No fixed rates are published. The final quote and schedule are confirmed before work begins.', 'Giá không được công bố. Báo giá và lịch trình cuối cùng được xác nhận trước khi bắt đầu.')}</p>
+    <a class="button button--bright" style="margin-top:22px" href={href('/contact')}>{s('Send a brief for a quote', 'Gửi brief để nhận báo giá')} <span class="arrow" aria-hidden="true">↗</span></a>
   </section>
 </BaseLayout>
