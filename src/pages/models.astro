@@ -18,8 +18,8 @@ const t = (en: string, vi: string) => (locale === 'vi' ? vi : en);
 
     <div class="vm-toolbar">
       <label class="button vm-pick">
-        <input type="file" accept=".glb,model/gltf-binary" data-vm-local hidden />
-        {t('Preview a .glb from your computer', 'Xem thử file .glb từ máy bạn')}
+        <input type="file" accept=".glb,.fbx,.zip" multiple data-vm-local hidden />
+        {t('Preview a .glb / .fbx / .zip from your computer', 'Xem thử file .glb / .fbx / .zip từ máy bạn')}
       </label>
       <span class="vm-hint">{t('Runs in your browser — nothing is uploaded.', 'Chạy ngay trong trình duyệt — không tải lên đâu cả.')}</span>
       <span class="vm-admin-tag" data-vm-admin-tag hidden>{t('Signed in as admin: open a file, then "Publish".', 'Đang đăng nhập admin: mở file rồi bấm "Đăng".')}</span>
@@ -68,7 +68,7 @@ const t = (en: string, vi: string) => (locale === 'vi' ? vi : en);
             <label>{t('Map', 'Map')}
               <select data-vm-channel-select>
                 <option value="map">Base color</option><option value="normalMap">Normal</option><option value="roughnessMap">Roughness</option>
-                <option value="metalnessMap">Metalness</option><option value="aoMap">AO</option><option value="emissiveMap">Emissive</option><option value="alphaMap">Alpha</option>
+                <option value="metalnessMap">Metalness</option><option value="aoMap">AO</option><option value="clearcoatMap">Clearcoat</option><option value="transmissionMap">Transmission</option><option value="emissiveMap">Emissive</option><option value="alphaMap">Alpha</option>
               </select>
             </label>
           </div>

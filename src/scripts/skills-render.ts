@@ -20,24 +20,28 @@ export function renderSkills(items: SkillItem[] | null) {
     const cat = document.createElement('span'); cat.textContent = (vi && s.categoryVi) || s.category;
     const label = document.createElement('div');
     label.append(name, cat);
+    const idx = document.createElement('small'); idx.className = 'skill-card__idx'; idx.textContent = String(i + 1).padStart(2, '0'); idx.setAttribute('aria-hidden', 'true');
     const icon = normalizeUrl(s.icon ?? '');
+    const glyph = document.createElement('span'); glyph.className = 'skill-card__glyph'; glyph.textContent = (s.name.trim()[0] ?? '·').toUpperCase(); glyph.setAttribute('aria-hidden', 'true');
+    top.append(glyph);
     if (/^https:\/\//i.test(icon)) {
       const img = document.createElement('img');
       img.className = 'skill-card__icon';
       img.src = icon; img.alt = ''; img.loading = 'lazy'; img.decoding = 'async';
       img.addEventListener('error', () => img.remove(), { once: true });
-      top.append(img);
+      glyph.replaceChildren(img);
     }
     top.append(label);
-    card.append(top);
+    card.append(idx, top);
     const note = (vi && s.noteVi) || s.note;
     if (note) { const p = document.createElement('p'); p.textContent = note; card.append(p); }
     if (typeof s.level === 'number') {
       const bar = document.createElement('div'); bar.className = 'skill-card__bar';
       bar.setAttribute('role', 'img'); bar.setAttribute('aria-label', `${s.name}: ${s.level}%`);
-      const fill = document.createElement('i'); fill.style.setProperty('--lv', String(s.level / 100));
+      const on = Math.round(s.level / 5); // 20 segments = 5% each
+      for (let n = 0; n < 20; n++) { const seg = document.createElement('i'); if (n < on) { seg.className = 'is-on'; seg.style.setProperty('--d', `${n * 35}ms`); } bar.append(seg); }
       const pct = document.createElement('b'); pct.textContent = `${s.level}%`;
-      bar.append(fill); card.append(bar, pct);
+      card.append(bar, pct);
     }
     return card;
   }));

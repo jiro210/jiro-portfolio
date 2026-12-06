@@ -6,13 +6,24 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
+import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 
 export type ViewMode = 'shaded' | 'texture' | 'clay' | 'wire' | 'uv' | 'normals';
-export type Channel = 'map' | 'normalMap' | 'roughnessMap' | 'metalnessMap' | 'aoMap' | 'emissiveMap' | 'alphaMap';
-export const CHANNELS: Channel[] = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap', 'alphaMap'];
+export type Channel = 'map' | 'normalMap' | 'roughnessMap' | 'metalnessMap' | 'aoMap' | 'emissiveMap' | 'alphaMap' | 'clearcoatMap' | 'transmissionMap';
+export const CHANNELS: Channel[] = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'clearcoatMap', 'transmissionMap', 'emissiveMap', 'alphaMap'];
+
+/** Texture slots modelled on Blender's Principled BSDF. */
+export type Slot = 'diffuse' | 'roughness' | 'metallic' | 'ao' | 'normal' | 'clearcoat' | 'transmission';
+export const SLOTS: Slot[] = ['diffuse', 'roughness', 'metallic', 'ao', 'normal', 'clearcoat', 'transmission'];
+export type ChannelTarget = Slot | 'none';
+/** One packed texture (e.g. ORM) whose R, G and B channels are routed to slots. */
+export type Packed = { url: string; r: ChannelTarget; g: ChannelTarget; b: ChannelTarget };
+export type MatMaps = Partial<Record<Slot, string>> & { packed?: Packed };
+export type Src = string | File;
+const SLOT_PROP: Record<Slot, [Channel, string | null]> = { diffuse: ['map', null], roughness: ['roughnessMap', 'roughness'], metallic: ['metalnessMap', 'metalness'], ao: ['aoMap', null], normal: ['normalMap', null], clearcoat: ['clearcoatMap', 'clearcoat'], transmission: ['transmissionMap', 'transmission'] };
 
 export type TextureInfo = { id: string; slots: Channel[]; width: number; height: number; vramBytes: number; source: CanvasImageSource | null; materials: string[] };
 export type ModelStats = {
@@ -108,31 +119,110 @@ export class ModelViewer {
     this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.dirty = true;
   }
 
-  /** Load a GLB from a URL (with progress) or from a local File. */
-  async load(source: string | File, onProgress?: (fraction: number) => void): Promise<ModelStats> {
-    const loader = new GLTFLoader();
+  /** Load one or more GLB/FBX files (URL or File) into a single model. Several files = a model split into parts. */
+  async load(source: Src | Src[], onProgress?: (fraction: number) => void): Promise<ModelStats> {
+    const list = Array.isArray(source) ? source : [source];
     sharedDraco ??= new DRACOLoader().setDecoderPath('/draco/');
-    loader.setDRACOLoader(sharedDraco); loader.setMeshoptDecoder(MeshoptDecoder);
-    let fileBytes = 0;
-    const gltf: any = await new Promise((resolve, reject) => {
-      if (typeof source === 'string') {
-        loader.load(source, resolve, (e) => { if (e.lengthComputable) { fileBytes = e.total; onProgress?.(e.loaded / e.total); } }, () => reject(new Error('Could not load the model file.')));
-      } else {
-        fileBytes = source.size;
-        source.arrayBuffer().then((buf) => loader.parse(buf, '', resolve, (e) => reject(new Error(e?.message || 'Invalid GLB file')))).catch(reject);
-      }
-    });
+    const group = new THREE.Group(); const clips: THREE.AnimationClip[] = []; let fileBytes = 0;
+    for (let i = 0; i < list.length; i++) {
+      const src = list[i]; const name = typeof src === 'string' ? src.split('?')[0] : src.name; const fbx = /\.fbx$/i.test(name);
+      const part = (f: number) => onProgress?.((i + f) / list.length);
+      const r = fbx ? await this.loadFbx(src, part) : await this.loadGltf(src, part);
+      r.scene.traverse((o: any) => { if (o.isMesh) o.userData.fbx = fbx; });
+      group.add(r.scene); clips.push(...r.animations); fileBytes += r.bytes;
+    }
     onProgress?.(1);
     this.clear();
-    this.root = gltf.scene as THREE.Object3D;
+    this.root = group;
     this.scene.add(this.root);
     this.collect();
-    this.clips = gltf.animations ?? [];
+    this.clips = clips;
     if (this.clips.length) { this.mixer = new THREE.AnimationMixer(this.root); this.action = this.mixer.clipAction(this.clips[0]); this.action.play(); this.action.paused = true; }
     this.stats = this.measure(fileBytes);
     this.frame();
     this.setMode('shaded');
     return this.stats;
+  }
+
+  private async loadGltf(src: Src, progress: (f: number) => void): Promise<{ scene: THREE.Object3D; animations: THREE.AnimationClip[]; bytes: number }> {
+    const loader = new GLTFLoader(); loader.setDRACOLoader(sharedDraco!); loader.setMeshoptDecoder(MeshoptDecoder);
+    let bytes = 0;
+    const gltf: any = await new Promise((resolve, reject) => {
+      if (typeof src === 'string') loader.load(src, resolve, (e) => { if (e.lengthComputable) { bytes = e.total; progress(e.loaded / e.total); } }, () => reject(new Error('Could not load the model file.')));
+      else { bytes = src.size; src.arrayBuffer().then((buf) => loader.parse(buf, '', resolve, (e) => reject(new Error(e?.message || 'Invalid GLB file')))).catch(reject); }
+    });
+    return { scene: gltf.scene, animations: gltf.animations ?? [], bytes };
+  }
+
+  private async loadFbx(src: Src, progress: (f: number) => void): Promise<{ scene: THREE.Object3D; animations: THREE.AnimationClip[]; bytes: number }> {
+    const loader = new FBXLoader(); let bytes = 0;
+    const obj: THREE.Group = await new Promise((resolve, reject) => {
+      if (typeof src === 'string') loader.load(src, resolve, (e) => { if (e.lengthComputable) { bytes = e.total; progress(e.loaded / e.total); } }, () => reject(new Error('Could not load the FBX file.')));
+      else { bytes = src.size; src.arrayBuffer().then((buf) => { try { resolve(loader.parse(buf, '')); } catch (e) { reject(new Error((e as Error).message || 'Invalid FBX file')); } }).catch(reject); }
+    });
+    // FBX gives Phong/Lambert materials: convert to PBR so the same texture slots work
+    obj.traverse((o: any) => {
+      if (!o.isMesh) return;
+      const conv = (m: any) => (m?.isMeshStandardMaterial ? m : new THREE.MeshStandardMaterial({ name: m?.name, color: m?.color ?? '#bbbbbb', map: m?.map ?? null, normalMap: m?.normalMap ?? null, side: m?.side, transparent: !!m?.transparent, opacity: m?.opacity ?? 1, roughness: 0.8, metalness: 0 }));
+      o.material = Array.isArray(o.material) ? o.material.map(conv) : conv(o.material);
+    });
+    return { scene: obj, animations: (obj as any).animations ?? [], bytes };
+  }
+
+  /** Material names of the loaded model (stable, so textures can be assigned to them later). */
+  materialNames(): string[] {
+    const names = new Set<string>();
+    for (const m of this.meshes) for (const mat of (Array.isArray(m.userData.orig) ? m.userData.orig : [m.userData.orig]) as THREE.Material[]) names.add(mat.name);
+    return [...names];
+  }
+
+  /** Assign textures per material (keys = material names). A packed texture (ORM) is split into its channels. */
+  async applyMaps(maps: Record<string, MatMaps>): Promise<ModelStats> {
+    const loader = new THREE.TextureLoader(); loader.setCrossOrigin('anonymous');
+    const cache = new Map<string, Promise<THREE.Texture>>();
+    const fetchTex = (url: string) => { let p = cache.get(url); if (!p) { p = loader.loadAsync(url); cache.set(url, p); } return p; };
+    const built = new Map<string, THREE.Material>();
+    for (const mesh of this.meshes) {
+      const orig = mesh.userData.orig as THREE.Material | THREE.Material[]; const list = Array.isArray(orig) ? orig : [orig];
+      const out: THREE.Material[] = [];
+      for (const mat of list) {
+        const spec = maps[mat.name];
+        if (!spec || !Object.keys(spec).length) { out.push(mat); continue; }
+        let nm = built.get(mat.name);
+        if (!nm) { nm = await this.buildMaterial(mat as THREE.MeshStandardMaterial, spec, fetchTex, !!mesh.userData.fbx); built.set(mat.name, nm); }
+        out.push(nm);
+      }
+      mesh.userData.orig = Array.isArray(orig) ? out : out[0];
+    }
+    this.derived.clear();
+    this.stats = this.measure(this.stats?.fileBytes ?? 0);
+    this.apply();
+    return this.stats;
+  }
+
+  private async buildMaterial(base: THREE.MeshStandardMaterial, spec: MatMaps, fetchTex: (u: string) => Promise<THREE.Texture>, flipY: boolean): Promise<THREE.Material> {
+    const needPhysical = !!(spec.clearcoat || spec.transmission || spec.packed && [spec.packed.r, spec.packed.g, spec.packed.b].some((x) => x === 'clearcoat' || x === 'transmission'));
+    let m: any;
+    if (needPhysical && !(base as any).isMeshPhysicalMaterial) { m = new THREE.MeshPhysicalMaterial(); THREE.MeshStandardMaterial.prototype.copy.call(m, base); m.name = base.name; } else m = base.clone();
+    const put = (slot: Slot, tex: THREE.Texture) => {
+      const [prop, factor] = SLOT_PROP[slot];
+      tex.flipY = flipY; tex.colorSpace = slot === 'diffuse' ? THREE.SRGBColorSpace : THREE.NoColorSpace; tex.channel = 0; tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.anisotropy = 8; tex.needsUpdate = true;
+      m[prop] = tex; if (factor) m[factor] = 1; if (slot === 'diffuse') m.color.set(0xffffff);
+    };
+    for (const slot of SLOTS) { const url = spec[slot]; if (url) put(slot, (await fetchTex(url)).clone()); }
+    if (spec.packed?.url) {
+      const img: any = (await fetchTex(spec.packed.url)).image; const w = img.width, h = img.height;
+      const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true })!; g.drawImage(img, 0, 0);
+      const px = g.getImageData(0, 0, w, h).data;
+      (['r', 'g', 'b'] as const).forEach((ch, idx) => {
+        const target = spec.packed![ch]; if (target === 'none' || !target) return;
+        const out = document.createElement('canvas'); out.width = w; out.height = h; const og = out.getContext('2d')!; const d = og.createImageData(w, h);
+        for (let i = 0; i < w * h; i++) { const v = px[i * 4 + idx]; d.data[i * 4] = d.data[i * 4 + 1] = d.data[i * 4 + 2] = v; d.data[i * 4 + 3] = 255; }
+        og.putImageData(d, 0, 0); put(target, new THREE.CanvasTexture(out));
+      });
+    }
+    m.needsUpdate = true;
+    return m;
   }
 
   private clear() {
@@ -146,10 +236,11 @@ export class ModelViewer {
   }
 
   private collect() {
-    this.meshes = [];
+    this.meshes = []; let unnamed = 0;
     this.root!.traverse((o: any) => {
       if (!o.isMesh) return;
       o.userData.orig = o.material;
+      for (const mat of (Array.isArray(o.material) ? o.material : [o.material]) as THREE.Material[]) if (!mat.name) mat.name = `Material ${++unnamed}`;
       o.frustumCulled = false; // skinned bounds are unreliable
       this.meshes.push(o);
     });

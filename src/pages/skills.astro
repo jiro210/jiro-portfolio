@@ -11,8 +11,11 @@ const locale = Astro.url.pathname === '/vi' || Astro.url.pathname.startsWith('/v
       <div><h1 id="skills-heading" class="display" data-edit="skills.title" data-edit-type="text" data-edit-label="Skills title">{locale === 'vi' ? 'Kỹ năng' : 'Skills'}</h1>
         <p data-edit="skills.text" data-edit-type="text" data-edit-label="Skills text">{locale === 'vi' ? 'Những công cụ và ứng dụng mình dùng hằng ngày.' : 'The tools and apps I work with every day.'}</p></div>
     </div>
+    <ol class="skill-flow" aria-label={locale === 'vi' ? 'Quy trình' : 'Workflow'}>
+      {(locale === 'vi' ? ['Concept', 'Sculpt', 'Retopo', 'UV', 'Texture', 'Rig', 'Xuất file'] : ['Concept', 'Sculpt', 'Retopo', 'UV', 'Texture', 'Rig', 'Export']).map((step) => <li>{step}</li>)}
+    </ol>
     <div class="skills-grid" data-skills-grid>
-      {skills.map((s, i) => <article class="skill-card" data-float style={`--i:${i}`}><div class="skill-card__top"><h3>{s.name}</h3><span>{locale === 'vi' ? s.categoryVi ?? s.category : s.category}</span></div></article>)}
+      {skills.map((s, i) => <article class="skill-card" data-float style={`--i:${i}`}><small class="skill-card__idx" aria-hidden="true">{String(i + 1).padStart(2, '0')}</small><div class="skill-card__top"><span class="skill-card__glyph" aria-hidden="true">{s.name.trim()[0]?.toUpperCase()}</span><div><h3>{s.name}</h3><span>{locale === 'vi' ? s.categoryVi ?? s.category : s.category}</span></div></div></article>)}
     </div>
   </section>
   <div class="frame chapter-exit"><a class="button" data-next-page href={localizedPath('/gallery', locale)}>{locale === 'vi' ? 'Sang thư viện' : 'Next: Gallery'} <span aria-hidden="true">→</span></a></div>

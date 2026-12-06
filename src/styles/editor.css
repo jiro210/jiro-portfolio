@@ -169,3 +169,15 @@ html.ed-modal { overscroll-behavior: none; }
 .ed-modelrow__fields small { color: #9a90ad; font-size: 11px; }
 .ed-modelrow__btns { display: grid; grid-template-columns: repeat(2, 28px); gap: 4px; }
 .ed-modelrow__btns .ed-mini { display: grid; place-items: center; height: 28px; text-decoration: none; }
+.ed-modelcard { display: grid; gap: 6px; padding: 8px; border: 1px solid #2c2540; border-radius: 10px; background: #130f1b; }
+.ed-modelcard .ed-modelrow { padding: 0; border: 0; background: none; }
+.ed-tex > summary { cursor: pointer; font-size: 12px; color: #b9aedc; padding: 4px 0; }
+.ed-mat { display: grid; gap: 5px; padding: 8px; margin: 6px 0; border: 1px solid #2c2540; border-radius: 8px; background: #0f0b16; }
+.ed-mat__name { font-size: 12px; color: #e8e2f0; }
+.ed-slot { display: grid; grid-template-columns: 28px 1fr auto auto; gap: 6px; align-items: center; font-size: 12px; }
+.ed-slot img, .ed-slot__empty { width: 28px; height: 28px; border-radius: 5px; object-fit: cover; background: #1b1526; border: 1px dashed #3a2f55; }
+.ed-slot__name { color: #cfc6e6; }
+.ed-check { display: flex; gap: 6px; align-items: center; font-size: 12px; color: #cfc6e6; }
+.ed-packed { display: grid; gap: 5px; padding-left: 8px; border-left: 2px solid #3a2f55; }
+.ed-chanrow { display: grid; grid-template-columns: 22px 1fr; gap: 6px; align-items: center; font-size: 12px; }
+.ed-chan__r { color: #ff6b81; } .ed-chan__g { color: #7dff9f; } .ed-chan__b { color: #7fb6ff; }

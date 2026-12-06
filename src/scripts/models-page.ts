@@ -3,12 +3,9 @@
  * Anyone can preview a local .glb (nothing is uploaded). A signed-in admin can publish it:
  * GLB + thumbnail go to the public Supabase bucket `media`, the list lives in `site_settings.models`.
  */
-import { rest } from '../lib/supabase-public';
-import { accessToken, readSession } from '../lib/session';
-import { uploadMedia } from '../lib/media';
+import { readSession } from '../lib/session';
+import { expandUpload, fetchModels, partsOf, publishModel, saveModels, type ModelEntry as Entry } from '../lib/models-store';
 import type { Channel, ModelStats, ModelViewer, UVMesh, ViewMode } from './model-viewer';
-
-type Entry = { id: string; title: string; note: string; url: string; thumb: string; tris: number; verts: number; bones: number; textures: number; fileBytes: number; createdAt: string };
 
 const root = document.querySelector<HTMLElement>('[data-models]');
 if (root) init(root);
@@ -36,7 +33,7 @@ function init(page: HTMLElement) {
 
   let entries: Entry[] = [];
   let viewer: ModelViewer | null = null;
-  let current: { entry?: Entry; file?: File } | null = null;
+  let current: { entry?: Entry; files?: File[] } | null = null;
   let stats: ModelStats | null = null;
   let uvData: UVMesh[] = [];
   let opener: HTMLElement | null = null;
@@ -47,13 +44,8 @@ function init(page: HTMLElement) {
   const say = (text: string, bad = false) => { toast.textContent = text; toast.hidden = false; toast.classList.toggle('is-error', bad); clearTimeout((say as any).t); (say as any).t = setTimeout(() => { toast.hidden = true; }, bad ? 7000 : 3500); };
 
   /* ───── data ───── */
-  const validEntry = (e: any): e is Entry => e && typeof e.id === 'string' && typeof e.url === 'string' && /^https:\/\//.test(e.url);
   async function loadEntries() {
-    try {
-      const rows = await rest<{ value: any }[]>('site_settings?select=value&key=eq.models', { signal: AbortSignal.timeout(6000) });
-      const items = rows?.[0]?.value?.items;
-      entries = Array.isArray(items) ? items.filter(validEntry) : [];
-    } catch { entries = []; }
+    try { entries = await fetchModels(); } catch { entries = []; }
     renderGrid();
     const wanted = new URLSearchParams(location.search).get('m');
     const hit = entries.find((e) => e.id === wanted);
@@ -108,7 +100,7 @@ function init(page: HTMLElement) {
     publishBtn.hidden = true; removeBtn.hidden = true; form.hidden = true; titleEl.hidden = false; descEl.hidden = false;
   }
 
-  async function show(source: string | File, label: { title: string; note: string }, fromEl: HTMLElement | null) {
+  async function show(source: (string | File)[], label: { title: string; note: string }, fromEl: HTMLElement | null, entry?: Entry) {
     resetUI(); titleEl.textContent = label.title; descEl.textContent = label.note;
     openModal(fromEl);
     const my = ++token;
@@ -119,6 +111,11 @@ function init(page: HTMLElement) {
       viewer = new mod.ModelViewer(host);
       stats = await viewer.load(source, (f) => { bar.style.width = `${Math.round(f * 100)}%`; if (f >= 1) loadingText.textContent = t('Preparing…', 'Đang xử lý…'); });
       if (my !== token) return;
+      if (entry?.maps && Object.keys(entry.maps).length) {
+        loadingText.textContent = t('Applying textures…', 'Đang áp texture…');
+        try { stats = await viewer.applyMaps(entry.maps); } catch { say(t('Some textures could not be loaded.', 'Một số texture không tải được.'), true); }
+        if (my !== token) return;
+      }
       uvData = viewer.uvMeshes();
       renderStats(stats); renderTextures(stats); renderUV();
       animBtn.hidden = !viewer.hasAnimation();
@@ -133,11 +130,11 @@ function init(page: HTMLElement) {
   function openEntry(e: Entry, card: HTMLElement | null) {
     current = { entry: e };
     const u = new URL(location.href); u.searchParams.set('m', e.id); history.replaceState(null, '', u);
-    void show(e.url, { title: e.title, note: e.note }, card).then(() => { if (admin) removeBtn.hidden = false; });
+    void show(partsOf(e), { title: e.title, note: e.note }, card, e).then(() => { if (admin) removeBtn.hidden = false; });
   }
 
   /* ───── stats & textures ───── */
-  const CH_NAME: Record<Channel, string> = { map: 'Base color', normalMap: 'Normal', roughnessMap: 'Roughness', metalnessMap: 'Metalness', aoMap: 'AO', emissiveMap: 'Emissive', alphaMap: 'Alpha' };
+  const CH_NAME: Record<Channel, string> = { map: 'Base color', normalMap: 'Normal', roughnessMap: 'Roughness', metalnessMap: 'Metalness', aoMap: 'AO', clearcoatMap: 'Clearcoat', transmissionMap: 'Transmission', emissiveMap: 'Emissive', alphaMap: 'Alpha' };
   function renderStats(s: ModelStats) {
     const rows: [string, string][] = [
       [t('Triangles', 'Tris'), s.tris.toLocaleString('en-US')], [t('Vertices', 'Đỉnh (verts)'), s.verts.toLocaleString('en-US')],
@@ -203,33 +200,29 @@ function init(page: HTMLElement) {
   }));
 
   /* ───── local preview + admin publish ───── */
-  $<HTMLInputElement>('[data-vm-local]').addEventListener('change', (ev) => {
-    const input = ev.target as HTMLInputElement; const file = input.files?.[0]; input.value = '';
-    if (!file) return;
-    if (!/\.glb$/i.test(file.name)) { say(t('Please choose a .glb file (single-file glTF).', 'Hãy chọn file .glb (glTF một file).'), true); return; }
-    current = { file };
-    const base = file.name.replace(/\.glb$/i, '');
-    void show(file, { title: base, note: admin ? t('Local preview — not published yet.', 'Xem thử cục bộ — chưa đăng.') : t('Local preview — runs in your browser, nothing is uploaded.', 'Xem thử cục bộ — chạy trong trình duyệt, không tải lên.') }, null).then(() => {
-      if (!admin || !stats || !current?.file) return;
+  $<HTMLInputElement>('[data-vm-local]').addEventListener('change', async (ev) => {
+    const input = ev.target as HTMLInputElement; const picked = [...(input.files ?? [])]; input.value = '';
+    if (!picked.length) return;
+    let files: File[];
+    try { files = await expandUpload(picked); } catch (e) { say((e as Error).message, true); return; }
+    current = { files };
+    const base = files[0].name.replace(/\.(glb|fbx)$/i, '');
+    void show(files, { title: base, note: admin ? t('Local preview — not published yet.', 'Xem thử cục bộ — chưa đăng.') : t('Local preview — runs in your browser, nothing is uploaded.', 'Xem thử cục bộ — chạy trong trình duyệt, không tải lên.') }, null).then(() => {
+      if (!admin || !stats || !current?.files) return;
       publishBtn.hidden = false; form.hidden = false; titleEl.hidden = true; descEl.hidden = true; nameIn.value = base; notesIn.value = '';
-      if (file.size > 50 * 1048576) say(t('This file is over 50 MB — the Free Supabase plan will reject it. Compress it first (Draco/meshopt, 2K textures).', 'File lớn hơn 50 MB — gói Supabase Free sẽ từ chối. Hãy nén trước (Draco/meshopt, texture 2K).'), true);
+      const big = files.find((f) => f.size > 50 * 1048576);
+      if (big) say(t(`"${big.name}" is over 50 MB — the Free Supabase plan will reject it. Split the model into parts and upload a .zip.`, `"${big.name}" lớn hơn 50 MB — gói Supabase Free sẽ từ chối. Hãy chia model thành nhiều phần và tải file .zip.`), true);
     });
   });
 
   publishBtn.addEventListener('click', async () => {
-    if (!viewer || !stats || !current?.file) return;
-    const file = current.file; const title = nameIn.value.trim() || file.name.replace(/\.glb$/i, ''); const note = notesIn.value.trim();
-    publishBtn.disabled = true; const label = publishBtn.textContent; const prog = (what: string) => (f: number) => { publishBtn.textContent = `${what} ${Math.round(f * 100)}%`; };
+    if (!viewer || !stats || !current?.files) return;
+    const files = current.files; const title = nameIn.value.trim() || files[0].name.replace(/\.(glb|fbx)$/i, ''); const note = notesIn.value.trim();
+    publishBtn.disabled = true; const label = publishBtn.textContent;
     try {
-      const thumb = await viewer.thumbnail();
-      const url = await uploadMedia(file, 'models', prog(t('GLB', 'GLB')));
-      const thumbUrl = await uploadMedia(new File([thumb], 'thumb.jpg', { type: 'image/jpeg' }), 'models');
-      const rows = await rest<{ value: any }[]>('site_settings?select=value&key=eq.models', { token: await accessToken() });
-      const items: Entry[] = Array.isArray(rows?.[0]?.value?.items) ? rows[0].value.items.filter(validEntry) : [];
-      const entry: Entry = { id: Date.now().toString(36), title, note, url, thumb: thumbUrl, tris: stats.tris, verts: stats.verts, bones: stats.bones, textures: stats.textures.length, fileBytes: file.size, createdAt: new Date().toISOString() };
-      await rest('site_settings?on_conflict=key', { method: 'POST', token: await accessToken(), prefer: 'resolution=merge-duplicates,return=minimal', body: { key: 'models', value: { items: [entry, ...items] }, updated_at: new Date().toISOString() } });
-      say(t('Published. It now appears in the gallery.', 'Đã đăng. Nhân vật đã hiện trong gallery.'));
-      entries = [entry, ...items]; renderGrid(); closeModal();
+      entries = await publishModel(files, { title, note }, { viewer, onProgress: (what, f) => { publishBtn.textContent = `${what} ${Math.round(f * 100)}%`; } });
+      say(t('Published. Add textures in the editor (3D Models tab).', 'Đã đăng. Thêm texture trong editor (tab 3D Models).'));
+      renderGrid(); closeModal();
     } catch (e) { say(`${t('Could not publish', 'Không đăng được')}: ${(e as Error).message}`, true); }
     finally { publishBtn.disabled = false; publishBtn.textContent = label; }
   });
@@ -238,10 +231,8 @@ function init(page: HTMLElement) {
     const e = current?.entry; if (!e) return;
     if (!confirm(t(`Remove "${e.title}" from the gallery? (The file stays in storage.)`, `Gỡ "${e.title}" khỏi gallery? (File vẫn còn trong kho lưu trữ.)`))) return;
     try {
-      const rows = await rest<{ value: any }[]>('site_settings?select=value&key=eq.models', { token: await accessToken() });
-      const items: Entry[] = (Array.isArray(rows?.[0]?.value?.items) ? rows[0].value.items : []).filter((x: Entry) => x.id !== e.id);
-      await rest('site_settings?on_conflict=key', { method: 'POST', token: await accessToken(), prefer: 'resolution=merge-duplicates,return=minimal', body: { key: 'models', value: { items }, updated_at: new Date().toISOString() } });
-      entries = items.filter(validEntry); renderGrid(); closeModal(); say(t('Removed.', 'Đã gỡ.'));
+      const items = (await fetchModels(true)).filter((x) => x.id !== e.id);
+      await saveModels(items); entries = items; renderGrid(); closeModal(); say(t('Removed.', 'Đã gỡ.'));
     } catch (err) { say(`${t('Could not remove', 'Không gỡ được')}: ${(err as Error).message}`, true); }
   });
 
