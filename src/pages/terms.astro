@@ -1,0 +1,69 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { owner } from '../data/owner';
+import { localizedPath } from '../lib/localized-path';
+const locale = Astro.url.pathname === '/vi' || Astro.url.pathname.startsWith('/vi/') || Astro.url.searchParams.get('lang') === 'vi' ? 'vi' : 'en';
+const vi = locale === 'vi';
+const sections = [
+  {
+    id: 'owner',
+    t: vi ? 'Thông tin chủ website' : 'Website owner',
+    p: vi
+      ? ['Website này thuộc về nghệ sĩ 3D độc lập @jiro, nhận các yêu cầu liên quan đến 3D (nhân vật, sản phẩm, TVC, animation).']
+      : ['This website belongs to the independent 3D artist @jiro, accepting 3D-related requests (characters, products, TVC, animation).'],
+  },
+  {
+    id: 'scope',
+    t: vi ? 'Phạm vi & báo giá' : 'Scope & quotes',
+    p: vi
+      ? ['Mỗi dự án được báo giá riêng sau khi bạn gửi brief qua trang Liên hệ. Mức giá, thời gian và sản phẩm bàn giao được thống nhất bằng văn bản (tin nhắn hoặc email) trước khi bắt đầu.', 'Website không bán hàng trực tuyến và không thu tiền trên website.']
+      : ['Every project is quoted individually after you send a brief on the Contact page. Price, timeline and deliverables are agreed in writing (message or email) before work starts.', 'This website does not sell online or take payments.'],
+  },
+  {
+    id: 'rights',
+    t: vi ? 'Quyền và nghĩa vụ hai bên' : 'Rights & obligations',
+    p: vi
+      ? ['Khách hàng cung cấp brief, tham khảo và phản hồi đúng hạn; số lần chỉnh sửa theo thỏa thuận. Nghệ sĩ thực hiện đúng phạm vi đã chốt và bàn giao đúng định dạng đã thỏa thuận.', 'Quyền sử dụng sản phẩm được chuyển cho khách sau khi thanh toán đủ, theo phạm vi sử dụng đã thỏa thuận. Nghệ sĩ giữ quyền đưa sản phẩm vào portfolio trừ khi hai bên có thỏa thuận bảo mật.']
+      : ['The client provides the brief, references and feedback on time; the number of revision rounds follows the agreement. The artist delivers the agreed scope in the agreed formats.', 'Usage rights transfer to the client after full payment, within the agreed scope of use. The artist may show the work in the portfolio unless a confidentiality agreement says otherwise.'],
+  },
+  {
+    id: 'refund',
+    t: vi ? 'Hoàn tiền & hủy dự án' : 'Refunds & cancellation',
+    p: vi
+      ? ['Tiền cọc/thanh toán từng giai đoạn được thỏa thuận trước khi bắt đầu. Nếu khách hủy sau khi công việc đã bắt đầu, phần công việc đã hoàn thành được tính theo tiến độ thực tế; phần chưa thực hiện được hoàn lại.', 'Nếu nghệ sĩ không thể bàn giao đúng phạm vi đã chốt, phần chưa bàn giao được hoàn lại. Yêu cầu hoàn tiền gửi qua trang Liên hệ hoặc Messenger; mình phản hồi và thống nhất cách xử lý với bạn trong thời gian sớm nhất.', 'Sản phẩm số đã bàn giao và được khách chấp nhận không áp dụng đổi trả, trừ khi lỗi do phía nghệ sĩ.']
+      : ['Deposits and stage payments are agreed before work begins. If the client cancels after work has started, completed work is charged by actual progress and the unfinished part is refunded.', 'If the artist cannot deliver the agreed scope, the undelivered part is refunded. Send refund requests through the Contact page or Messenger; I will reply and agree on a resolution as soon as possible.', 'Digital work that has been delivered and accepted is not returnable, unless the fault is on the artist’s side.'],
+  },
+  {
+    id: 'complaints',
+    t: vi ? 'Khiếu nại' : 'Complaints',
+    p: vi
+      ? ['Nếu có vấn đề về chất lượng hoặc tiến độ, hãy nhắn qua trang Liên hệ hoặc Messenger. Hai bên ưu tiên thương lượng; nếu không thống nhất được, có thể nhờ bên thứ ba hoặc cơ quan có thẩm quyền tại Việt Nam giải quyết.']
+      : ['If you have a concern about quality or schedule, message me via the Contact page or Messenger. Both sides try to resolve it by discussion first; otherwise a third party or the competent authority in Vietnam may help.'],
+  },
+];
+const facts: [string, string, string?][] = [
+  [vi ? 'Tên / thương hiệu' : 'Name / brand', owner.brand],
+  ...(owner.legalName ? [[vi ? 'Họ tên' : 'Legal name', owner.legalName] as [string, string]] : []),
+  [vi ? 'Địa chỉ' : 'Address', owner.address],
+  ...(owner.taxId ? [[vi ? 'Mã số thuế / ĐKKD' : 'Tax / business ID', owner.taxId] as [string, string]] : []),
+  [vi ? 'Liên hệ' : 'Contact', 'Messenger', owner.messenger],
+];
+---
+<BaseLayout title={vi ? 'Điều khoản sử dụng — @jiro' : 'Terms of use — @jiro'} description={vi ? 'Điều khoản sử dụng, quyền và nghĩa vụ hai bên, hoàn tiền và cách khiếu nại khi đặt dự án 3D với @jiro.' : 'Terms of use, rights and obligations, refunds and complaints when commissioning 3D work from @jiro.'} currentPath="/terms">
+  <article class="page-intro frame">
+    <span class="eyebrow">{vi ? 'Điều khoản' : 'Terms'}</span>
+    <h1 class="display">{vi ? <span class="fragment">Rõ ràng trước,<br />làm việc sau.</span> : <span class="fragment">Clear first,<br />create after.</span>}</h1>
+    <p>{vi ? 'Trang này mô tả cách làm việc giữa bạn và @jiro khi đặt dự án 3D, gồm hoàn tiền và khiếu nại.' : 'How working together on a 3D project goes, including refunds and complaints.'}</p>
+    <dl class="owner-facts" style="margin:32px 0 0;display:grid;gap:8px">
+      {facts.map(([k, v, href]) => <div><dt style="display:inline;opacity:.6">{k}: </dt><dd style="display:inline;margin:0">{href ? <a href={href} target="_blank" rel="noreferrer">{v} ↗</a> : v}</dd></div>)}
+    </dl>
+    <hr class="rule" style="margin-top:48px" />
+    {sections.map((s) => (
+      <section id={s.id}>
+        <h2 style="margin-top:40px;font-family:var(--serif);font-weight:400">{s.t}</h2>
+        {s.p.map((x) => <p>{x}</p>)}
+      </section>
+    ))}
+    <p style="margin-top:40px"><a href={localizedPath('/contact', locale)}>{vi ? 'Gửi yêu cầu qua trang Liên hệ' : 'Send a request on the Contact page'} →</a> · <a href={localizedPath('/privacy', locale)}>{vi ? 'Quyền riêng tư' : 'Privacy'}</a></p>
+  </article>
+</BaseLayout>

@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /admin/
+Disallow: /edit-mobile/
+
+Sitemap: https://www.jiro.id.vn/sitemap.xml

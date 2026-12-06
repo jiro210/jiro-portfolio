@@ -16,9 +16,9 @@ const t = locale === 'vi'
       <p class="chat__bubble chat__bubble--them">{t.hello}</p>
     </div>
     <form class="chat__form" data-chat-form data-gmail-label={t.gmail} data-messenger-label={t.messenger} data-send-gmail={t.send} data-send-messenger={t.sendMessenger}>
-      <input name="name" required maxlength="80" placeholder={t.name} autocomplete="name" />
-      <input name="contact" maxlength="120" placeholder={t.gmail} data-chat-contact autocomplete="email" />
-      <textarea name="message" required maxlength="2000" rows="3" placeholder={t.message}></textarea>
+      <input name="name" aria-label={t.name} required maxlength="80" placeholder={t.name} autocomplete="name" />
+      <input name="contact" aria-label={t.gmail} maxlength="120" placeholder={t.gmail} data-chat-contact autocomplete="email" />
+      <textarea name="message" aria-label={t.message} required maxlength="2000" rows="3" placeholder={t.message}></textarea>
       <button type="submit" class="button button--bright" data-chat-send>{t.send}</button>
     </form>
   </section>

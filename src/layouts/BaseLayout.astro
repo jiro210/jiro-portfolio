@@ -55,6 +55,10 @@ const navItems = [
     {canonical && <link rel="canonical" href={canonical} />}
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>{title}</title>
+    <script type="application/ld+json" set:html={JSON.stringify({ '@context': 'https://schema.org', '@graph': [
+      { '@type': 'WebSite', '@id': 'https://www.jiro.id.vn/#website', url: 'https://www.jiro.id.vn/', name: '@jiro — 3D Artist', inLanguage: ['en', 'vi'] },
+      { '@type': 'Person', '@id': 'https://www.jiro.id.vn/#person', name: '@jiro', jobTitle: '3D Artist', url: 'https://www.jiro.id.vn/', address: { '@type': 'PostalAddress', addressLocality: 'Ho Chi Minh City', addressCountry: 'VN' }, sameAs: ['https://patreon.com/c/jiro04', 'https://linktr.ee/jiro210'] },
+    ] })} />
   </head>
   <body>
     <canvas class="cosmos" data-cosmos aria-hidden="true"></canvas>
@@ -92,7 +96,7 @@ const navItems = [
           <a class="footer-project" href={localizedHref('/contact')}>{locale === 'vi' ? 'Bắt đầu dự án' : 'Start a project'} <span aria-hidden="true">↗</span></a>
         </div>
         <div class="footer-links" aria-label={locale === 'vi' ? 'Liên kết cuối trang' : 'Footer links'}>
-          <a href={localizedHref('/#hero')}>{locale === 'vi' ? 'Trang chủ' : 'Home'}</a><a href={localizedHref('/#services')}>{locale === 'vi' ? 'Dịch vụ & Báo giá' : 'Services & Pricing'}</a><a href={localizedHref('/contact')}>{locale === 'vi' ? 'Liên hệ' : 'Contact'}</a><a href={localizedHref('/privacy')}>{locale === 'vi' ? 'Quyền riêng tư' : 'Privacy'}</a>
+          <a href={localizedHref('/#hero')}>{locale === 'vi' ? 'Trang chủ' : 'Home'}</a><a href={localizedHref('/#services')}>{locale === 'vi' ? 'Dịch vụ & Báo giá' : 'Services & Pricing'}</a><a href={localizedHref('/contact')}>{locale === 'vi' ? 'Liên hệ' : 'Contact'}</a><a href={localizedHref('/privacy')}>{locale === 'vi' ? 'Quyền riêng tư' : 'Privacy'}</a><a href={localizedHref('/terms')}>{locale === 'vi' ? 'Điều khoản' : 'Terms'}</a><a href={localizedHref('/terms#refund')}>{locale === 'vi' ? 'Hoàn tiền' : 'Refunds'}</a>
           <a href="https://patreon.com/c/jiro04" target="_blank" rel="noreferrer">Patreon ↗</a>
           <a href="https://linktr.ee/jiro210" target="_blank" rel="noreferrer">Linktree ↗</a>
           <a href="https://m.me/0jiro" target="_blank" rel="noreferrer">Messenger ↗</a>
