@@ -37,8 +37,13 @@ const serviceCopy: Record<string, { en: string; vi: string }> = {
   <section class="hero frame scene-hero" id="hero" aria-labelledby="hero-title" data-motion-section="hero">
     <div class="hero-copy">
       <h1 id="hero-title" class="display" data-reveal data-edit="hero.title" data-edit-type="text" data-edit-label="Hero title"><span class="fragment">Visual<br /><em>Beyond Reality</em></span></h1>
-      <p class="hero-roles" data-edit="hero.roles" data-edit-type="text" data-edit-label="Hero roles" data-reveal data-reveal-delay="1">{locale === 'vi' ? 'Nghệ sĩ 3D • Animation • Cinematic' : '3D Artist • Animation • Cinematic'}</p>
-      <p class="hero-intro" data-edit="hero.intro" data-edit-type="text" data-edit-label="Hero intro" data-reveal data-reveal-delay="2">{locale === 'vi' ? <span class="fragment">“He hears colors.” <strong>@jiro</strong> hiện nhận các yêu cầu liên quan đến 3D.</span> : <span class="fragment">“He hears colors.” <strong>@jiro</strong> is open to 3D-related requests.</span>}</p>
+      <p class="hero-roles" data-edit="hero.roles" data-edit-type="text" data-edit-label="Hero roles" data-reveal data-reveal-delay="1">{locale === 'vi' ? 'Nghệ sĩ 3D • Nhân vật • TVC sản phẩm • Animation' : '3D Artist • Characters • Product TVC • Animation'}</p>
+      <p class="hero-intro" data-edit="hero.intro" data-edit-type="text" data-edit-label="Hero intro" data-reveal data-reveal-delay="2">{locale === 'vi' ? <span class="fragment">“He hears colors.” <strong>@jiro</strong> nhận job 3D: nhân vật, sản phẩm, vật phẩm game và TVC 3D — từ brief đến file bàn giao.</span> : <span class="fragment">“He hears colors.” <strong>@jiro</strong> takes 3D commissions: characters, products, game assets and 3D commercials — from brief to delivery.</span>}</p>
+      <div class="hero-cta" data-reveal data-reveal-delay="3">
+        <a class="button button--bright" href={href('/models')}>{locale === 'vi' ? 'Xem mô hình 3D' : 'View 3D models'} <span class="arrow" aria-hidden="true">→</span></a>
+        <a class="button" href={href('/pricing')}>{locale === 'vi' ? 'Cấp độ & quy trình' : 'Levels & process'}</a>
+        <a class="button" href={href('/contact')}>{locale === 'vi' ? 'Gửi brief' : 'Send a brief'}</a>
+      </div>
     </div>
 
     <div class="hero-caption" aria-hidden="true"><b>{locale === 'vi' ? 'KHÔNG GIAN NHÂN VẬT · 01' : 'CHARACTER SPACE · 01'}</b><span>{locale === 'vi' ? 'Ánh sáng · Chuyển động · Hình khối' : 'Light · Motion · Form'}</span></div>

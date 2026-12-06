@@ -852,3 +852,6 @@ button.pricing-card { cursor: pointer; font: inherit; color: inherit; }
 .lightbox__x { top: 22px; right: 24px; } .lightbox__nav--prev { left: 22px; top: 50%; } .lightbox__nav--next { right: 22px; top: 50%; }
 
 .scene-chapter--skills h2, .scene-chapter--illustration h2, .scene-chapter--skills .scene-heading p, .scene-chapter--illustration .scene-heading p { text-shadow: 0 2px 24px rgb(4 2 12 / 70%); }
+
+.hero-cta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+@media (max-width: 600px) { .hero-cta .button { flex: 1 1 100%; justify-content: center; } }
