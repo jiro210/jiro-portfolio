@@ -25,14 +25,15 @@ const canonical = siteUrl ? new URL(pagePath, siteUrl).toString() : undefined;
 const localizedHref = (href: string) => localizedPath(href, locale);
 const localeHref = localizedPath(pagePath, locale === 'vi' ? 'en' : 'vi');
 const route = pagePath.replace(/^\/vi(?=\/|$)/, '').replace(/\/$/, '');
-const orbit = ['/skills', '/gallery', '/contact'].includes(route) ? route.slice(1) : route === '/models' ? 'models' : route === '/work' ? 'work' : route.startsWith('/work/') ? 'project' : 'hero';
+const orbit = ['/skills', '/gallery', '/contact'].includes(route) ? route.slice(1) : route === '/hire' ? 'skills' : route === '/models' ? 'models' : route === '/work' ? 'work' : route.startsWith('/work/') ? 'project' : 'hero';
 const navItems = [
-  { label: locale === 'vi' ? 'Kỹ năng' : 'Skills', href: '/skills' },
-  { label: locale === 'vi' ? 'Thư viện' : 'Gallery', href: '/gallery' },
-  { label: locale === 'vi' ? 'Mô hình 3D' : '3D Models', href: '/models' },
-  { label: locale === 'vi' ? 'Dự án' : 'Projects', href: '/work' },
-  { label: locale === 'vi' ? 'Liên hệ' : 'Contact me', href: '/contact' },
+  { label: locale === 'vi' ? 'Tác phẩm' : 'Work', href: '/work' },
+  { label: locale === 'vi' ? 'Mô hình 3D' : 'Models', href: '/models' },
+  { label: locale === 'vi' ? 'Giới thiệu' : 'About', href: '/#character' },
+  { label: 'Hire', href: '/hire' },
+  { label: locale === 'vi' ? 'Liên hệ' : 'Contact', href: '/contact' },
 ];
+const dots = [{ label: locale === 'vi' ? 'Trang chủ' : 'Home', href: '/' }, ...navItems];
 ---
 <!doctype html>
 <html lang={locale} data-orbit={orbit} data-scene={orbit}>
@@ -87,6 +88,9 @@ const navItems = [
         </div>
       </nav>
     </header>
+    <nav class="page-dots" aria-label={locale === 'vi' ? 'Các trang' : 'Pages'}>
+      {dots.map((d) => <a href={localizedHref(d.href)} data-dot={d.href} aria-label={d.label} title={d.label} aria-current={route === d.href || (d.href === '/work' && route.startsWith('/work/')) ? 'page' : undefined}><i aria-hidden="true"></i></a>)}
+    </nav>
     <main id="main"><slot /></main>
     <footer class="site-footer frame">
       <div class="footer-top">
@@ -96,7 +100,7 @@ const navItems = [
           <a class="footer-project" href={localizedHref('/contact')}>{locale === 'vi' ? 'Bắt đầu dự án' : 'Start a project'} <span aria-hidden="true">↗</span></a>
         </div>
         <div class="footer-links" aria-label={locale === 'vi' ? 'Liên kết cuối trang' : 'Footer links'}>
-          <a href={localizedHref('/#hero')}>{locale === 'vi' ? 'Trang chủ' : 'Home'}</a><a href={localizedHref('/#services')}>{locale === 'vi' ? 'Dịch vụ & Báo giá' : 'Services & Pricing'}</a><a href={localizedHref('/contact')}>{locale === 'vi' ? 'Liên hệ' : 'Contact'}</a><a href={localizedHref('/privacy')}>{locale === 'vi' ? 'Quyền riêng tư' : 'Privacy'}</a><a href={localizedHref('/terms')}>{locale === 'vi' ? 'Điều khoản' : 'Terms'}</a><a href={localizedHref('/terms#refund')}>{locale === 'vi' ? 'Hoàn tiền' : 'Refunds'}</a>
+          <a href={localizedHref('/#hero')}>{locale === 'vi' ? 'Trang chủ' : 'Home'}</a><a href={localizedHref('/hire')}>Hire</a><a href={localizedHref('/hire#commission')}>Commission</a><a href={localizedHref('/contact')}>{locale === 'vi' ? 'Liên hệ' : 'Contact'}</a><a href={localizedHref('/privacy')}>{locale === 'vi' ? 'Quyền riêng tư' : 'Privacy'}</a><a href={localizedHref('/terms')}>{locale === 'vi' ? 'Điều khoản' : 'Terms'}</a><a href={localizedHref('/terms#refund')}>{locale === 'vi' ? 'Hoàn tiền' : 'Refunds'}</a>
           <a href="https://patreon.com/c/jiro04" target="_blank" rel="noreferrer">Patreon ↗</a>
           <a href="https://linktr.ee/jiro210" target="_blank" rel="noreferrer">Linktree ↗</a>
           <a href="https://m.me/0jiro" target="_blank" rel="noreferrer">Messenger ↗</a>

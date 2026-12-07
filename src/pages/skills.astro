@@ -18,5 +18,5 @@ const locale = Astro.url.pathname === '/vi' || Astro.url.pathname.startsWith('/v
       {skills.map((s, i) => <article class="skill-card" data-float style={`--i:${i}`}><small class="skill-card__idx" aria-hidden="true">{String(i + 1).padStart(2, '0')}</small><div class="skill-card__top"><span class="skill-card__glyph" aria-hidden="true">{s.name.trim()[0]?.toUpperCase()}</span><div><h3>{s.name}</h3><span>{locale === 'vi' ? s.categoryVi ?? s.category : s.category}</span></div></div></article>)}
     </div>
   </section>
-  <div class="frame chapter-exit"><a class="button" data-next-page href={localizedPath('/gallery', locale)}>{locale === 'vi' ? 'Sang thư viện' : 'Next: Gallery'} <span aria-hidden="true">→</span></a></div>
+  <div class="frame chapter-exit"><a class="button" data-next-page href={localizedPath('/hire', locale)}>{locale === 'vi' ? 'Sang trang Hire' : 'Next: Hire'} <span aria-hidden="true">→</span></a></div>
 </BaseLayout>

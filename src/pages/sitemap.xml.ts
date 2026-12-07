@@ -1,5 +1,5 @@
 export const prerender = true;
-const routes = ['', 'skills', 'gallery', 'models', 'work', 'about', 'pricing', 'contact', 'privacy', 'terms'];
+const routes = ['', 'skills', 'gallery', 'models', 'work', 'about', 'pricing', 'contact', 'privacy', 'terms', 'hire'];
 export function GET({ site }: { site?: URL }) {
   const base = (site?.toString() ?? 'https://www.jiro.id.vn').replace(/\/$/, '');
   const paths = routes.flatMap((r) => [r, r ? `vi/${r}` : 'vi']);

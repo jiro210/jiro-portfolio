@@ -1,0 +1,75 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { localizedPath } from '../lib/localized-path';
+import { getPublishedProjects } from '../data/catalog';
+import { hire } from '../data/hire';
+
+const locale = Astro.url.pathname === '/vi' || Astro.url.pathname.startsWith('/vi/') || Astro.url.searchParams.get('lang') === 'vi' ? 'vi' : 'en';
+const vi = locale === 'vi';
+const href = (path: string) => localizedPath(path, locale);
+const picks = (await getPublishedProjects()).slice(0, 3);
+const steps = vi
+  ? [['Kể ý tưởng', 'Bạn gửi ý tưởng, mục đích sử dụng và tham khảo qua inbox.'], ['Thống nhất', 'Mình phản hồi phạm vi, thời gian và báo giá riêng cho dự án.'], ['Thực hiện & bàn giao', 'Làm theo từng giai đoạn, bạn xem và góp ý, rồi nhận file đúng định dạng.']]
+  : [['Share the idea', 'Send the idea, intended use and references through the inbox.'], ['Agree the scope', 'I reply with scope, timing and a quote made for the project.'], ['Make & deliver', 'Work in stages with your feedback, then delivery in the agreed formats.']];
+---
+<BaseLayout title={vi ? 'Hire Jiro — Nghệ sĩ nhân vật 3D' : 'Hire Jiro — 3D Character Artist'} description={vi ? 'Showreel, tác phẩm tâm đắc, công cụ, CV và cách đặt job nhân vật 3D stylized/anime với Jiro.' : 'Showreel, favorite works, tools, CV and how to commission stylized/anime 3D characters from Jiro.'} currentPath="/hire">
+  <section class="section frame hire" data-motion-section="hire">
+    <div class="hire-head" data-reveal>
+      <span class="eyebrow">Hire</span>
+      <h1 class="display">{vi ? <span class="fragment">Nhân vật anime<br /><em>có hồn,</em> sẵn sàng vào game.</span> : <span class="fragment">Anime characters<br /><em>with a soul,</em> ready for games.</span>}</h1>
+      <p>{vi ? 'Jiro — 3D Character Artist, Sài Gòn. “He hears colors.”' : 'Jiro — 3D Character Artist, Saigon. “He hears colors.”'}</p>
+      <div class="about-docs">
+        <button type="button" class="button button--bright about-doc" data-doc="cv" hidden>{vi ? 'Xem CV' : 'View CV'} <span aria-hidden="true">↗</span></button>
+        <button type="button" class="button about-doc" data-doc="portfolio" hidden>{vi ? 'Xem Portfolio' : 'View Portfolio'} <span aria-hidden="true">↗</span></button>
+        <a class="button" href={href('/contact')}>{vi ? 'Liên hệ' : 'Contact'} <span aria-hidden="true">→</span></a>
+      </div>
+    </div>
+
+    {hire.showreel.src && (
+      <div class="hire-block" id="showreel" data-reveal>
+        <h2>Showreel</h2>
+        <video class="hire-reel" controls preload="none" playsinline poster={hire.showreel.poster || undefined} src={hire.showreel.src}></video>
+      </div>
+    )}
+
+    {picks.length > 0 && (
+      <div class="hire-block" id="favorites" data-reveal>
+        <h2>{vi ? 'Tác phẩm tâm đắc' : 'Favorite works'}</h2>
+        <div class="hire-picks">
+          {picks.map((p) => (
+            <a class="hire-pick" href={href(`/work/${p.slug ?? ''}`)}>
+              {p.coverUrl && <img src={p.coverUrl} alt={p.title} loading="lazy" />}
+              <b>{p.title}</b>{p.summary && <span>{p.summary}</span>}
+            </a>
+          ))}
+        </div>
+      </div>
+    )}
+
+    <div class="hire-block" id="tools" data-reveal>
+      <h2>{vi ? 'Công cụ & kỹ năng' : 'Tools & skills'}</h2>
+      <p>{vi ? 'Phần mềm, quy trình và trình độ chi tiết nằm ở trang Kỹ năng.' : 'Software, workflow and levels are detailed on the Skills page.'}</p>
+      <a class="button" href={href('/skills')}>{vi ? 'Xem kỹ năng' : 'See skills'} <span aria-hidden="true">→</span></a>
+    </div>
+
+    <div class="hire-block" id="channels" data-reveal>
+      <h2>{vi ? 'Kênh sáng tạo' : 'Channels'}</h2>
+      <ul class="hire-channels">
+        {hire.channels.map((c) => <li><a href={c.url} target="_blank" rel="noreferrer">{c.name} ↗</a>{c.stat && <span>{c.stat}</span>}</li>)}
+      </ul>
+    </div>
+
+    <div class="hire-block hire-commission" id="commission" data-reveal>
+      <span class="eyebrow">Commission</span>
+      <h2>{vi ? 'Có nhân vật đang chờ được sinh ra? Kể tôi nghe.' : 'A character waiting to be born? Tell me.'}</h2>
+      <p>{vi ? 'Mình nhận nhân vật anime/stylized sẵn sàng cho game, sản phẩm 3D, TVC và animation ngắn. Mỗi dự án được báo giá riêng qua inbox.' : 'I take on stylized/anime game-ready characters, 3D products, TVC and short animation. Every project is quoted individually through the inbox.'}</p>
+      <ol class="hire-steps">{steps.map(([t, d]) => <li><b>{t}</b><span>{d}</span></li>)}</ol>
+      <a class="button button--bright" href={href('/contact')}>{vi ? 'Gửi ý tưởng qua inbox' : 'Send the idea'} <span aria-hidden="true">→</span></a>
+      <p class="muted"><a href={href('/terms')}>{vi ? 'Điều khoản & hoàn tiền' : 'Terms & refunds'}</a></p>
+    </div>
+  </section>
+  <div class="frame chapter-exit"><a class="button" data-next-page href={href('/contact')}>{vi ? 'Sang trang Liên hệ' : 'Next: Contact'} <span aria-hidden="true">→</span></a></div>
+  <script>
+    import '../scripts/doc-open';
+  </script>
+</BaseLayout>

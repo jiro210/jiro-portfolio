@@ -30,7 +30,7 @@ const serviceCopy: Record<string, { en: string; vi: string }> = {
     <span class="scene-rail__progress" aria-hidden="true"></span>
     <a href="#hero" data-scene-link="hero" aria-current="location">{locale === 'vi' ? 'Trang chủ' : 'Home'}</a>
     <a href="#selected-work" data-scene-link="works">{locale === 'vi' ? 'Tác phẩm' : 'Works'}</a>
-    <a href="#services" data-scene-link="services">{locale === 'vi' ? 'Báo giá' : 'Pricing'}</a>
+    <a href="#services" data-scene-link="services">Hire</a>
     <a href="#character" data-scene-link="character">{locale === 'vi' ? 'Giới thiệu' : 'About'}</a>
   </nav>
 
@@ -57,15 +57,12 @@ const serviceCopy: Record<string, { en: string; vi: string }> = {
     <WorksCarousel locale={locale} items={worksItems} />
   </section>
 
-  <section class="section frame scene-chapter scene-chapter--services" id="services" aria-labelledby="services-heading" data-motion-section="services">
+  <section class="section frame scene-chapter scene-chapter--services hire-teaser" id="services" aria-labelledby="services-heading" data-motion-section="services">
     <div class="section-heading scene-heading" data-reveal>
-      <div class="pricing-heading-copy"><h2 id="services-heading" class="display" data-edit="services.title" data-edit-type="text" data-edit-label="Pricing title">{locale === 'vi' ? <span class="fragment">Dịch vụ<br /><em>&amp; Báo giá</em></span> : <span class="fragment">Commission<br /><em>&amp; Pricing</em></span>}</h2>
-        <p data-edit="services.text" data-edit-type="text" data-edit-label="Pricing text">{locale === 'vi' ? 'Báo giá theo brief, mức độ hoàn thiện và sản phẩm bàn giao.' : 'Pricing is shaped by your brief, level of finish and deliverables.'}</p>
+      <div class="pricing-heading-copy"><h2 id="services-heading" class="display" data-edit="services.title" data-edit-type="text" data-edit-label="Hire title">{locale === 'vi' ? <span class="fragment">Có nhân vật<br /><em>đang chờ được sinh ra?</em></span> : <span class="fragment">A character<br /><em>waiting to be born?</em></span>}</h2>
+        <p data-edit="services.text" data-edit-type="text" data-edit-label="Hire text">{locale === 'vi' ? 'Showreel, tác phẩm tâm đắc, công cụ và CV của Jiro — cùng cách nhận job freelance.' : 'Jiro’s showreel, favorite works, tools and CV, plus how to commission freelance work.'}</p>
       </div>
-      <a class="button button--bright pricing-heading-quote" href={href('/contact')}>{locale === 'vi' ? 'Nhận báo giá' : 'Get a Quote'} <span class="arrow" aria-hidden="true">→</span></a>
-    </div>
-    <div class="pricing-grid scene-pricing-grid">
-      {services.map((service, index) => <button type="button" class="pricing-card" aria-expanded="false" data-service={service.slug} data-name-en={service.name} data-name-vi={service.nameVi} data-desc-en={serviceCopy[service.slug]?.en ?? service.summary} data-desc-vi={serviceCopy[service.slug]?.vi ?? service.summaryVi} data-brief-href={href('/contact')} data-reveal="scale" data-reveal-delay={String(index + 1)}><span class="pricing-card__index">0{index + 1} / {locale === 'vi' ? 'DỊCH VỤ' : 'SERVICE'}</span><svg class="service-icon" viewBox="0 0 48 48" aria-hidden="true">{index === 0 ? <g><path d="M24 5 41 14.500v19L24 43 7 33.500v-19Z"/><path d="M7 14.500 24 24l17-9.500M24 24v19"/></g> : index === 1 ? <g><circle cx="24" cy="24" r="17"/><path d="M19 15.500v17l14-8.500Z"/></g> : index === 2 ? <g><rect x="6" y="11" width="36" height="26" rx="2"/><path d="M6 17h36M14 11v6M24 11v6M34 11v6"/><path d="M20 24.500v8l7-4Z"/></g> : <g><circle cx="24" cy="10" r="4.500"/><path d="M24 15v11M24 20l-10-5M24 20l10 6M24 26l-8 15M24 26l9 15"/><path d="M38 7v9M42 11v-4" /></g>}</svg><span class="pricing-card__title">{locale === 'vi' ? service.nameVi : service.name}</span><span class="pricing-card__summary">{serviceCopy[service.slug]?.[locale] ?? (locale === 'vi' ? service.summaryVi : service.summary)}</span><strong data-price-label>{locale === 'vi' ? 'Báo giá theo brief' : 'Quote after brief'} <span class="arrow" aria-hidden="true">↓</span></strong></button>)}
+      <a class="button button--bright" href={href('/hire')}>{locale === 'vi' ? 'Hire Jiro' : 'Hire Jiro'} <span class="arrow" aria-hidden="true">→</span></a>
     </div>
   </section>
 
@@ -93,7 +90,7 @@ const serviceCopy: Record<string, { en: string; vi: string }> = {
 
 
 
-  <div class="frame chapter-exit"><a class="button" data-next-page href={href('/skills')}>{locale === 'vi' ? 'Sang trang Kỹ năng' : 'Next: Skills'} <span aria-hidden="true">→</span></a></div>
+  <div class="frame chapter-exit"><a class="button" data-next-page href={href('/work')}>{locale === 'vi' ? 'Xem tác phẩm' : 'Next: Work'} <span aria-hidden="true">→</span></a></div>
 
   <Fragment slot="scripts"><script>
     import { mountAmbientScene } from '../scripts/ambient-scene';

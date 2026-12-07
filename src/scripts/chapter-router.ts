@@ -49,7 +49,7 @@ function syncHead(chapter: Chapter, url: URL) {
   document.title = chapter.title;
   if (chapter.canonical) document.querySelector('link[rel="canonical"]')?.setAttribute('href', chapter.canonical);
   if (chapter.languageHref) document.querySelector('.locale-switch')?.setAttribute('href', chapter.languageHref);
-  document.querySelectorAll<HTMLAnchorElement>('.nav-pill a').forEach((link) => {
+  document.querySelectorAll<HTMLAnchorElement>('.nav-pill a, .page-dots a').forEach((link) => {
     if (normalizePath(link.pathname) === normalizePath(url.pathname)) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   });

@@ -21,7 +21,8 @@ const vi = locale === 'vi';
     </div>
     <div class="gallery-controls">
       <nav class="gallery-pagination" data-projects-pages aria-label={vi ? 'Các trang dự án' : 'Project pages'} hidden></nav>
-      <a class="button" data-next-page href={localizedPath('/contact', locale)}>{vi ? 'Liên hệ Jiro' : 'Next: Contact'} <span aria-hidden="true">→</span></a>
+      <a class="button" href={localizedPath('/gallery', locale)}>{vi ? 'Thư viện ảnh' : 'Gallery'}</a>
+      <a class="button" data-next-page href={localizedPath('/models', locale)}>{vi ? 'Sang mô hình 3D' : 'Next: 3D Models'} <span aria-hidden="true">→</span></a>
     </div>
   </section>
 </BaseLayout>
