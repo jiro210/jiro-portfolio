@@ -120,6 +120,7 @@ const dots = [{ label: locale === 'vi' ? 'Trang chủ' : 'Home', href: '/' }, ..
     <slot name="scripts" />
     <script>
       import '../scripts/quality';
+      import '../scripts/perf';
       import '../scripts/site-motion.ts';
       import '../scripts/orbit-navigation';
       import '../scripts/site-settings';
@@ -130,7 +131,8 @@ const dots = [{ label: locale === 'vi' ? 'Trang chủ' : 'Home', href: '/' }, ..
       import { mountCosmos } from '../scripts/cosmos';
       const horizon = document.querySelector<HTMLCanvasElement>('[data-blackhole]');
       const cosmos = document.querySelector<HTMLCanvasElement>('[data-cosmos]');
-      if (horizon) mountBlackHole(horizon);
+      // The model viewer owns the GPU on /models: skip the black hole there (one WebGL context fewer).
+      if (horizon && document.documentElement.dataset.orbit !== 'models') mountBlackHole(horizon);
       if (cosmos) requestAnimationFrame(() => setTimeout(() => void mountCosmos(cosmos), 0));
     </script>
   </body>

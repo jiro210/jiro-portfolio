@@ -1,3 +1,4 @@
+import { onPerfChange, perfLevel, watchContext } from './perf';
 import { mountCharacterLayers } from './character-layers';
 import { quality } from './quality';
 
@@ -23,7 +24,10 @@ export async function mountAmbientScene(root: HTMLElement): Promise<() => void> 
     }
 
     renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: !lowPower, powerPreference: 'low-power' });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, lowPower ? .85 : 1, quality().dpr));
+    const baseDpr = Math.min(window.devicePixelRatio || 1, lowPower ? .85 : 1, quality().dpr);
+    renderer.setPixelRatio(baseDpr);
+    watchContext(canvas);
+    const stopPerf = onPerfChange((level) => { renderer?.setPixelRatio(Math.min(baseDpr, level >= 2 ? .6 : .75)); window.dispatchEvent(new Event('resize')); });
     const initialBounds = root.getBoundingClientRect();
     const initialWidth = Math.max(1, initialBounds.width);
     const initialHeight = Math.max(1, initialBounds.height);
@@ -133,7 +137,7 @@ export async function mountAmbientScene(root: HTMLElement): Promise<() => void> 
     let previousTime = 0;
     render = (now: number) => {
       if (!renderer || document.hidden || !root.isConnected) return;
-      if (now - previousTime < (lowPower ? 46 : 32)) {
+      if (now - previousTime < (lowPower ? 46 : perfLevel() >= 2 ? 56 : 32)) {
         raf = window.requestAnimationFrame(render);
         return;
       }
@@ -177,6 +181,7 @@ export async function mountAmbientScene(root: HTMLElement): Promise<() => void> 
 
     return () => {
       disposed = true;
+      stopPerf();
       window.cancelAnimationFrame(raf);
       window.removeEventListener('pointermove', onPointer);
       window.removeEventListener('scroll', onScroll);

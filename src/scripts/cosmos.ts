@@ -1,3 +1,4 @@
+import { onPerfChange, perfLevel, watchContext } from './perf';
 /**
  * Full-page deep-space background (Three.js).
  * - Star layers at different depths. At rest every particle wanders slowly and randomly;
@@ -37,7 +38,9 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
     canvas.classList.add('is-fallback');
     return () => {};
   }
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, weak ? Math.min(.9, Q.dpr) : Q.dpr));
+  const baseDpr = Math.min(window.devicePixelRatio || 1, weak ? Math.min(.9, Q.dpr) : Q.dpr);
+  renderer.setPixelRatio(baseDpr);
+  watchContext(canvas);
   renderer.autoClear = false;
   const lens = document.querySelector('[data-blackhole]') && !weak && Q.lens ? createGravityLens(THREE) : null;
   const scene = new THREE.Scene();
@@ -726,7 +729,7 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
   let lastRender = -Infinity;
   const frame = (now: number) => {
     raf = requestAnimationFrame(frame);
-    const interval = isCosmicMotionReduced() ? 128 : weak ? 39 : 32;
+    const interval = isCosmicMotionReduced() ? 128 : perfLevel() >= 2 ? 56 : weak ? 39 : 32;
     const sinceRender = now - lastRender;
     if (sinceRender < interval - 1.5) return;
     const dt = Math.min(sinceRender / 1000, .05);
@@ -813,6 +816,10 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
     }
   };
   document.addEventListener('visibilitychange', onVisibility);
+  const stopPerf = onPerfChange((level) => {
+    renderer.setPixelRatio(Math.min(baseDpr, level >= 2 ? .6 : .75));
+    window.dispatchEvent(new Event('resize'));
+  });
   raf = requestAnimationFrame(frame);
   canvas.classList.add('is-ready');
 
@@ -827,6 +834,7 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
     stopPlanetDrag?.();
     lens?.dispose();
     document.removeEventListener('visibilitychange', onVisibility);
+    stopPerf();
     renderer.dispose();
   };
 }

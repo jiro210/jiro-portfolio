@@ -1,3 +1,4 @@
+import { onPerfChange, perfLevel, watchContext } from './perf';
 /** Accretion disk and a continuous pool of infalling light particles. */
 import { flareGravityWell, gravityFlare, setGravityWell } from './gravity-well';
 import { isCosmicMotionReduced, onCosmicMotionChange } from './cosmic-motion';
@@ -68,6 +69,9 @@ export function mountBlackHole(canvas: HTMLCanvasElement) {
   canvas.after(trails);
   const ctx = trails.getContext('2d');
   const gl = canvas.getContext('webgl', { alpha: true, antialias: false, powerPreference: 'low-power' });
+  watchContext(canvas, true);
+  let particlesOff = false;
+  onPerfChange((level) => { if (level >= 2) { particlesOff = true; ctx?.clearRect(0, 0, trails.width, trails.height); } });
   const program = gl?.createProgram();
   let usable = false;
   if (gl && program) {
@@ -151,7 +155,7 @@ export function mountBlackHole(canvas: HTMLCanvasElement) {
     raf = 0;
     if (!visible || document.hidden) return;
     const reduced = isCosmicMotionReduced();
-    if (!reduced && lastFrame && now - lastFrame < 30) {
+    if (!reduced && lastFrame && now - lastFrame < (perfLevel() >= 1 ? 50 : 30)) {
       raf = requestAnimationFrame(frame);
       return;
     }
@@ -176,7 +180,7 @@ export function mountBlackHole(canvas: HTMLCanvasElement) {
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
-    drawParticles(dt, pulse);
+    if (!particlesOff) drawParticles(dt, pulse);
     if (!reduced) raf = requestAnimationFrame(frame);
   }
   const kick = () => { if (!raf && visible && !document.hidden) { lastFrame = 0; raf = requestAnimationFrame(frame); } };
