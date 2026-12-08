@@ -15,11 +15,20 @@
 .nav-pill a[aria-current="page"] { color: white; }
 .nav-pill a[aria-current="page"]::after { scale: 1 1; }
 
-.music-toggle { display: grid; place-items: center; width: 40px; height: 40px; padding: 8px; color: #c0aecf; cursor: pointer;
-  background: #100b20; border-radius: 50%; border: 1px solid #8a72ab70; }
-.music-toggle svg { width: 20px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-width: 1.6; }
-.music-toggle[aria-pressed="true"] { color: #f2daff; box-shadow: 0 0 18px #ac70ff74; }
-.music-toggle:hover { color: white; }
+.music-toggle { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 14px; color: #A1A1AA; cursor: pointer;
+  background: rgba(10, 11, 16, .55); border: 1px solid rgba(255, 255, 255, .12); border-radius: 999px; backdrop-filter: blur(8px);
+  font: 500 12px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: .14em; transition: color .3s, border-color .3s; }
+.music-toggle__bars { display: inline-flex; align-items: center; gap: 3px; height: 16px; }
+.music-toggle__bars i { display: block; width: 2px; height: 5px; border-radius: 2px; background: currentColor; transform-origin: center; }
+.music-toggle[aria-pressed="true"] { color: #F4F4F6; border-color: rgba(182, 154, 130, .6); }
+.music-toggle[aria-pressed="true"] .music-toggle__bars i { animation: music-bar 1s ease-in-out infinite alternate; }
+.music-toggle[aria-pressed="true"] .music-toggle__bars i:nth-child(2) { animation-delay: -.35s; animation-duration: .8s; }
+.music-toggle[aria-pressed="true"] .music-toggle__bars i:nth-child(3) { animation-delay: -.6s; animation-duration: 1.15s; }
+.music-toggle[aria-pressed="true"] .music-toggle__bars i:nth-child(4) { animation-delay: -.15s; animation-duration: .9s; }
+@keyframes music-bar { from { height: 4px; } to { height: 16px; } }
+.music-toggle:hover { color: #F4F4F6; border-color: rgba(255, 255, 255, .3); }
+.music-toggle:focus-visible { outline: 2px solid #B69A82; outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { .music-toggle[aria-pressed="true"] .music-toggle__bars i { animation: none; height: 12px; } }
 .motion-toggle {
   display: inline-grid; place-items: center; min-height: 36px; padding: 0 12px; white-space: nowrap;
   color: #d1c2e7; background: #100b20; border: 1px solid #8a72ab70; border-radius: 999px; cursor: pointer;
