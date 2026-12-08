@@ -900,3 +900,42 @@ button.pricing-card { cursor: pointer; font: inherit; color: inherit; }
 .hire-head h1.display{font-size:clamp(40px,6.2vw,88px);line-height:1.02;margin:14px 0 18px}
 .hire-head .eyebrow{display:block}
 .cosmos.is-fallback{background:radial-gradient(ellipse 80% 60% at 50% 20%,rgb(40 30 110/55%),rgb(8 8 16/0%) 70%),#08080b}
+
+/* ── Hero HUD: kicker, name, slogan, Showreel / Hire / CV ── */
+.hero-kicker { margin: 0 0 18px; color: #A1A1AA; font: 500 12px/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: .18em; text-transform: uppercase; }
+.hero h1 { font-size: clamp(64px, 7.4vw, 120px); line-height: .98; }
+.hero h1 em { display: inline-block; margin-top: .08em; font-size: .46em; color: #B69A82; letter-spacing: .01em; white-space: nowrap; }
+.hero-roles { color: #F4F4F6; }
+.hero-intro { max-width: 380px; margin-top: 14px; color: #A1A1AA; font-size: 14px; font-style: normal; }
+.hero-cta { align-items: center; gap: 12px; margin-top: 26px; }
+.hero-cta .button { min-height: 48px; background: rgba(10, 11, 16, .55); border-color: rgba(255, 255, 255, .22); backdrop-filter: blur(8px); }
+.hero-cta .hero-cta__main { color: #0A0B10; background: #F4F4F6; border-color: transparent; }
+.hero-cta .hero-cta__main:hover { color: #0A0B10; background: #B69A82; }
+.hero-cta .hero-cta__cv { padding: 0 6px; border-color: transparent; background: none; backdrop-filter: none; color: #A1A1AA; }
+.hero-cta .hero-cta__cv:hover { color: #F4F4F6; background: none; transform: none; }
+.hero-cta .hero-cta__cv[hidden] { display: none !important; }
+.hero-cta .button:focus-visible { outline: 2px solid #B69A82; outline-offset: 3px; }
+@media (max-width: 600px) {
+  .hero-cta .button { flex: 1 1 100%; justify-content: center; }
+  .hero-cta .hero-cta__cv { flex: 0 0 auto; }
+  .hero h1 em { white-space: normal; }
+}
+html:lang(vi) .hero h1 { font-size: clamp(64px, 7.4vw, 120px); line-height: .98; }
+.reel-dialog { margin: auto; width: min(1100px, 92vw); max-height: 92vh; padding: 0; border: 1px solid rgba(255, 255, 255, .14); background: #06070B; color: #F4F4F6; }
+.reel-dialog::backdrop { background: rgba(3, 3, 6, .82); backdrop-filter: blur(6px); }
+.reel-dialog video { display: block; width: 100%; max-height: 82vh; background: #000; }
+.reel-dialog__close { position: absolute; top: 8px; right: 8px; z-index: 2; width: 44px; height: 44px; border: 0; border-radius: 50%; color: #F4F4F6; background: rgba(10, 11, 16, .7); font-size: 24px; cursor: pointer; }
+.reel-dialog__close:focus-visible { outline: 2px solid #B69A82; }
+
+/* Hero fit: the whole copy block (with its buttons) must sit inside the first screen. */
+.hero.scene-hero .hero-copy { text-shadow: 0 2px 15px #080510, 0 0 30px #080510; }
+@media (min-width: 901px) {
+  .hero.scene-hero { min-height: max(560px, calc(100svh - 208px)); }
+  .hero.scene-hero .hero-copy { padding-top: 0; padding-bottom: 24px; }
+}
+/* Phones: the text column used to be at least 560px wide, wider than the screen, so the buttons ran off the right edge. */
+@media (max-width: 900px) {
+  .hero { grid-template-columns: minmax(0, 1fr); }
+  .hero-cta .button { flex: 1 1 auto; min-width: 140px; }
+  .hero-cta .hero-cta__cv { flex: 0 0 auto; min-width: 0; }
+}
