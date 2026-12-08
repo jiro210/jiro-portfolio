@@ -10,6 +10,7 @@ import { renderProjects } from './projects-render';
 import { renderIllustrations } from './illustration-render';
 import { applyLayerVars } from './character-layers';
 import { setSiteAudio } from './site-audio';
+import { renderBreakdown } from './breakdown-slider';
 
 export const FONT_STACKS: Record<string, string> = {
   'Instrument Serif': '"Instrument Serif", "Cormorant Garamond", Georgia, serif',
@@ -96,6 +97,7 @@ export function applyLayout(layout: Layout, legacyWorks: WorkItem[] | null = nul
   renderSkills(layout.skills.items);
   renderProjects(layout.projects.items);
   renderPricing(layout.pricing.items);
+  renderBreakdown(layout.breakdown.items);
   applyLayerVars(layout);
   window.dispatchEvent(new Event('portfolio:layout'));
 }

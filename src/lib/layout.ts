@@ -121,6 +121,27 @@ function normalizePortraitRig(raw: Partial<PortraitRig> | null): PortraitRig {
     neck: typeof raw?.neck === 'number' && Number.isFinite(raw.neck) ? Math.min(90, Math.max(10, raw.neck)) : 46,
   };
 }
+/** One stage of the process slider (Concept → Sculpt → Wire → Clay → Texture → Final). A stage without a picture is simply skipped. */
+export type BreakdownStep = { id: string; label: string; labelVi?: string; url: string };
+export const defaultBreakdown = (): BreakdownStep[] => [
+  { id: 'concept', label: 'Concept', labelVi: 'Ý tưởng', url: '' },
+  { id: 'sculpt', label: 'Sculpt', labelVi: 'Điêu khắc', url: '' },
+  { id: 'wire', label: 'Wire', labelVi: 'Lưới (wire)', url: '' },
+  { id: 'clay', label: 'Clay', labelVi: 'Clay', url: '' },
+  { id: 'texture', label: 'Texture', labelVi: 'Texture', url: '' },
+  { id: 'final', label: 'Final', labelVi: 'Hoàn thiện', url: '' },
+];
+/** Missing = the six standard stages with no pictures yet (the section stays hidden until at least two pictures exist). */
+function normalizeBreakdown(raw: unknown): BreakdownStep[] {
+  if (!Array.isArray(raw)) return defaultBreakdown();
+  const used = new Set<string>();
+  return raw.filter((x: any) => x && typeof x === 'object' && typeof x.label === 'string').slice(0, 10).map((x: any, i: number) => {
+    let id = String(x.id ?? `step-${i}`).slice(0, 40);
+    while (used.has(id)) id += '-2';
+    used.add(id);
+    return { id, label: String(x.label).slice(0, 40), labelVi: typeof x.labelVi === 'string' ? x.labelVi.slice(0, 40) : undefined, url: typeof x.url === 'string' ? x.url.trim().slice(0, 2048) : '' };
+  });
+}
 export type CharMotion = { mouse: boolean; scroll: boolean; breathe: boolean; strength: number; pageSpeed?: number };   // pageSpeed: 0.5–2.5×, speed of the page-to-page glide
 /** Everything that depends on the screen: position / size / visibility of elements, the character's placement, camera and fade. */
 export type Geo = { elements: Record<string, ElOverride>; character: Record<string, Placement>; fade: Record<string, Fade> };
@@ -140,6 +161,7 @@ export type Layout = {
   character: Record<string, Placement>;     // 2D picture / video placement per page
   fade: Record<string, Fade>;
   docs: { cv: string; portfolio: string };   // uploaded PDF / image URLs shown by the About buttons
+  breakdown: { items: BreakdownStep[] };   // the process slider on Home
   hero2d: { rig: PortraitRig; media: Record<string, MediaItem[]>; fx: Record<string, Fx>; auto: Record<string, number>; script: { ts: string; js: string } };
 };
 
@@ -152,7 +174,7 @@ export const SECTIONS: { id: string; label: string }[] = [
 export const defaultFx = (): Fx => ({ enter: 'none', exit: 'none', edge: 40, shape: 'classic', duration: 820, distance: 72 });
 export const emptyLayout = (): Layout => ({
   mobile: emptyGeo(), motion: { mouse: false, scroll: true, breathe: true, strength: 1, pageSpeed: 1 }, skills: { items: null }, projects: { items: [] }, works: { items: null, collections: defaultCollections() }, pricing: { items: null }, cosmos: { comets: defaultComets() },
-  elements: {}, character: {}, fade: {}, docs: { cv: '', portfolio: '' }, audio: { src: '', volume: .28 }, galleryLayout: 'mosaic',
+  elements: {}, character: {}, fade: {}, docs: { cv: '', portfolio: '' }, breakdown: { items: defaultBreakdown() }, audio: { src: '', volume: .28 }, galleryLayout: 'mosaic',
   galleryFrames: { desktop: {}, mobile: {} },
   hero2d: { rig: emptyPortraitRig(), media: {}, fx: {}, auto: {}, script: { ts: '', js: '' } },
 });
@@ -172,6 +194,7 @@ export function normalizeLayout(raw: any): Layout {
     galleryFrames: { desktop: normalizeGalleryFrames(l.galleryFrames?.desktop), mobile: normalizeGalleryFrames(l.galleryFrames?.mobile) },
     elements: l.elements ?? {}, character: l.character ?? {}, fade: l.fade && typeof l.fade === 'object' ? l.fade : {},
     docs: { cv: typeof l.docs?.cv === 'string' ? l.docs.cv : '', portfolio: typeof l.docs?.portfolio === 'string' ? l.docs.portfolio : '' },
+    breakdown: { items: normalizeBreakdown(l.breakdown?.items) },
     hero2d: { rig: normalizePortraitRig(l.hero2d?.rig), media: l.hero2d?.media ?? {}, fx: l.hero2d?.fx ?? {}, auto: l.hero2d?.auto ?? {}, script: { ts: l.hero2d?.script?.ts ?? '', js: l.hero2d?.script?.js ?? '' } },
   };
 }

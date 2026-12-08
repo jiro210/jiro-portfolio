@@ -52,6 +52,16 @@ const serviceCopy: Record<string, { en: string; vi: string }> = {
     <a class="scroll-cue" href="#selected-work"><span class="scroll-cue__orb" aria-hidden="true">↓</span>{locale === 'vi' ? 'Cuộn để khám phá' : 'Scroll to explore'}</a>
   </section>
 
+  <section class="section frame process" id="process" data-breakdown hidden aria-labelledby="process-title" data-motion-section="process">
+    <div class="section-heading scene-heading">
+      <div>
+        <h2 id="process-title" class="display">{locale === 'vi' ? 'Quá trình' : 'Process'}</h2>
+        <p>{locale === 'vi' ? 'Kéo để xem một nhân vật hình thành, từ concept đến thành phẩm.' : 'Drag to watch a character form, from concept to final.'}</p>
+      </div>
+    </div>
+    <div class="bd" data-breakdown-body></div>
+  </section>
+
   <section class="section frame scene-chapter scene-chapter--works" id="selected-work" aria-labelledby="work-heading" data-motion-section="works">
     <div class="section-heading scene-heading" data-reveal>
       <div><h2 id="work-heading" class="display" data-edit="works.title" data-edit-type="text" data-edit-label="Works title">{locale === 'vi' ? 'Tác phẩm' : 'My Works'}</h2>

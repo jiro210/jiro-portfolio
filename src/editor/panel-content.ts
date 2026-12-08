@@ -1,5 +1,5 @@
 /** Inspector panels for the Works cards, the Pricing cards and the space background. */
-import { defaultComets, defaultSkills, GALLERY_COLLECTION_ID, type PriceItem, type SkillItem, type WorkItem } from '../lib/layout';
+import { defaultBreakdown, defaultComets, defaultSkills, GALLERY_COLLECTION_ID, type BreakdownStep, type PriceItem, type SkillItem, type WorkItem } from '../lib/layout';
 import { ICON_NAMES } from '../scripts/pricing-render';
 import { normalizeUrl } from '../lib/url';
 import type { Ctx } from './ctx';
@@ -195,5 +195,55 @@ export function skillsPanel(ctx: Ctx): HTMLElement {
     section('Proficiency',
       checkField('Show a level bar', s.level !== null, (v) => { set('level')(v ? (s.level ?? 70) : null); ctx.rerender(); }),
       ...(s.level !== null ? [rangeField('Level', s.level, (v) => set('level')(v), { min: 0, max: 100, step: 1 }, (n) => `${Math.round(n)}%`)] : [])));
+  return root;
+}
+
+/* ───────── Process slider (Concept → Final) ───────── */
+let stepIdx = 0;
+export function breakdownPanel(ctx: Ctx): HTMLElement {
+  const items = ctx.layout.breakdown.items;
+  if (stepIdx >= items.length) stepIdx = Math.max(0, items.length - 1);
+  const mut = (fn: (list: BreakdownStep[]) => void, coalesce?: string) => ctx.commit((l) => { fn(l.breakdown.items); }, { coalesce });
+  const root = el('div', { class: 'ed-panel' });
+  const filled = items.filter((s) => s.url.trim()).length;
+  root.append(section('Process slider',
+    hint(`Stages of one piece, in order. Add a picture to each stage (render, sculpt, wireframe, clay, texture, final). A stage without a picture is skipped, and the section only appears once at least two stages have pictures. Now: ${filled} of ${items.length}.`),
+    ...items.map((s, i) => listRow(`${i + 1}. ${s.label || 'Stage'}${s.url.trim() ? '  ✓' : ''}`, i === stepIdx, {
+      onPick: () => { stepIdx = i; ctx.rerender(); },
+      onUp: i > 0 ? () => { mut((l) => { [l[i - 1], l[i]] = [l[i], l[i - 1]]; }); stepIdx = i - 1; ctx.rerender(); } : undefined,
+      onDown: i < items.length - 1 ? () => { mut((l) => { [l[i + 1], l[i]] = [l[i], l[i + 1]]; }); stepIdx = i + 1; ctx.rerender(); } : undefined,
+      onDel: () => { mut((l) => { l.splice(i, 1); }); stepIdx = Math.max(0, i - 1); ctx.rerender(); },
+    })),
+    button('＋ Add stage', () => {
+      if (items.length >= 10) { ctx.status('Up to 10 stages.', true); return; }
+      mut((l) => { l.push({ id: `step-${Date.now().toString(36)}`, label: 'New stage', url: '' }); });
+      stepIdx = ctx.layout.breakdown.items.length - 1; ctx.rerender();
+    }, 'is-primary'),
+    button('Restore the six standard stages', () => { mut((l) => { l.splice(0, l.length, ...defaultBreakdown()); }); stepIdx = 0; ctx.rerender(); })));
+  const s = items[stepIdx];
+  if (!s) return root;
+  const set = <K extends 'label' | 'labelVi' | 'url'>(k: K) => (v: BreakdownStep[K]) => mut((l) => { l[stepIdx][k] = v; }, `bd${stepIdx}-${k}`);
+  const preview = /^(https:\/\/|\/(?!\/))/i.test(s.url.trim()) ? s.url.trim() : '';
+  root.append(
+    section('Stage',
+      textField('Name (English)', s.label, set('label'), { max: 40 }),
+      textField('Tên (Tiếng Việt)', s.labelVi ?? '', (v) => set('labelVi')(v), { max: 40 })),
+    section('Picture',
+      preview ? el('img', { class: 'skill-card__icon', src: preview, alt: '', style: 'width:100%;height:auto;max-height:160px;object-fit:contain' }) : null,
+      dropZone({ accept: 'image/png,image/jpeg,image/webp,image/avif', title: 'Tải ảnh giai đoạn này', sub: 'PNG · JPG · WebP · AVIF — cùng khung hình cho mọi giai đoạn', onFiles: async ([file]) => {
+        if (!['image/png', 'image/jpeg', 'image/webp', 'image/avif'].includes(file.type) || !file.size || file.size > 50_000_000) {
+          ctx.status('Chọn ảnh PNG, JPG, WebP hoặc AVIF tối đa 50 MB.', true); return;
+        }
+        const id = s.id;
+        try {
+          ctx.status(`Đang tải ${file.name}…`);
+          const url = await ctx.upload(file, 'process');
+          mut((list) => { const item = list.find((entry) => entry.id === id); if (item) item.url = url; });
+          ctx.status('Đã tải ảnh. Bấm Save để xuất bản.'); ctx.rerender();
+        } catch (error) { ctx.status((error as Error).message, true); }
+      } }),
+      hint('Dùng cùng một góc máy và cùng tỉ lệ khung cho các giai đoạn thì chuyển cảnh mới mượt. Hoặc dán URL HTTPS, hay đường dẫn trong public/ (ví dụ /process/sculpt.webp).'),
+      textField('URL ảnh', s.url, set('url'), { placeholder: 'https://… hoặc /process/…', max: 2048 }),
+      s.url ? button('Gỡ ảnh', () => { set('url')(''); ctx.rerender(); }) : null));
   return root;
 }
