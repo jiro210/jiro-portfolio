@@ -297,3 +297,31 @@ html[data-orbit="project"] .site-footer { position: relative; z-index: 1; }
     top: 50%; right: var(--about-edge); left: auto;
   }
 }
+
+/* ── Visual pass: one accent, no glass on content, calmer sky ───────────── */
+:root { --accent: #b69a82; --card-solid: rgb(14 13 19 / 94%); --hairline: rgb(240 237 242 / 12%); }
+
+/* Glass stays only on the nav and dialogs; cards and buttons are solid with a hairline. */
+:is(.pricing-card, .exhibit-panel, .skill-card, .skill-flow li, .wc__card, .chat__fab, .to-first,
+    .gallery-empty, .vm-modes, .vm-channel, .vm-tools button, .turntable-hint, .turntable-readout,
+    .character-stage__pending, .character-stage__model-pending, .character-mode__options,
+    .pi-level, .pi-service, .pi-addon, .pi-step, .pi-terms, .pi-tvc) {
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+  background-color: var(--card-solid); border-color: var(--hairline);
+}
+.button, .hero-cta .button { -webkit-backdrop-filter: none; backdrop-filter: none; }
+.button:hover, .button:focus-visible { border-color: var(--accent); color: #f0edf2; }
+.button--primary, .hero-cta .button:first-child { border-color: var(--accent); }
+
+/* Quieter hole: less neon, same shape. */
+.blackhole { filter: saturate(.55) brightness(.92); }
+
+/* One butterfly only, far from text; none on phones. */
+.fly--1, .fly--2, .fly--3, .fly--5 { display: none; }
+@media (max-width: 899px) { .fly { display: none; } }
+
+/* Overlaps: keep floating buttons clear of page content. */
+.to-first { right: auto; left: 24px; bottom: 28px; }
+.character-stage__moon { opacity: .45; }
+@media (max-width: 899px) { .to-first { left: 16px; bottom: 22px; } }
+.route-chapter h1 + p, .route-chapter h2 + p { margin-top: 16px; }
