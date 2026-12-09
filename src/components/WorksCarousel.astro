@@ -10,7 +10,8 @@ const label = (key: 'prev' | 'next' | 'close' | 'drag' | 'sample') => ({
   sample: locale === 'vi' ? 'Ảnh minh họa' : 'Sample slot',
 })[key];
 ---
-<div class="wc" data-works-carousel data-sample-label={label('sample')}>
+<div class="wc" data-works-carousel data-sample-label={label('sample')} data-works-sample={items.length > 0 && items.every((i) => i.sample) ? '' : undefined}>
+  <p class="wc__soon">{locale === 'vi' ? 'Các tác phẩm chọn lọc đang được hoàn thiện. Trong lúc chờ, xem toàn bộ trên Linktree hoặc nhắn trực tiếp cho Jiro.' : 'Selected works are being finished. Until then, see everything on Linktree or message Jiro directly.'}</p>
   <div class="wc__tabs" data-wc-tabs role="tablist" hidden></div>
   <p class="wc__empty" data-wc-empty hidden>{locale === 'vi' ? 'Bộ sưu tập này chưa có tác phẩm.' : 'No works in this collection yet.'}</p>
   <div class="wc__stage" data-wc-stage tabindex="0" aria-roledescription="carousel" aria-label={locale === 'vi' ? 'Tác phẩm nổi bật' : 'Selected works'}>

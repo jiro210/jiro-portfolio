@@ -34,6 +34,7 @@ export function renderWorks(items: WorkItem[] | null, collections?: Collection[]
   const root = document.querySelector<HTMLElement>('[data-works-carousel]');
   const stage = root?.querySelector<HTMLElement>('[data-wc-stage]');
   if (!root || !stage) return;
+  root.removeAttribute('data-works-sample');
   buildTabs(root);
   const shown = all.flatMap((item, index) => item && !item.collections?.includes(GALLERY_COLLECTION_ID)
     && (active === 'all' || item.collections?.includes(active)) ? [{ item, index }] : []).slice(0, 24);

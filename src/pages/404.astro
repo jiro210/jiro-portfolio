@@ -1,0 +1,22 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+<BaseLayout title="Not found · Jiro" currentPath="/404">
+  <section class="route-chapter section frame not-found" aria-labelledby="nf-h">
+    <p class="not-found__code">404</p>
+    <h1 id="nf-h">Lost in the dark.</h1>
+    <p class="not-found__text">This page drifted past the event horizon. Head back to the work.</p>
+    <div class="not-found__actions">
+      <a class="button" href="/">Home <span aria-hidden="true">→</span></a>
+      <a class="button" href="/work">Work</a>
+      <a class="button" href="/contact">Contact</a>
+    </div>
+  </section>
+</BaseLayout>
+<style>
+  .not-found { min-height: 70vh; display: grid; align-content: center; gap: 14px; }
+  .not-found__code { margin: 0; font: 500 14px/1 var(--mono, ui-monospace, monospace); letter-spacing: .3em; color: #b69a82; }
+  .not-found h1 { margin: 0; font-family: var(--display); font-size: clamp(44px, 8vw, 96px); font-weight: 400; line-height: 1; }
+  .not-found__text { margin: 0; max-width: 480px; color: #c9c4cf; font-size: 17px; line-height: 1.6; }
+  .not-found__actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px; }
+</style>

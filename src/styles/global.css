@@ -3,7 +3,7 @@
   color-scheme: dark; --canvas:#08080b; --surface:#111116; --surface-raised:#1a1920;
   --ink:#f0edf2; --muted:#c9c4cf; --line:rgb(226 218 234 / 18%);
   --accent:#d4c9dc; --accent-soft:#a58eaf; --warm:#e5d8cf;
-  --serif:"Iowan Old Style","Palatino Linotype","Book Antiqua",Georgia,serif;
+  --serif:"Instrument Serif","Cormorant Garamond",Georgia,serif;
   --sans:"Arial Nova",Arial,sans-serif; --frame:min(1440px,calc(100vw - 96px));
 }
 *{box-sizing:border-box}
