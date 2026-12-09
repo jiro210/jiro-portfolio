@@ -27,6 +27,7 @@ const localeHref = localizedPath(pagePath, locale === 'vi' ? 'en' : 'vi');
 const route = pagePath.replace(/^\/vi(?=\/|$)/, '').replace(/\/$/, '');
 const orbit = ['/skills', '/gallery', '/contact'].includes(route) ? route.slice(1) : route === '/hire' ? 'skills' : route === '/models' ? 'models' : route === '/work' ? 'work' : route.startsWith('/work/') ? 'project' : 'hero';
 const navItems = [
+  { label: locale === 'vi' ? 'Tác phẩm' : 'Work', href: '/#selected-work' },
   { label: locale === 'vi' ? 'Mô hình 3D' : 'Models', href: '/models' },
   { label: locale === 'vi' ? 'Giới thiệu' : 'About', href: '/#character' },
   { label: 'Hire', href: '/hire' },

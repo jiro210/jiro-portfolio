@@ -82,15 +82,15 @@ export class ModelViewer {
     this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.05;
+    this.renderer.toneMappingExposure = 0.9;
     this.renderer.domElement.className = 'vm-canvas';
     host.appendChild(this.renderer.domElement);
 
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    this.scene.environmentIntensity = 0.85;
-    const key = new THREE.DirectionalLight('#ffffff', 1.6); key.position.set(3, 5, 4); this.scene.add(key);
-    const rim = new THREE.DirectionalLight('#9fc8ff', 1.1); rim.position.set(-4, 2, -3); this.scene.add(rim);
+    this.scene.environmentIntensity = 0.5;
+    const key = new THREE.DirectionalLight('#ffffff', 1.0); key.position.set(3, 5, 4); this.scene.add(key);
+    const rim = new THREE.DirectionalLight('#9fc8ff', 0.6); rim.position.set(-4, 2, -3); this.scene.add(rim);
 
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = true; this.controls.dampingFactor = 0.08; this.controls.zoomToCursor = true;
@@ -279,7 +279,11 @@ export class ModelViewer {
     const box = new THREE.Box3().setFromObject(this.root!);
     const size = box.getSize(new THREE.Vector3()); const center = box.getCenter(new THREE.Vector3());
     const max = Math.max(size.x, size.y, size.z) || 1; this.extent = max;
-    const dist = (max / 2) / Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) * 1.55;
+    // fit the whole bounding sphere in view for BOTH axes, so tall phone panels don't crop the sides
+    const vFov = THREE.MathUtils.degToRad(this.camera.fov / 2);
+    const hFov = Math.atan(Math.tan(vFov) * Math.max(0.3, this.camera.aspect));
+    const radius = size.length() / 2 || max / 2;
+    const dist = (radius / Math.sin(Math.min(vFov, hFov))) * (this.camera.aspect < 1 ? 1.35 : 1.12);
     this.camera.near = max / 500; this.camera.far = max * 200; this.camera.updateProjectionMatrix();
     this.home.target.copy(center);
     this.home.pos.set(center.x + dist * 0.42, center.y + max * 0.08, center.z + dist * 0.92);

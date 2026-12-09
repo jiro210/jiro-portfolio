@@ -90,3 +90,15 @@
 .vm-page .section-heading p{color:#c4bec9}
 .vm-open .chat{display:none}
 .vm-open .cursor{z-index:70}
+
+/* Viewer open: nothing from the page may draw on top of it. */
+.vm-modal { z-index: 120; }
+.vm-open :is(.site-header, .page-dots, .to-first, .motion-toggle, .music-toggle) { visibility: hidden; }
+.vm-toast { z-index: 130; }
+
+@media (max-width:900px){
+  .vm-modes{flex-wrap:nowrap;overflow-x:auto;right:68px;max-width:none;scrollbar-width:none}
+  .vm-modes::-webkit-scrollbar{display:none}
+  .vm-modes button{flex:0 0 auto;white-space:nowrap}
+  .vm-channel{top:62px}
+}

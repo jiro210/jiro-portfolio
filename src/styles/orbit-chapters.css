@@ -70,8 +70,11 @@ html[data-orbit="gallery"] body { display: flex; flex-direction: column; }
 }
 #selected-work, #services { position: relative; z-index: 4; }
 #services { padding-top: clamp(132px, 20svh, 186px); gap: clamp(12px, 2svh, 18px); }
-#services .section-heading { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr); align-items: end; gap: 12px; }
-#services .pricing-heading-copy { grid-column: 2; }
+#services .section-heading { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; align-items: center; gap: 22px; text-align: center; }
+#services .pricing-heading-copy { grid-column: 1; }
+#services .section-heading > .button { grid-column: 1; justify-self: center; width: auto; margin: 0 auto; }
+/* the page keeps 150px free on the left for the side rail: pull the block back so it is centred on the screen */
+@media (min-width: 1101px) { #services .section-heading { margin-left: -150px; width: calc(100% + 150px); } }
 #services .pricing-heading-copy p { margin-bottom: 0; }
 #services .pricing-heading-quote { justify-self: end; align-self: end; }
 @media (max-width: 940px) {
@@ -330,3 +333,18 @@ html[data-orbit="project"] .site-footer { position: relative; z-index: 1; }
 .nav-pill a { position: relative; z-index: 2; transition: color .2s ease; transform: none; will-change: auto; }
 .nav-pill a:hover { transform: none; }
 .site-header { isolation: isolate; z-index: 80; }
+
+
+/* About on phones: View CV / View Portfolio sit above the picture, text stays at the bottom. */
+@media (max-width: 899px) {
+  .scene-chapter--character .full-body-section__frame { display: grid; grid-template-rows: auto auto 1fr auto auto auto; grid-template-columns: minmax(0, 1fr); }
+  .scene-chapter--character .full-body-section__copy { display: contents; }
+  .scene-chapter--character .full-body-section__copy > :not(.about-docs) { grid-column: 1; max-width: min(440px, 88%); align-self: end; }
+  .scene-chapter--character .full-body-section__copy > .eyebrow { grid-row: 4; }
+  .scene-chapter--character .full-body-section__copy > h2 { grid-row: 5; }
+  .scene-chapter--character .full-body-section__copy > p { grid-row: 6; }
+  .scene-chapter--character .about-docs { grid-column: 1; grid-row: 2; align-self: start; margin: max(0px, calc(40svh - 100px)) 0 0; position: relative; z-index: 4; }
+}
+
+/* Nothing may widen the page sideways (it made phones zoom out and shifted the 3D viewer). */
+html { overflow-x: clip; max-width: 100%; }
