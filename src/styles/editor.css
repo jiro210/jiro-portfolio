@@ -182,3 +182,24 @@ html.ed-modal { overscroll-behavior: none; }
 .ed-packed { display: grid; gap: 5px; padding-left: 8px; border-left: 2px solid #3a2f55; }
 .ed-chanrow { display: grid; grid-template-columns: 22px 1fr; gap: 6px; align-items: center; font-size: 12px; }
 .ed-chan__r { color: #ff6b81; } .ed-chan__g { color: #7dff9f; } .ed-chan__b { color: #7fb6ff; }
+
+/* ── Control-room look: same champagne accent and hairlines as the site ── */
+.ed-bar, .ed-side { --ed-accent: #b69a82; font-family: "Inter Variable", system-ui, sans-serif; }
+.ed-chip.is-on { background: rgb(182 154 130 / 16%); border-color: var(--ed-accent, #b69a82); color: #f4ede6; }
+.ed-chip:hover, .ed-btn:hover, .ed-mini:hover { border-color: #b69a82; background: #241d1b; }
+.ed-btn.is-primary { background: #b69a82; border-color: #d3bda8; color: #14100d; }
+.ed-bar__logo { letter-spacing: .14em; text-transform: uppercase; font-size: 12px; color: #b69a82; }
+.ed-index__group > summary { font: 600 12px/1 ui-monospace, monospace; letter-spacing: .12em; text-transform: uppercase; color: #b69a82; }
+.ed-ready { margin: 10px 0 12px; padding: 10px 12px; border: 1px solid #3a2f29; border-radius: 12px; background: rgb(182 154 130 / 7%); }
+.ed-ready > summary { display: flex; justify-content: space-between; align-items: center; cursor: pointer; font-size: 13px; list-style: none; }
+.ed-ready__count { font: 600 12px ui-monospace, monospace; color: #b69a82; }
+.ed-ready__bar { height: 3px; margin: 8px 0 6px; background: #2a2320; border-radius: 3px; overflow: hidden; }
+.ed-ready__bar i { display: block; height: 100%; background: #b69a82; }
+.ed-ready__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.ed-ready__list li { display: grid; grid-template-columns: 18px 1fr auto; gap: 8px; align-items: center; font-size: 12px; }
+.ed-ready__text { display: grid; gap: 1px; }
+.ed-ready__text small { color: #9d928a; font-size: 12px; }
+.ed-ready li.is-ok .ed-ready__mark { color: #8fbf9f; }
+.ed-ready li.is-todo .ed-ready__mark { color: #b69a82; }
+/* the panel must not hide the site's own header buttons */
+html.is-editing:not(.ed-collapsed) .site-header { padding-right: 372px; }

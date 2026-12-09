@@ -169,7 +169,7 @@ export const isDesktop = () => window.innerWidth >= 900;
 /** The part of the layout that applies to this screen: the main fields on desktop, `mobile` on phones. */
 export const geoOf = (l: Layout): Geo => (isDesktop() ? l : l.mobile);
 export const SECTIONS: { id: string; label: string }[] = [
-  { id: 'hero', label: 'Home' }, { id: 'works', label: 'Works' }, { id: 'services', label: 'Pricing' }, { id: 'character', label: 'About' }, { id: 'contact', label: 'Contact' },
+  { id: 'hero', label: 'Home' }, { id: 'works', label: 'Works' }, { id: 'services', label: 'Services' }, { id: 'character', label: 'About' }, { id: 'contact', label: 'Contact' },
 ];
 export const defaultFx = (): Fx => ({ enter: 'none', exit: 'none', edge: 40, shape: 'classic', duration: 820, distance: 72 });
 export const emptyLayout = (): Layout => ({

@@ -15,6 +15,7 @@ import { galleryPanel, moveGalleryTile } from './panel-gallery';
 import { resizeGalleryWithKey, startGalleryResize } from './gallery-resize';
 import { breakdownPanel, pickPrice, pickSkill, pickWork, pricingPanel, skillsPanel, spacePanel, worksPanel } from './panel-content';
 import { mountInbox } from './inbox';
+import { readinessCard, readinessItems } from './panel-ready';
 import { readPricingFromDom } from '../scripts/pricing-render';
 import { readWorksFromDom } from '../scripts/works-render';
 import type { Ctx } from './ctx';
@@ -413,21 +414,31 @@ export async function startEditor(rt: LayoutRuntime) {
         index.append(el('details', { class: 'ed-index__group', open: expanded },
           el('summary', { text: title }), el('div', { class: 'ed-list' }, ...children)));
       };
-      group('Media and content', [
-        ...(route === '/' ? [button('Works', () => select({ kind: 'work', index: 0 }))] : []),
-        route === '/gallery' ? button('Gallery', selectGallery) : el('a', { class: 'ed-btn', href: editPage('/gallery'), text: 'Gallery' }),
-        route === '/models' ? button('3D Models', () => select({ kind: 'models' })) : el('a', { class: 'ed-btn', href: editPage('/models'), text: '3D Models' }),
-        button('Skills and tools', () => select({ kind: 'skills' })),
+      index.append(readinessCard(readinessItems(layout, {
+        works: () => { goTo('/', 'selected-work'); select({ kind: 'work', index: 0 }); },
+        process: () => { goTo('/', 'process'); select({ kind: 'breakdown' }); },
+        hero: () => { goTo('/', 'hero'); select({ kind: 'char' }); },
+        about: () => goTo('/', 'character'),
+      })));
+      group('What visitors see', [
         ...(route === '/' ? [
           button('Hero character and 2D rig', () => { goTo('/', 'hero'); select({ kind: 'char' }); }),
-          button('Process slider', () => { goTo('/', 'process'); select({ kind: 'breakdown' }); }),
-          button('Services & pricing', () => select({ kind: 'price', index: 0 })),
+          button('Works', () => select({ kind: 'work', index: 0 })),
         ] : []),
-        button('Space background', () => select({ kind: 'space' })),
+        button('Skills and tools', () => select({ kind: 'skills' })),
       ], true);
+      group('Media', [
+        route === '/gallery' ? button('Gallery', selectGallery) : el('a', { class: 'ed-btn', href: editPage('/gallery'), text: 'Gallery' }),
+        route === '/models' ? button('3D Models', () => select({ kind: 'models' })) : el('a', { class: 'ed-btn', href: editPage('/models'), text: '3D Models' }),
+        ...(route === '/' ? [button('Process slider', () => { goTo('/', 'process'); select({ kind: 'breakdown' }); })] : []),
+      ], true);
+      group('Settings', [
+        button('Space background', () => select({ kind: 'space' })),
+        button('Background music', () => { setCollapsed(false); select({ kind: 'audio' }); }),
+      ]);
       const labels: Record<string, string> = {
-        hero: 'Home · Hero', works: 'Home · Works', services: 'Home · Pricing', about: 'Home · About',
-        skills: 'Skills · Copy', illustration: 'Gallery · Copy', contact: 'Contact · Copy',
+        hero: 'Text · Hero', works: 'Text · Works', services: 'Text · Hire teaser', about: 'Text · About',
+        skills: 'Text · Skills', illustration: 'Text · Gallery', contact: 'Text · Contact',
       };
       for (const [prefix, title] of Object.entries(labels)) {
         group(title, all.filter((node) => node.dataset.edit?.split('.')[0] === prefix).map((node) =>
