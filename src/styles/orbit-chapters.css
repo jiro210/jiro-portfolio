@@ -355,3 +355,9 @@ html { overflow-x: clip; max-width: 100%; }
   .hero-cta { max-width: calc(100% - 84px); }
 }
 .route-chapter .eyebrow + h1, .route-chapter .eyebrow + h2 { margin-top: 14px; }
+
+/* "View 3D Models" button: centred under the About copy, clear of the page dots, readable on any background. */
+.chapter-exit { justify-content: center; padding-right: 44px; }
+.chapter-exit .button { min-width: 220px; justify-content: center; background: var(--card-solid); border-color: var(--accent); color: #f0edf2; font-size: 15px; }
+.chapter-exit .button:hover, .chapter-exit .button:focus-visible { background: var(--accent); color: #0a0a0d; }
+@media (max-width: 899px) { .chapter-exit { padding-right: 36px; padding-block: 28px 72px; } }

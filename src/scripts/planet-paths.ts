@@ -36,7 +36,10 @@ export function planPlanetArcs(from: Layout, to: Layout) {
     return [-1.9, -1.24, -.65, .65, 1.24, 1.9].map((amount) => {
       const arc = { from: a, to: b, normal, bend: amount * scale };
       const samples = Array.from({ length: 45 }, (_, i) => sample(arc, i / 44));
-      return { arc, samples, penalty: Math.abs(amount) * .028 * scale };
+      // Planets travel like an orbit: the sweep bows outward, away from the middle of the frame, so every tab change turns the same way.
+      const midX = (a.x + b.x) / 2 + amount * scale * normal.x * .5, midY = (a.y + b.y) / 2 + amount * scale * normal.y * .5;
+      const inward = Math.hypot(midX, midY) < Math.hypot((a.x + b.x) / 2, (a.y + b.y) / 2) ? .06 : 0;
+      return { arc, samples, penalty: Math.abs(amount) * .028 * scale + inward * scale };
     });
   });
   let score = -Infinity;
