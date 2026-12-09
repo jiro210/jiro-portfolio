@@ -348,3 +348,10 @@ html[data-orbit="project"] .site-footer { position: relative; z-index: 1; }
 
 /* Nothing may widen the page sideways (it made phones zoom out and shifted the 3D viewer). */
 html { overflow-x: clip; max-width: 100%; }
+
+/* Phones: Hire button keeps its natural size and stays clear of the floating chat buttons. */
+@media (max-width: 600px) {
+  .hero-cta .button { flex: 0 1 auto; min-width: 180px; }
+  .hero-cta { max-width: calc(100% - 84px); }
+}
+.route-chapter .eyebrow + h1, .route-chapter .eyebrow + h2 { margin-top: 14px; }
