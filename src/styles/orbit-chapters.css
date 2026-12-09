@@ -325,3 +325,8 @@ html[data-orbit="project"] .site-footer { position: relative; z-index: 1; }
 .character-stage__moon { opacity: .45; }
 @media (max-width: 899px) { .to-first { left: 16px; bottom: 22px; } }
 .route-chapter h1 + p, .route-chapter h2 + p { margin-top: 16px; }
+
+/* Menu tabs: steady hit area, no layout shift or transform jitter on hover. */
+.nav-pill a { position: relative; z-index: 2; transition: color .2s ease; transform: none; will-change: auto; }
+.nav-pill a:hover { transform: none; }
+.site-header { isolation: isolate; z-index: 80; }

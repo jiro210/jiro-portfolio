@@ -39,7 +39,7 @@ const steps = vi
         <h2>{vi ? 'Tác phẩm tâm đắc' : 'Favorite works'}</h2>
         <div class="hire-picks">
           {picks.map((p) => (
-            <a class="hire-pick" href={href(`/work/${p.slug ?? ''}`)}>
+            <a class="hire-pick" href={href('/models')}>
               {p.coverUrl && <img src={p.coverUrl} alt={p.title} loading="lazy" />}
               <b>{p.title}</b>{p.summary && <span>{p.summary}</span>}
             </a>

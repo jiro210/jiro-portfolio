@@ -112,7 +112,7 @@ export function mountBlackHole(canvas: HTMLCanvasElement) {
   const radiusUniform = uniform('uR0'), timeUniform = uniform('uTime'), hoverUniform = uniform('uHover'), pulseUniform = uniform('uPulse');
   let dpr = 1, width = 1, height = 1, radius = 100;
   let left = 0, top = 0;
-  let mouseX = -1000, mouseY = -1000, hover = 0;
+  let mouseX = -1000, mouseY = -1000, hover = 0, overChrome = false;
   let touchUntil = 0;
   let visible = true, elapsed = 0, lastFrame = 0;
   const colors = ['#b9eaff', '#ba96ff', '#f9c2ff', '#ffdaca'];
@@ -177,7 +177,7 @@ export function mountBlackHole(canvas: HTMLCanvasElement) {
     }
     const pulse = reduced ? 0 : gravityFlare(now);
     const distance = Math.hypot(mouseX - width / 2, mouseY + radius * .23);
-    hover = reduced ? 0 : hover + (Math.max(0, 1 - distance / (radius * 3)) - hover) * .13;
+    hover = reduced ? 0 : hover + ((overChrome ? 0 : Math.max(0, 1 - distance / (radius * 3))) - hover) * (overChrome ? .3 : .13);
     if (gl && usable) {
       gl.uniform2f(resolution, canvas.width, canvas.height);
       gl.uniform2f(center, width * dpr / 2, (window.location.search.includes('stage=1') ? radius * .55 : -radius * .23) * dpr);
@@ -223,8 +223,10 @@ export function mountBlackHole(canvas: HTMLCanvasElement) {
   addEventListener('pointermove', (event) => {
     if (event.pointerType === 'touch') return;
     mouseX = event.clientX - left; mouseY = event.clientY - top;
+    // Over the menu the hole stays calm: no pull, ripple or brightening while the visitor is aiming at a tab.
+    overChrome = event.target instanceof Element && !!event.target.closest('.site-header, .nav, .nav-pill, .nav-tools, .page-dots, .chat');
   }, { passive: true });
-  document.addEventListener('pointerleave', () => { mouseX = mouseY = -1000; });
+  document.addEventListener('pointerleave', () => { mouseX = mouseY = -1000; overChrome = false; });
   addEventListener('resize', resize, { passive: true });
   document.addEventListener('visibilitychange', kick);
   onCosmicMotionChange(kick);

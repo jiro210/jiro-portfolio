@@ -18,7 +18,7 @@ if (!editing) {
     location.replace((root.lang === 'vi' ? '/vi/' : '/') + route + '/');
   }
 
-  const chain = ['/', '/work', '/models', '/hire', '/contact'];
+  const chain = ['/', '/models', '/hire', '/contact'];
   addEventListener('keydown', (event) => {
     if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;

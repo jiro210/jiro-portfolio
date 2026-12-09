@@ -1,7 +1,9 @@
 {
-  "rewrites": [
-    { "source": "/work/:slug", "destination": "/work/view/" },
-    { "source": "/vi/work/:slug", "destination": "/vi/work/view/" }
+  "redirects": [
+    { "source": "/work", "destination": "/models", "permanent": true },
+    { "source": "/work/:slug*", "destination": "/models", "permanent": true },
+    { "source": "/vi/work", "destination": "/vi/models", "permanent": true },
+    { "source": "/vi/work/:slug*", "destination": "/vi/models", "permanent": true }
   ],
   "headers": [
     {
