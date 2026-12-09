@@ -982,3 +982,6 @@ html[data-hole-away] .blackhole { opacity: 0; }
 html:not(.is-editing) .wc[data-works-sample] .wc__stage,
 html:not(.is-editing) .wc[data-works-sample] .wc__controls { display: none; }
 html:not(.is-editing) .wc[data-works-sample] .wc__soon { display: block; }
+
+/* Contact: keep the form clear of the floating chat buttons. */
+@media (min-width: 900px) { .contact-form { margin-right: 72px; } }

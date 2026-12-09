@@ -12,7 +12,7 @@ precision highp float;
 #else
 precision mediump float;
 #endif
-uniform vec2 uRes; uniform vec2 uHC; uniform vec2 uMouse; uniform float uR0; uniform float uTime; uniform float uHover; uniform float uPulse;
+uniform vec2 uRes; uniform vec2 uHC; uniform vec2 uMouse; uniform float uR0; uniform float uTime; uniform float uHover; uniform float uPulse; uniform float uIris;
 float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 4093.472); }
 float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
@@ -43,6 +43,16 @@ void main(){
   col += vec3(0.42, 0.12, 0.95) * exp(-pow(length(q - vec2(0.0, 0.55)) * 1.5, 2.0)) * step(r, 1.0) * 0.5;   // the violet "eye" inside
   float dark = smoothstep(0.72, 0.96, r);                              // the middle stays almost black
   col *= mix(0.12, 1.0, dark);
+  if (uIris > 0.5) {
+    // Prototype (?stage=1): the hole becomes an eye. A champagne iris with radial fibres, a pupil that follows the pointer.
+    vec2 pc = q - clamp(m, vec2(-1.0), vec2(1.0)) * 0.12 * uHover;
+    float pr = length(pc), pa = atan(pc.y, pc.x);
+    float fibre = 0.55 + 0.45 * sin(pa * 46.0 + fbm(vec2(pa * 3.0, pr * 4.0)) * 4.0);
+    float ring = smoothstep(0.62, 0.55, pr) * smoothstep(0.16, 0.30, pr);
+    vec3 champ = vec3(0.71, 0.60, 0.51);
+    col = col * 0.55 + champ * ring * fibre * 0.55 * step(r, 1.0);
+    col *= 1.0 - 0.9 * smoothstep(0.2, 0.12, pr) * step(r, 1.0);
+  }
   // A narrow disk curves down into the lower rim, with glow spread along the horizon.
   float plane = q.y - (0.26 + 0.85 * exp(-q.x * q.x * 1.65) + 0.06 * wake * sin(q.x * 3.6 - uTime * 0.95));
   float sweep = exp(-abs(q.x) * 0.30);
@@ -97,6 +107,7 @@ export function mountBlackHole(canvas: HTMLCanvasElement) {
   }
   const uniform = (name: string) => gl && program && usable ? gl.getUniformLocation(program, name) : null;
   const resolution = uniform('uRes'), center = uniform('uHC'), pointer = uniform('uMouse');
+  const irisUniform = uniform('uIris');
   const radiusUniform = uniform('uR0'), timeUniform = uniform('uTime'), hoverUniform = uniform('uHover'), pulseUniform = uniform('uPulse');
   let dpr = 1, width = 1, height = 1, radius = 100;
   let left = 0, top = 0;
@@ -172,6 +183,7 @@ export function mountBlackHole(canvas: HTMLCanvasElement) {
       gl.uniform2f(pointer, mouseX * dpr, mouseY * dpr);
       gl.uniform1f(radiusUniform, radius * dpr);
       gl.uniform1f(timeUniform, reduced ? 0 : elapsed);
+      gl.uniform1f(irisUniform, new URLSearchParams(window.location.search).get('stage') === '1' ? 1 : 0);
       gl.uniform1f(hoverUniform, hover);
       gl.uniform1f(pulseUniform, pulse);
       gl.clear(gl.COLOR_BUFFER_BIT);
