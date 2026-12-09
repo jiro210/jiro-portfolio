@@ -47,7 +47,8 @@ void main(){
     // Prototype (?stage=1): the hole becomes an eye. A champagne iris with radial fibres, a pupil that follows the pointer.
     vec2 pc = q - clamp(m, vec2(-1.0), vec2(1.0)) * 0.12 * uHover;
     float pr = length(pc), pa = atan(pc.y, pc.x);
-    float fibre = 0.55 + 0.45 * sin(pa * 46.0 + fbm(vec2(pa * 3.0, pr * 4.0)) * 4.0);
+    float fibre = 0.35 + 0.65 * smoothstep(0.2, 0.9, fbm(vec2(pa * 7.0, pr * 5.0)) + 0.35 * sin(pa * 30.0 + fbm(vec2(pa * 2.0, pr * 3.0)) * 6.0));
+    fibre *= 0.55 + 0.45 * smoothstep(0.62, 0.30, pr);
     float ring = smoothstep(0.62, 0.55, pr) * smoothstep(0.16, 0.30, pr);
     vec3 champ = vec3(0.71, 0.60, 0.51);
     col = col * 0.55 + champ * ring * fibre * 0.55 * step(r, 1.0);
@@ -179,7 +180,7 @@ export function mountBlackHole(canvas: HTMLCanvasElement) {
     hover = reduced ? 0 : hover + (Math.max(0, 1 - distance / (radius * 3)) - hover) * .13;
     if (gl && usable) {
       gl.uniform2f(resolution, canvas.width, canvas.height);
-      gl.uniform2f(center, width * dpr / 2, -radius * .23 * dpr);
+      gl.uniform2f(center, width * dpr / 2, (window.location.search.includes('stage=1') ? radius * .55 : -radius * .23) * dpr);
       gl.uniform2f(pointer, mouseX * dpr, mouseY * dpr);
       gl.uniform1f(radiusUniform, radius * dpr);
       gl.uniform1f(timeUniform, reduced ? 0 : elapsed);
