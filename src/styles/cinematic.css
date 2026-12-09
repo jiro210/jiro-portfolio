@@ -972,3 +972,7 @@ html[data-exhibit] .blackhole { opacity: 0; }
   .bd__labels button { padding: 0 2px; letter-spacing: .08em; }
 }
 @media (prefers-reduced-motion: reduce) { .bd__img { transition: none; } }
+
+/* Tools & skills shown inside the Hire page */
+.hire-skills { max-width: none; margin-left: 0; margin-top: 18px; }
+html[data-hole-away] .blackhole { opacity: 0; }

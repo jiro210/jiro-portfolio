@@ -3,10 +3,12 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import { localizedPath } from '../lib/localized-path';
 import { getPublishedProjects } from '../data/catalog';
 import { hire } from '../data/hire';
+import { defaultSkills } from '../lib/layout';
 
 const locale = Astro.url.pathname === '/vi' || Astro.url.pathname.startsWith('/vi/') || Astro.url.searchParams.get('lang') === 'vi' ? 'vi' : 'en';
 const vi = locale === 'vi';
 const href = (path: string) => localizedPath(path, locale);
+const skills = defaultSkills();
 const picks = (await getPublishedProjects()).slice(0, 3);
 const steps = vi
   ? [['Kể ý tưởng', 'Bạn gửi ý tưởng, mục đích sử dụng và tham khảo qua inbox.'], ['Thống nhất', 'Mình phản hồi phạm vi, thời gian và báo giá riêng cho dự án.'], ['Thực hiện & bàn giao', 'Làm theo từng giai đoạn, bạn xem và góp ý, rồi nhận file đúng định dạng.']]
@@ -48,8 +50,9 @@ const steps = vi
 
     <div class="hire-block" id="tools" data-reveal>
       <h2>{vi ? 'Công cụ & kỹ năng' : 'Tools & skills'}</h2>
-      <p>{vi ? 'Phần mềm, quy trình và trình độ chi tiết nằm ở trang Kỹ năng.' : 'Software, workflow and levels are detailed on the Skills page.'}</p>
-      <a class="button" href={href('/skills')}>{vi ? 'Xem kỹ năng' : 'See skills'} <span aria-hidden="true">→</span></a>
+      <div class="skills-grid hire-skills" data-skills-grid>
+        {skills.map((s, i) => <article class="skill-card" style={`--i:${i}`}><small class="skill-card__idx" aria-hidden="true">{String(i + 1).padStart(2, '0')}</small><div class="skill-card__top"><span class="skill-card__glyph" aria-hidden="true">{s.name.trim()[0]?.toUpperCase()}</span><div><h3>{s.name}</h3><span>{vi ? s.categoryVi ?? s.category : s.category}</span></div></div></article>)}
+      </div>
     </div>
 
     <div class="hire-block" id="channels" data-reveal>

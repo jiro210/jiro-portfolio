@@ -10,6 +10,7 @@
 .ed-banner a { color: #cbb8ff; }
 .ed-bar { position: fixed; z-index: 10000; top: 0; left: 0; right: 0; height: 52px; display: flex; align-items: center; gap: 8px; padding: 0 14px; background: rgb(12 9 18 / 94%); border-bottom: 1px solid #2c2540; backdrop-filter: blur(14px); overflow-x: auto; }
 .ed-bar__logo { color: #cbb8ff; font-size: 13px; margin-right: 6px; white-space: nowrap; }
+.ed-bar__group { display: flex; align-items: center; gap: 4px; padding-left: 8px; border-left: 1px solid #2c2540; }
 .ed-bar__pages { display: flex; gap: 4px; }
 .ed-bar__spacer { flex: 1; }
 .ed-status { color: #a99ec0; white-space: nowrap; } .ed-status.is-error { color: #ff8da1; }

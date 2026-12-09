@@ -17,7 +17,8 @@ if (el && fine) {
   let ty = y;
   let raf = 0;
   const interactive = 'a, button, [role="button"], input, textarea, select, [data-character-turntable]';
-  const protectedSurface = interactive + ', dialog, [aria-modal="true"], .ed-ui, [contenteditable]';
+  // The menu bar sits right under the black hole: the drawn cursor must never be pulled or flung there, or the click lands somewhere else.
+  const protectedSurface = interactive + ', dialog, [aria-modal="true"], .ed-ui, [contenteditable], .site-header, .nav, .nav-pill, .nav-tools, .page-dots, .chat, [role="slider"], [role="tablist"]';
   const editMode = new URLSearchParams(location.search).get('edit') === '1';
   if (editMode) el.hidden = true;
   const gravity = createGravityCursor();

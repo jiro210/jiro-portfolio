@@ -281,4 +281,19 @@ html[data-orbit="project"] .site-footer { position: relative; z-index: 1; }
 /* About: the title, text and CV / Portfolio buttons sit on the vertical middle of the screen (desktop and tablet) */
 @media (min-width: 761px) {
   .scene-chapter--character .full-body-section__copy { top: 0; height: 100svh; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; }
+  /* "About me." stays on one line instead of leaving a lonely "Me." underneath */
+  .scene-chapter--character .full-body-section__copy h2,
+  html:lang(vi) .scene-chapter--character .full-body-section__copy h2 { font-size: clamp(52px, 5.6vw, 88px); white-space: nowrap; }
+}
+
+/* About: the picture / video / 3D model on the right mirrors the text on the left:
+   same distance from the page edge (the text starts 182px in, or at the centred 1210px column on wide screens)
+   and the same vertical middle, so the two halves look balanced at any window size. */
+@media (min-width: 900px) {
+  .character-stage[data-character-section="character"] {
+    --about-edge: max(182px, calc((100vw - 1210px) / 2));
+  }
+  .character-stage[data-character-section="character"] :is(.character-stage__portrait, .character-stage__model, .character-stage__set, .character-stage__video) {
+    top: 50%; right: var(--about-edge); left: auto;
+  }
 }
