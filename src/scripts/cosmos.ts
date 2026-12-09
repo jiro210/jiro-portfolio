@@ -17,6 +17,7 @@ import { bindPlanetDrag } from './planet-drag';
 import { createGravityLens } from './gravity-lens';
 import { isCosmicMotionReduced } from './cosmic-motion';
 import { quality } from './quality';
+import { subscribe } from './clock';
 
 export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void> {
   let reduced = isCosmicMotionReduced();
@@ -724,16 +725,11 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
 
   let flow = 0;
   let activeTime = 0;
-  let raf = 0;
   let acc = 0;
-  let lastRender = -Infinity;
-  const frame = (now: number) => {
-    raf = requestAnimationFrame(frame);
-    const interval = isCosmicMotionReduced() ? 128 : perfLevel() >= 2 ? 56 : weak ? 39 : 32;
-    const sinceRender = now - lastRender;
-    if (sinceRender < interval - 1.5) return;
-    const dt = Math.min(sinceRender / 1000, .05);
-    lastRender = now;
+  // Paced by the shared clock (the same one that drives the black hole), so sky and hole always share a frame.
+  const interval = () => isCosmicMotionReduced() ? 128 : perfLevel() >= 2 ? 56 : weak ? 39 : 32;
+  const frame = (now: number, since: number) => {
+    const dt = Math.min(since / 1000, .05);
     const oldReduction = reduced;
     reduced = isCosmicMotionReduced();
     if (reduced !== oldReduction) {
@@ -806,25 +802,15 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
     renderer.render(scene, camera);
     if (warped) lens?.finish(renderer);
   };
-  const onVisibility = () => {
-    if (document.hidden) {
-      cancelAnimationFrame(raf);
-      raf = 0;
-    } else if (!raf) {
-      lastRender = -Infinity;
-      raf = requestAnimationFrame(frame);
-    }
-  };
-  document.addEventListener('visibilitychange', onVisibility);
   const stopPerf = onPerfChange((level) => {
     renderer.setPixelRatio(Math.min(baseDpr, level >= 2 ? .6 : .75));
     window.dispatchEvent(new Event('resize'));
   });
-  raf = requestAnimationFrame(frame);
+  const clock = subscribe(frame, interval);
   canvas.classList.add('is-ready');
 
   return () => {
-    cancelAnimationFrame(raf);
+    clock.dispose();
     window.clearTimeout(decorTimer);
     window.removeEventListener('resize', resize);
     window.removeEventListener('pointermove', onMove);
@@ -833,7 +819,6 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
     removeEventListener('portfolio:chapter', changeOrbit);
     stopPlanetDrag?.();
     lens?.dispose();
-    document.removeEventListener('visibilitychange', onVisibility);
     stopPerf();
     renderer.dispose();
   };

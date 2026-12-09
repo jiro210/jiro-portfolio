@@ -4,6 +4,8 @@
  *      level 1 → lower pixel ratio, level 2 → slower frame pacing and no black-hole particles.
  *  - Keeps the page usable when the browser drops a WebGL context (low memory, many tabs).
  */
+import { subscribe } from './clock';
+
 const root = document.documentElement;
 const listeners = new Set<(level: number) => void>();
 let level = 0;
@@ -21,13 +23,13 @@ function setLevel(next: number) {
   listeners.forEach((fn) => { try { fn(level); } catch { /* a scene failed to adapt; keep the others running */ } });
 }
 
-// Frame-rate probe: its own requestAnimationFrame loop, independent of the scenes' own throttling.
+// Frame-rate probe: subscribes to the shared clock at interval 0 (every real frame), so it sees the true frame rate
+// even though the scenes themselves are throttled.
 let ema = 16.7;
 let last = 0;
 let warmUntil = 0;
 let slowSince = 0;
 function probe(now: number) {
-  requestAnimationFrame(probe);
   if (document.hidden || !last || now - last > 2500) { last = now; warmUntil = Math.max(warmUntil, now + 3000); slowSince = 0; return; }   // tab was hidden / suspended
   ema += (Math.min(now - last, 400) - ema) * 0.06;
   last = now;
@@ -37,7 +39,7 @@ function probe(now: number) {
     if (now - slowSince > 3500) { setLevel(level + 1); slowSince = 0; ema = 16.7; warmUntil = now + 3000; }
   } else slowSince = 0;
 }
-if (!matchMedia('(prefers-reduced-motion: reduce)').matches) requestAnimationFrame(probe);
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches) subscribe(probe, 0);
 
 /** Hides a canvas when its WebGL context is lost and shows it again when the browser restores it. */
 export function watchContext(canvas: HTMLCanvasElement, rebuildOnRestore = false) {

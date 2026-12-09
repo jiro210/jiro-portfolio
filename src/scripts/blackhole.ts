@@ -3,6 +3,7 @@ import { onPerfChange, perfLevel, watchContext } from './perf';
 import { flareGravityWell, gravityFlare, setGravityWell } from './gravity-well';
 import { isCosmicMotionReduced, onCosmicMotionChange } from './cosmic-motion';
 import { quality } from './quality';
+import { subscribe } from './clock';
 
 const VERT = 'attribute vec2 a; void main(){ gl_Position = vec4(a, 0.0, 1.0); }';
 const FRAG = /* glsl */ `
@@ -101,7 +102,7 @@ export function mountBlackHole(canvas: HTMLCanvasElement) {
   let left = 0, top = 0;
   let mouseX = -1000, mouseY = -1000, hover = 0;
   let touchUntil = 0;
-  let visible = true, raf = 0, elapsed = 0, lastFrame = 0;
+  let visible = true, elapsed = 0, lastFrame = 0;
   const colors = ['#b9eaff', '#ba96ff', '#f9c2ff', '#ffdaca'];
   const glows = colors.map((color) => {
     const sprite = document.createElement('canvas');
@@ -151,14 +152,10 @@ export function mountBlackHole(canvas: HTMLCanvasElement) {
     }
     ctx.globalAlpha = 1;
   };
-  function frame(now: number) {
-    raf = 0;
-    if (!visible || document.hidden) return;
+  // The shared clock throttles us (50 ms when the device struggles, 30 ms otherwise); we sleep when hidden or off screen.
+  const clock = subscribe((now) => {
+    if (!visible || document.hidden) { clock.sleep(); return; }
     const reduced = isCosmicMotionReduced();
-    if (!reduced && lastFrame && now - lastFrame < (perfLevel() >= 1 ? 50 : 30)) {
-      raf = requestAnimationFrame(frame);
-      return;
-    }
     const dt = lastFrame ? Math.min(.05, (now - lastFrame) / 1000) : 0;
     elapsed += dt;
     lastFrame = now;
@@ -181,9 +178,9 @@ export function mountBlackHole(canvas: HTMLCanvasElement) {
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
     if (!particlesOff) drawParticles(dt, pulse);
-    if (!reduced) raf = requestAnimationFrame(frame);
-  }
-  const kick = () => { if (!raf && visible && !document.hidden) { lastFrame = 0; raf = requestAnimationFrame(frame); } };
+    if (reduced) clock.sleep();   // one still frame is enough
+  }, () => (perfLevel() >= 1 ? 50 : 30), false);
+  const kick = () => { if (visible && !document.hidden) { lastFrame = 0; clock.wake(); } };
   const resize = () => {
     const bounds = canvas.getBoundingClientRect();
     left = bounds.left; top = bounds.top;
