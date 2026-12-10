@@ -343,7 +343,7 @@ html[data-orbit="project"] .site-footer { position: relative; z-index: 1; }
   .scene-chapter--character .full-body-section__copy > .eyebrow { grid-row: 4; }
   .scene-chapter--character .full-body-section__copy > h2 { grid-row: 5; }
   .scene-chapter--character .full-body-section__copy > p { grid-row: 6; }
-  .scene-chapter--character .about-docs { grid-column: 1; grid-row: 2; align-self: start; margin: max(0px, calc(40svh - 100px)) 0 0; position: relative; z-index: 4; }
+  .scene-chapter--character .about-docs { grid-column: 1; grid-row: 2; align-self: start; margin: 76px 0 0; position: relative; z-index: 4; }
 }
 
 /* Nothing may widen the page sideways (it made phones zoom out and shifted the 3D viewer). */
@@ -361,3 +361,15 @@ html { overflow-x: clip; max-width: 100%; }
 .chapter-exit .button { min-width: 220px; justify-content: center; background: var(--card-solid); border-color: var(--accent); color: #f0edf2; font-size: 15px; }
 .chapter-exit .button:hover, .chapter-exit .button:focus-visible { background: var(--accent); color: #0a0a0d; }
 @media (max-width: 899px) { .chapter-exit { padding-right: 36px; padding-block: 28px 72px; } }
+
+/* About on phones: picture/video sits in the middle of the screen, CV / Portfolio stay at the top, text at the bottom. */
+@media (max-width: 899px) {
+  .character-stage[data-character-section="character"] .character-stage__portrait,
+  .character-stage[data-character-section="character"] .character-stage__model {
+    top: 24svh; bottom: auto; left: 8vw; right: auto; width: 84vw; height: 48svh;
+  }
+}
+/* Softer arrival: the stage eases its opacity instead of following every scroll step. */
+[data-stage-scroll] { transition: opacity .38s cubic-bezier(.22, .7, .2, 1); }
+.character-stage__portrait, .character-stage__model { transition-property: opacity, transform, filter, top, left, right, width, height; transition-duration: .7s; transition-timing-function: cubic-bezier(.22, .7, .2, 1); }
+@media (prefers-reduced-motion: reduce) { [data-stage-scroll], .character-stage__portrait, .character-stage__model { transition: none; } }
