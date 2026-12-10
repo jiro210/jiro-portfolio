@@ -14,10 +14,12 @@ export type SolarScene = Record<BodyId, Spot>;
 /** Where each body sits on each page. */
 export const SCENES: Record<string, SolarScene> = {
   hero: { moon: { x: -0.78, y: -0.58, r: 0.098, depth: .70 }, earth: { x: .37, y: -1.96, r: .88, depth: .16 }, jupiter: { x: .82, y: .52, r: .065, depth: .85 } },
-  skills: { moon: { x: .78, y: .57, r: .073, depth: .80 }, earth: { x: .88, y: -.72, r: .11, depth: .69 }, jupiter: { x: -.99, y: -.12, r: .38, depth: .14 } },
+  // Tabs rotate the planets in a fixed cycle (Home → Models → Hire → Contact): lead (big, bottom right) → lower left → upper right → lead.
+  // Home: Earth leads. Models: Jupiter. Hire: Moon. Contact: Earth again.
+  skills: { moon: { x: .84, y: -.76, r: .42, depth: .26 }, earth: { x: .86, y: .55, r: .1, depth: .7 }, jupiter: { x: -1.02, y: -.05, r: .085, depth: .8 } },
   gallery: { moon: { x: .88, y: .73, r: .07, depth: .84 }, earth: { x: -.96, y: -.74, r: .65, depth: .23 }, jupiter: { x: .85, y: -.71, r: .052, depth: .91 } },
-  models: { moon: { x: -.86, y: .7, r: .075, depth: .8 }, earth: { x: .96, y: -.8, r: .5, depth: .26 }, jupiter: { x: -.95, y: -.66, r: .06, depth: .9 } },
-  contact: { moon: { x: -.82, y: .32, r: .14, depth: .51 }, earth: { x: .51, y: -2.15, r: .91, depth: .22 }, jupiter: { x: .87, y: .62, r: .07, depth: .83 } },
+  models: { moon: { x: .88, y: .6, r: .07, depth: .8 }, earth: { x: -.9, y: -.55, r: .12, depth: .68 }, jupiter: { x: .96, y: -.8, r: .42, depth: .26 } },
+  contact: { moon: { x: -.93, y: -.5, r: .1, depth: .6 }, earth: { x: .51, y: -2.15, r: .91, depth: .22 }, jupiter: { x: .87, y: .62, r: .07, depth: .83 } },
 };
 
 const NOISE = /* glsl */ `
@@ -257,7 +259,7 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
       visitor.arc = planFlyby(destination, aspect, path.radius * 2, path.direction, path.lane);
     }
   }
-  const interactives: Partial<Record<string, BodyId>> = { skills: 'jupiter', gallery: 'earth', contact: 'moon' };
+  const interactives: Partial<Record<string, BodyId>> = { skills: 'moon', gallery: 'earth', contact: 'moon' };
   let interactive: BodyId | undefined;
   const setScene = (name: string) => {
     interactive = interactives[name];
