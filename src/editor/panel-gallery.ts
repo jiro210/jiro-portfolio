@@ -101,7 +101,7 @@ export function galleryPanel(ctx: Ctx, index: number) {
         if (hasLocks) ctx.status(t('Unlock images before changing the grid layout.', 'Mở khóa ảnh trước khi đổi bố cục.'), true);
         else if (value !== ctx.layout.galleryLayout) ctx.commit((layout) => {
           layout.galleryLayout = value;
-          layout.galleryFrames = { desktop: {}, mobile: {} };
+          for (const work of layout.works.items ?? []) if (work?.gallery) delete work.gallery.span;
         });
         ctx.rerender();
       })));

@@ -1,15 +1,26 @@
 import { GALLERY_COLLECTION_ID, type Layout, type WorkItem } from '../lib/layout';
 import { normalizeUrl } from '../lib/url';
-import { defaultGalleryFrames, galleryPageSize, type GalleryGeometry, type TileFrame } from '../lib/gallery-geometry';
+import type { TileFrame } from '../lib/gallery-geometry';
+import { cellFrame, clampSpan, defaultSpan, normalizeSpan, packGallery, type Cell, type Device, type Span } from '../lib/gallery-pack';
 
 // Keep the stored collection ID so existing published artwork stays in the Gallery.
 const isIllustration = (work: WorkItem) => (work.collections ?? []).includes(GALLERY_COLLECTION_ID);
-const pageSize = galleryPageSize;
 const vi = document.documentElement.lang === 'vi';
 let last = '';
 let previousGrid: HTMLElement | null = null;
 let page = 0;
 let category = '';
+let lastArgs: [WorkItem[] | null, Layout['galleryLayout']] | null = null;
+/** Live preview while the owner drags a corner: that picture gets this size and the others flow around it. */
+let preview: { index: number; span: Span } | null = null;
+/** After a resize the view jumps to the page where the picture ended up. */
+let follow: number | null = null;
+export function previewGallerySpan(next: { index: number; span: Span } | null, followItem = false) {
+  preview = next;
+  if (followItem && next) follow = next.index;
+  if (lastArgs) { last = ''; renderIllustrations(...lastArgs); }
+}
+export function followGalleryItem(index: number) { follow = index; }
 
 function button(text: string, label: string, action: () => void) {
   const control = document.createElement('button');
@@ -64,7 +75,8 @@ export function paintGalleryFrame(slot: HTMLElement, frame: TileFrame) {
   slot.style.height = `${frame.h * 100}%`;
 }
 
-export function renderIllustrations(works: WorkItem[] | null, layout: Layout['galleryLayout'], geometry: GalleryGeometry) {
+export function renderIllustrations(works: WorkItem[] | null, layout: Layout['galleryLayout']) {
+  lastArgs = [works, layout];
   const grid = document.querySelector<HTMLElement>('[data-gallery]');
   const pagination = document.querySelector<HTMLElement>('[data-gallery-pages]');
   const filters = document.querySelector<HTMLElement>('[data-gallery-filters]');
@@ -78,7 +90,7 @@ export function renderIllustrations(works: WorkItem[] | null, layout: Layout['ga
   }] : [])
     .filter((work) => /^https?:\/\//i.test(work.image));
   const mobile = matchMedia('(max-width: 700px)').matches;
-  const key = JSON.stringify([layout, all, geometry, mobile]);
+  const key = JSON.stringify([layout, all, mobile, preview, follow]);
   if (key === last && grid === previousGrid) return;
   if (grid !== previousGrid) { page = 0; category = ''; }
   previousGrid = grid;
@@ -107,17 +119,30 @@ export function renderIllustrations(works: WorkItem[] | null, layout: Layout['ga
 
   function render(focus = false) {
     const items = category ? all.filter((item) => item.category === category) : all;
-    const pageCount = Math.ceil(items.length / pageSize);
+    const device: Device = mobile ? 'mobile' : 'desktop';
+    // every picture has a size in grid cells; locked ones keep their pinned spot, the rest flow in order
+    const pack = packGallery(items.map((item) => {
+      const mine = preview && preview.index === item.originalIndex ? preview.span : null;
+      const base = mine ?? normalizeSpan(item.gallery?.span) ?? defaultSpan(layout, all.indexOf(item));
+      return { span: clampSpan(base, device), pin: !category && item.gallery?.locked ? item.gallery?.pin?.[device] ?? null : null };
+    }), device);
+    if (follow !== null) {
+      const at = items.findIndex((item) => item.originalIndex === follow);
+      if (at >= 0) page = pack.cells[at].page;
+      follow = null;
+    }
+    const pageCount = pack.pages;
     page = Math.max(0, Math.min(page, pageCount - 1));
     pagination!.hidden = pageCount <= 1;
-    const offset = page * pageSize;
-    const visible = items.slice(offset, offset + pageSize);
-    const device = mobile ? 'mobile' : 'desktop';
-    const frames = (!category && geometry[device][String(page)]) || defaultGalleryFrames(layout, mobile);
+    const visibleIndexes = items.flatMap((_, i) => pack.cells[i].page === page ? [i] : []);
+    const visible = visibleIndexes.map((i) => items[i]);
+    const cellOf = (i: number): Cell => pack.cells[visibleIndexes[i]];
+    const offsetOf = (i: number) => visibleIndexes[i];
     grid!.dataset.galleryPage = String(page);
     grid!.dataset.galleryDevice = device;
+    grid!.dataset.galleryFiltered = String(!!category);
     grid!.replaceChildren(...visible.map((item, index) => {
-      const tile = button('', item.title || (vi ? 'Xem ảnh' : 'View artwork'), () => lightbox(items, offset + index, tile));
+      const tile = button('', item.title || (vi ? 'Xem ảnh' : 'View artwork'), () => lightbox(items, offsetOf(index), tile));
       tile.className = 'gallery__item';
       const img = document.createElement('img');
       img.src = item.image;
@@ -134,6 +159,8 @@ export function renderIllustrations(works: WorkItem[] | null, layout: Layout['ga
       slot.className = 'gallery__slot';
       slot.dataset.galleryEditIndex = String(item.originalIndex);
       slot.dataset.galleryFrame = String(index);
+      const cell = cellOf(index);
+      slot.dataset.galleryCell = `${cell.page},${cell.x},${cell.y},${cell.w},${cell.h}`;
       slot.dataset.locked = String(item.gallery?.locked === true);
       const lock = button(item.gallery?.locked ? '🔒' : '🔓',
         item.gallery?.locked ? (vi ? 'Mở khóa vị trí' : 'Unlock position') : (vi ? 'Khóa vị trí' : 'Lock position'), () => {});
@@ -147,7 +174,7 @@ export function renderIllustrations(works: WorkItem[] | null, layout: Layout['ga
         resize.dataset.galleryResize = '';
         slot.append(resize);
       }
-      paintGalleryFrame(slot, frames[index]);
+      paintGalleryFrame(slot, cellFrame(cell, device));
       return slot;
     }));
     const jump = (next: number) => { page = next; render(true); };

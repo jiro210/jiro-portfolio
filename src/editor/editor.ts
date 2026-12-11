@@ -201,11 +201,18 @@ export async function startEditor(rt: LayoutRuntime) {
     if (tile) {
       const index = Number(tile.dataset.galleryEditIndex);
       const works = layout.works.items ?? ctx.seedWorks();
+      const grid = tile.closest<HTMLElement>('[data-gallery]');
+      const cell = tile.dataset.galleryCell;
+      const device = grid?.dataset.galleryDevice === 'mobile' ? 'mobile' : 'desktop';
       if (works[index]) {
         ctx.commit((l) => {
           const gallery = ((l.works.items ??= works)[index].gallery ??= {});
           gallery.locked = !gallery.locked;
-          if (!gallery.locked) gallery.manualOrder = true;
+          if (!gallery.locked) { gallery.manualOrder = true; delete gallery.pin; }
+          else if (cell && grid?.dataset.galleryFiltered !== 'true') {
+            const [page, x, y] = cell.split(',').map(Number);
+            gallery.pin = { ...gallery.pin, [device]: { page, x, y } };
+          }
         });
         select({ kind: 'gallery', index });
         document.querySelector<HTMLElement>(`[data-gallery-edit-index="${index}"] [data-gallery-lock]`)?.focus({ preventScroll: true });
