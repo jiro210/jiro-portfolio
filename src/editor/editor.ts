@@ -77,7 +77,7 @@ export async function startEditor(rt: LayoutRuntime) {
   const bar = el('div', { class: 'ed-ui ed-bar' },
     el('b', { class: 'ed-bar__logo', text: '✎ Editor' }),
     el('span', { class: 'ed-bar__group', 'aria-label': vi ? 'Trang' : 'Pages' },
-      page('Home', '/', 'hero'), page('Works', '/', 'selected-work'), page('Models', '/models'),
+      page('Home', '/', 'hero'), page('Works', '/', 'selected-work'), page('Models', '/models'), page('Gallery', '/gallery'),
       page(vi ? 'Về tôi' : 'About me', '/hire'), page('Skills', '/skills', 'skills'), page('Contact', '/contact', 'contact')),
     el('span', { class: 'ed-bar__group' },
       button(vi ? 'Nhạc nền' : 'Music', () => { setCollapsed(false); select({ kind: 'audio' }); }, 'ed-chip'),
