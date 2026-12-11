@@ -25,6 +25,12 @@ let raf = 0;
 function loop(now: number) {
   raf = 0;
   if (document.hidden) return;
+  // The model viewer covers the page and needs the whole GPU: the sky and black hole pause until it closes.
+  if (document.documentElement.classList.contains('vm-open')) {
+    for (const entry of entries) entry.last = 0;
+    setTimeout(() => { if (!raf) start(); }, 250);
+    return;
+  }
   let anyAwake = false;
   for (const entry of [...entries]) {
     if (!entry.awake) continue;

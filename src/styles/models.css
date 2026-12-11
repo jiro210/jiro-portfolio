@@ -169,3 +169,6 @@
 .vm-pop>.vm-chips{flex:1 1 auto}
 .vm-rig>label{flex:0 1 220px}
 .vm-pop{padding:8px 12px}
+.vm-bg__row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.vm-bg input[type=color]{width:42px;height:32px;padding:0;border:1px solid var(--line);border-radius:8px;background:none;cursor:pointer}
+.vm-swatch{width:24px;height:24px;border:1px solid rgb(255 255 255 / 35%);border-radius:50%;cursor:pointer}

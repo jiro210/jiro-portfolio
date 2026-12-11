@@ -13,6 +13,7 @@ import { characterPanel } from './panel-character';
 import { modelsPanel } from './panel-models';
 import { galleryPanel, moveGalleryTile } from './panel-gallery';
 import { resizeGalleryWithKey, startGalleryResize } from './gallery-resize';
+import { installCropKeys, isCropping, pressCropHandle, startCropPan } from './gallery-crop';
 import { breakdownPanel, pickPrice, pickSkill, pickWork, pricingPanel, skillsPanel, spacePanel, worksPanel } from './panel-content';
 import { mountInbox } from './inbox';
 import { readinessCard, readinessItems } from './panel-ready';
@@ -262,10 +263,22 @@ export async function startEditor(rt: LayoutRuntime) {
       e.stopPropagation();
       return;
     }
+    if (tile && (e.target as Element).closest('[data-gallery-crop]')) {
+      pressCropHandle(ctx, tile, e);
+      select({ kind: 'gallery', index: Number(tile.dataset.galleryEditIndex) });
+      e.stopPropagation();
+      return;
+    }
+    if (tile && isCropping(tile) && !(e.target as Element).closest('[data-gallery-lock], [data-gallery-resize]')) {
+      startCropPan(ctx, tile, e);
+      e.stopPropagation();
+      return;
+    }
     if (tile && !(e.target as Element).closest('[data-gallery-lock]')) startTileDrag(tile, e);
     e.stopPropagation();
     select(hit(e.clientX, e.clientY, e.target));
   }, true);
+  installCropKeys(ctx);
   let hovered: HTMLElement | null = null;
   addEventListener('pointermove', (e) => {
     const h = inUi(e.target) ? null : ((e.target as HTMLElement).closest?.('[data-edit]') as HTMLElement | null);
@@ -425,13 +438,14 @@ export async function startEditor(rt: LayoutRuntime) {
         works: () => { goTo('/', 'selected-work'); select({ kind: 'work', index: 0 }); },
         process: () => { goTo('/', 'process'); select({ kind: 'breakdown' }); },
         hero: () => { goTo('/', 'hero'); select({ kind: 'char' }); },
-        about: () => goTo('/', 'character'),
+        about: () => { location.href = editPage('/hire'); },
       })));
       group('What visitors see', [
         ...(route === '/' ? [
           button('Hero character and 2D rig', () => { goTo('/', 'hero'); select({ kind: 'char' }); }),
           button('Works', () => select({ kind: 'work', index: 0 })),
         ] : []),
+        route === '/hire' ? el('span', { class: 'ed-note', text: 'About me: click any text on the page, or pick it in “Text · About” below.' }) : el('a', { class: 'ed-btn', href: editPage('/hire'), text: 'About me (edit text)' }),
         button('Skills and tools', () => select({ kind: 'skills' })),
       ], true);
       group('Media', [

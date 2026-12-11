@@ -150,7 +150,9 @@ export function renderIllustrations(works: WorkItem[] | null, layout: Layout['ga
       img.loading = index === 0 ? 'eager' : 'lazy';
       img.decoding = 'async';
       const focal = (value: number | undefined) => Number.isFinite(value) ? Math.min(100, Math.max(0, value!)) : 50;
+      const zoom = Number.isFinite(item.gallery?.zoom) ? Math.min(4, Math.max(1, item.gallery!.zoom!)) : 1;
       img.style.objectPosition = `${focal(item.gallery?.cropX)}% ${focal(item.gallery?.cropY)}%`;
+      if (zoom > 1.001) { img.style.transformOrigin = `${focal(item.gallery?.cropX)}% ${focal(item.gallery?.cropY)}%`; img.style.transform = `scale(${zoom})`; img.dataset.zoom = String(zoom); }
       const title = document.createElement('span');
       title.className = 'gallery__cap';
       title.textContent = item.title;
@@ -168,6 +170,10 @@ export function renderIllustrations(works: WorkItem[] | null, layout: Layout['ga
       lock.dataset.galleryLock = '';
       lock.setAttribute('aria-pressed', slot.dataset.locked);
       slot.append(tile, lock);
+      const cropHandle = button('✂', vi ? 'Cắt ảnh: bấm rồi kéo ảnh, cuộn chuột để phóng' : 'Crop: press, then drag the picture; scroll to zoom', () => {});
+      cropHandle.className = 'gallery__crop';
+      cropHandle.dataset.galleryCrop = '';
+      slot.append(cropHandle);
       if (!item.gallery?.locked) {
         const resize = button('↘', vi ? 'Đổi kích thước khung ảnh' : 'Resize the image frame', () => {});
         resize.className = 'gallery__resize';

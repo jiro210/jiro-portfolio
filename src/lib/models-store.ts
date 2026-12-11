@@ -30,6 +30,8 @@ export async function saveModels(items: ModelEntry[]): Promise<void> {
   await rest('site_settings?on_conflict=key', { method: 'POST', token: await accessToken(), prefer: 'resolution=merge-duplicates,return=minimal', body: { key: 'models', value: { items }, updated_at: new Date().toISOString() } });
 }
 
+import { optimizeGlb } from './glb-optimize';
+
 /** Turns what the user picked (.glb, .fbx, or a .zip of parts) into a list of model files. */
 export async function expandUpload(files: File[]): Promise<File[]> {
   const out: File[] = [];
@@ -58,6 +60,14 @@ async function withViewer<T>(files: (File | string)[], fn: (v: Viewer) => Promis
 
 /** Measures the model, renders a cover image, uploads the part files + cover, and prepends the entry. */
 export async function publishModel(files: File[], meta: { title: string; note: string }, opts: { viewer?: Viewer | null; onProgress?: (what: string, fraction: number) => void } = {}): Promise<ModelEntry[]> {
+  // shrink textures (WebP, max 2048 px) before the size check and upload
+  const shrunk: File[] = [];
+  for (let i = 0; i < files.length; i++) {
+    opts.onProgress?.(`Optimising ${files[i].name}`, 0);
+    const result = await optimizeGlb(files[i], { onProgress: (f) => opts.onProgress?.(`Optimising ${files[i].name}`, f) });
+    shrunk.push(result.file);
+  }
+  files = shrunk;
   const big = files.find((f) => f.size > MAX_BYTES);
   if (big) throw new Error(`"${big.name}" is over 50 MB (Supabase Free limit). Split the model into parts and upload them as a .zip.`);
   const { stats, thumb, materials } = await withViewer(files, async (v) => ({ stats: v.stats!, thumb: await v.thumbnail(), materials: v.materialNames() }), opts.viewer);

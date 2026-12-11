@@ -85,6 +85,10 @@ const t = (en: string, vi: string) => (locale === 'vi' ? vi : en);
           </div>
           <div class="vm-pop vm-fx" data-vm-fx hidden>
             <h4>{t('Render', 'Render')} <small>UE5-style</small></h4>
+            <label class="vm-bg">{t('Background colour', 'Màu nền viewport')}
+              <span class="vm-bg__row"><input type="color" value="#0d0c12" data-vm-bg /><button type="button" class="vm-btn-sm" data-vm-bg-reset>{t('Default', 'Mặc định')}</button>
+              <button type="button" class="vm-swatch" data-bg="#0d0c12" aria-label="Black"></button><button type="button" class="vm-swatch" data-bg="#808080" aria-label="Grey"></button><button type="button" class="vm-swatch" data-bg="#d9d9d9" aria-label="Light"></button><button type="button" class="vm-swatch" data-bg="#1c3a2e" aria-label="Green"></button><button type="button" class="vm-swatch" data-bg="#1d2c4a" aria-label="Blue"></button></span>
+            </label>
             <label>{t('Preset', 'Mẫu')}
               <select data-vm-fx-preset>
                 <option value="off">Lit (default)</option>

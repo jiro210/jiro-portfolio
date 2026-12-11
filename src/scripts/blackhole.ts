@@ -116,6 +116,7 @@ export function mountBlackHole(canvas: HTMLCanvasElement) {
   // The hole is on every page, but only the Home page has gravity (pull, ripple, cursor and lens).
   const onHome = () => location.pathname.replace(/^\/vi(?=\/|$)/, '').replace(/\/$/, '') === '';
   let home = onHome();
+  const viewing = () => document.documentElement.classList.contains('wc-open');
   let touchUntil = 0;
   let visible = true, elapsed = 0, lastFrame = 0;
   const colors = ['#b9eaff', '#ba96ff', '#f9c2ff', '#ffdaca'];
@@ -180,7 +181,7 @@ export function mountBlackHole(canvas: HTMLCanvasElement) {
     }
     const pulse = reduced ? 0 : gravityFlare(now);
     const distance = Math.hypot(mouseX - width / 2, mouseY + radius * .23);
-    hover = reduced || !home ? 0 : hover + ((overChrome ? 0 : Math.max(0, 1 - distance / (radius * 3))) - hover) * (overChrome ? .3 : .13);
+    hover = reduced || !home || viewing() ? 0 : hover + ((overChrome ? 0 : Math.max(0, 1 - distance / (radius * 3))) - hover) * (overChrome ? .3 : .13);
     if (gl && usable) {
       gl.uniform2f(resolution, canvas.width, canvas.height);
       gl.uniform2f(center, width * dpr / 2, (window.location.search.includes('stage=1') ? radius * .55 : -radius * .23) * dpr);
@@ -203,7 +204,7 @@ export function mountBlackHole(canvas: HTMLCanvasElement) {
     width = Math.max(1, bounds.width);
     height = Math.max(1, bounds.height);
     radius = Math.min(134, Math.max(59, width * .113));
-    setGravityWell(bounds, home ? radius : 0);
+    setGravityWell(bounds, home && !viewing() ? radius : 0);
     canvas.style.setProperty('--horizon', radius + 'px');
     dpr = Math.min(devicePixelRatio || 1, innerWidth < 760 ? .9 : 1.1, quality().dpr);
     canvas.width = trails.width = Math.round(width * dpr);
@@ -214,7 +215,7 @@ export function mountBlackHole(canvas: HTMLCanvasElement) {
   };
   canvas.classList.toggle('is-fallback', !usable);
   addEventListener('pointerdown', (event) => {
-    if (!home || event.pointerType !== 'touch' || isCosmicMotionReduced()) return;
+    if (!home || viewing() || event.pointerType !== 'touch' || isCosmicMotionReduced()) return;
     const x = event.clientX - left, y = event.clientY - top;
     if (Math.hypot(x - width / 2, y + radius * .23) > radius * 1.45) return;
     mouseX = x; mouseY = y;

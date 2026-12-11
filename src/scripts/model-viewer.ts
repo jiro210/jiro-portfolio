@@ -101,6 +101,7 @@ export class ModelViewer {
   readonly rim = new THREE.DirectionalLight('#9fc8ff', 0.6);
   readonly bounce = new THREE.HemisphereLight('#9db4ff', '#ff9d62', 0);
   private post: ViewerPost | null = null;
+  private bgColor: string | null = null;
   private floor: THREE.Mesh | null = null;
 
   constructor(private host: HTMLElement) {
@@ -170,7 +171,14 @@ export class ModelViewer {
     this.scene.environmentIntensity = look.lumen ? 0.85 : 0.5;
     this.key.castShadow = look.lumen;
     if (look.lumen) this.fitShadow(mobile ? 1024 : 2048); else this.floor && (this.floor.visible = false);
-    this.scene.background = this.post.active ? new THREE.Color('#0d0c12') : null;
+    this.applyBackground();
+  }
+
+  /** Viewport background colour; null goes back to the page's own dark gradient. */
+  setBackground(color: string | null) { this.bgColor = color; this.applyBackground(); }
+  private applyBackground() {
+    this.scene.background = this.bgColor ? new THREE.Color(this.bgColor) : this.post?.active ? new THREE.Color('#0d0c12') : null;
+    this.host.style.background = this.bgColor ?? '';
     this.dirty = true;
   }
 

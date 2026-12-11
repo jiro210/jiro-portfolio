@@ -229,3 +229,11 @@ html.is-editing .chat{display:none}
   .ed-bar .ed-chip{white-space:nowrap}
   .ed-side{height:44vh;overflow:auto;-webkit-overflow-scrolling:touch}
 }
+.ed-note{display:block;padding:6px 2px;font-size:12px;line-height:1.45;color:#a9a3b1}
+/* crop corner (top-left) */
+.is-editing #gallery .gallery__crop { display: grid; place-items: center; position: absolute; z-index: 2; top: 7px; left: 7px; width: 36px; height: 36px; color: white; font-size: 16px; border: 1px solid #cab6f2; border-radius: 7px; background: #171027ed; cursor: nwse-resize; opacity: 0; }
+.is-editing #gallery .gallery__slot:is(:hover,:focus-within,.ed-selected,.is-cropping) .gallery__crop { opacity: 1; }
+@media (hover: none) { .is-editing #gallery .gallery__crop { opacity: 1; } }
+.is-editing #gallery .gallery__slot.is-cropping { outline: 2px solid #7fe7ff; outline-offset: -2px; cursor: grab; }
+.is-editing #gallery .gallery__slot.is-cropping .gallery__crop { background: #7fe7ff; color: #04141a; }
+.is-editing #gallery .gallery__slot.is-cropping .gallery__item { overflow: hidden; }

@@ -71,6 +71,13 @@ function init(page: HTMLElement) {
     const on = fxPreset.value !== 'off' || fx('ao').checked || fx('lumen').checked || +fx('bloom').value > 0 || +fx('vignette').value > 0 || +fx('aberration').value > 0 || fxTone.value !== 'aces' || +fx('exposure').value !== 1;
     return { ...LOOK_OFF, on, tone: fxTone.value as ToneName, exposure: +fx('exposure').value, bloom: +fx('bloom').value, vignette: +fx('vignette').value, aberration: +fx('aberration').value, grain: fxPreset.value === 'off' ? 0 : .04, ao: fx('ao').checked, lumen: fx('lumen').checked };
   }
+  const bgInput = $<HTMLInputElement>('[data-vm-bg]');
+  const BG_KEY = 'jiro:vm-bg';
+  const setBg = (color: string | null) => { viewer?.setBackground(color); if (color) bgInput.value = color; try { color ? localStorage.setItem(BG_KEY, color) : localStorage.removeItem(BG_KEY); } catch { /* optional */ } };
+  bgInput.addEventListener('input', () => setBg(bgInput.value));
+  $('[data-vm-bg-reset]').addEventListener('click', () => { bgInput.value = '#0d0c12'; setBg(null); });
+  for (const sw of fxBox.querySelectorAll<HTMLElement>('[data-bg]')) { sw.style.background = sw.dataset.bg!; sw.addEventListener('click', () => setBg(sw.dataset.bg!)); }
+  const savedBg = () => { try { return localStorage.getItem(BG_KEY); } catch { return null; } };
   const applyLook = () => viewer?.setLook(readLook());
   const pushLook = (l: Look) => { fxTone.value = l.tone; fx('exposure').value = String(l.exposure); fx('bloom').value = String(l.bloom); fx('vignette').value = String(l.vignette); fx('aberration').value = String(l.aberration); fx('ao').checked = l.ao; fx('lumen').checked = l.lumen; };
   fxPreset.addEventListener('change', () => { pushLook(LOOKS[fxPreset.value] ?? LOOK_OFF); applyLook(); });
@@ -148,6 +155,7 @@ function init(page: HTMLElement) {
       if (my !== token) return;
       viewer?.dispose(); host.replaceChildren();
       viewer = new mod.ModelViewer(host);
+      { const bg = savedBg(); if (bg) { viewer.setBackground(bg); bgInput.value = bg; } }
       stats = await viewer.load(source, (f) => { bar.style.width = `${Math.round(f * 100)}%`; if (f >= 1) loadingText.textContent = t('Preparing…', 'Đang xử lý…'); });
       if (my !== token) return;
       if (entry?.maps && Object.keys(entry.maps).length) {

@@ -29,6 +29,8 @@ export type WorkItem = { title: string; category: string; description: string; i
   gallery?: { titleVi?: string; descriptionVi?: string; cropX?: number; cropY?: number; locked?: boolean; uploadedAt?: number; manualOrder?: boolean;
     /** Size in grid cells (desktop 8×4 per page). Bigger pictures push the following ones along, even onto the next page. */
     span?: { w: number; h: number };
+    /** 1–4: zoom of the picture inside its frame (crop). */
+    zoom?: number;
     /** Where a locked picture stays, per device. */
     pin?: { desktop?: { page: number; x: number; y: number }; mobile?: { page: number; x: number; y: number } } };
 };
