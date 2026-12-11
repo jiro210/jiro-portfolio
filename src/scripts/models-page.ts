@@ -1,10 +1,9 @@
 /**
  * /models page: gallery of published characters → click opens a large Sketchfab-style viewer.
- * Anyone can preview a local .glb (nothing is uploaded). A signed-in admin can publish it:
+ * Visitors only view published characters. Models are added, textured and removed in the admin editor:
  * GLB + thumbnail go to the public Supabase bucket `media`, the list lives in `site_settings.models`.
  */
-import { readSession } from '../lib/session';
-import { expandUpload, fetchModels, partsOf, publishModel, saveModels, type ModelEntry as Entry } from '../lib/models-store';
+import { fetchModels, partsOf, type ModelEntry as Entry } from '../lib/models-store';
 import type { Channel, ModelStats, ModelViewer, UVMesh, ViewMode } from './model-viewer';
 
 const root = document.querySelector<HTMLElement>('[data-models]');
@@ -19,24 +18,20 @@ function init(page: HTMLElement) {
   const errorEl = $('[data-vm-error]'), statsEl = $('[data-vm-stats]'), texEl = $('[data-vm-textures]'), texEmpty = $('[data-vm-textures-empty]');
   const uvBox = $('[data-vm-uv]'), uvCanvas = $<HTMLCanvasElement>('[data-vm-uv-canvas]'), uvSelect = $<HTMLSelectElement>('[data-vm-uv-mesh]'), uvNote = $('[data-vm-uv-note]');
   const titleEl = $('[data-vm-title]'), descEl = $('[data-vm-desc]'), toast = $('[data-vm-toast]');
-  const publishBtn = $<HTMLButtonElement>('[data-vm-publish]'), removeBtn = $<HTMLButtonElement>('[data-vm-remove]');
-  const form = $('[data-vm-publish-form]'), nameIn = $<HTMLInputElement>('[data-vm-name]'), notesIn = $<HTMLInputElement>('[data-vm-notes]');
-  const channelBox = $('[data-vm-channel]'), channelSel = $<HTMLSelectElement>('[data-vm-channel-select]');
+  const checkerBox = $('[data-vm-checker]'), checkerRange = $<HTMLInputElement>('[data-vm-checker-range]'), uvOpen = $<HTMLButtonElement>('[data-vm-uv-open]');
+    const channelBox = $('[data-vm-channel]'), channelSel = $<HTMLSelectElement>('[data-vm-channel-select]');
   const animBtn = document.querySelector<HTMLButtonElement>('[data-tool="anim"]')!;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // the dialog must sit above the site header's stacking context
   document.body.append(modal, toast);
 
-  const admin = !!readSession();
-  if (admin) $('[data-vm-admin-tag]').hidden = false;
-
   let entries: Entry[] = [];
   let viewer: ModelViewer | null = null;
-  let current: { entry?: Entry; files?: File[] } | null = null;
   let stats: ModelStats | null = null;
   let uvData: UVMesh[] = [];
   let opener: HTMLElement | null = null;
+  let uvClose: (() => void) | null = null;
   let token = 0;
 
   const fmt = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(2)}M` : n >= 1e4 ? `${(n / 1e3).toFixed(1)}k` : n.toLocaleString('en-US'));
@@ -78,7 +73,7 @@ function init(page: HTMLElement) {
   }
   function closeModal() {
     token++; modal.hidden = true; document.documentElement.classList.remove('vm-open');
-    viewer?.dispose(); viewer = null; host.replaceChildren(); current = null; stats = null;
+    viewer?.dispose(); viewer = null; host.replaceChildren(); stats = null; uvClose?.(); uvClose = null;
     const u = new URL(location.href); if (u.searchParams.has('m')) { u.searchParams.delete('m'); history.replaceState(null, '', u); }
     opener?.focus();
   }
@@ -97,7 +92,7 @@ function init(page: HTMLElement) {
     errorEl.hidden = true; loading.hidden = false; bar.style.width = '0%'; loadingText.textContent = t('Loading model…', 'Đang tải mô hình…');
     statsEl.replaceChildren(); texEl.replaceChildren(); uvBox.hidden = true; texEmpty.hidden = true; channelBox.hidden = true; animBtn.hidden = true;
     setMode('shaded', true); setPressed('wire-overlay', false); setPressed('grid', true); setPressed('rotate', false); setPressed('anim', false);
-    publishBtn.hidden = true; removeBtn.hidden = true; form.hidden = true; titleEl.hidden = false; descEl.hidden = false;
+    checkerBox.hidden = true;
   }
 
   async function show(source: (string | File)[], label: { title: string; note: string }, fromEl: HTMLElement | null, entry?: Entry) {
@@ -113,7 +108,10 @@ function init(page: HTMLElement) {
       if (my !== token) return;
       if (entry?.maps && Object.keys(entry.maps).length) {
         loadingText.textContent = t('Applying textures…', 'Đang áp texture…');
-        try { stats = await viewer.applyMaps(entry.maps); } catch { say(t('Some textures could not be loaded.', 'Một số texture không tải được.'), true); }
+        try {
+          stats = await viewer.applyMaps(entry.maps);
+          if (viewer.failedMaps.length) say(`${t('Could not load', 'Không tải được')}: ${viewer.failedMaps.slice(0, 3).join(', ')}${viewer.failedMaps.length > 3 ? '…' : ''}`, true);
+        } catch { say(t('Some textures could not be loaded.', 'Một số texture không tải được.'), true); }
         if (my !== token) return;
       }
       uvData = viewer.uvMeshes();
@@ -128,9 +126,8 @@ function init(page: HTMLElement) {
   }
 
   function openEntry(e: Entry, card: HTMLElement | null) {
-    current = { entry: e };
     const u = new URL(location.href); u.searchParams.set('m', e.id); history.replaceState(null, '', u);
-    void show(partsOf(e), { title: e.title, note: e.note }, card, e).then(() => { if (admin) removeBtn.hidden = false; });
+    void show(partsOf(e), { title: e.title, note: e.note }, card, e);
   }
 
   /* ───── stats & textures ───── */
@@ -146,13 +143,21 @@ function init(page: HTMLElement) {
     statsEl.replaceChildren(...rows.flatMap(([k, v]) => { const dt = document.createElement('dt'); dt.textContent = k; const dd = document.createElement('dd'); dd.textContent = v; return [dt, dd]; }));
   }
 
+  /** Small preview of a texture, produced without blocking the page (the big image is shrunk off-thread when the browser can). */
   function thumbOf(src: CanvasImageSource | null, size = 96) {
-    const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d')!;
-    g.fillStyle = '#15141a'; g.fillRect(0, 0, size, size);
-    if (src) { try { g.drawImage(src, 0, 0, size, size); } catch { /* unreadable */ } }
+    const c = document.createElement('canvas'); c.width = c.height = size;
+    const g = c.getContext('2d')!; g.fillStyle = '#15141a'; g.fillRect(0, 0, size, size);
+    if (src) void shrink(src, size).then((x) => { if (x) g.drawImage(x, 0, 0, size, size); });
     return c;
   }
+  async function shrink(src: CanvasImageSource, size: number): Promise<CanvasImageSource | null> {
+    try {
+      if ('createImageBitmap' in window && (src instanceof HTMLImageElement || src instanceof HTMLCanvasElement || src instanceof ImageBitmap)) return await createImageBitmap(src, { resizeWidth: size, resizeHeight: size, resizeQuality: 'medium' });
+      return src;
+    } catch { return null; }
+  }
   let uvBg: CanvasImageSource | null = null;
+  async function setUvBg(src: CanvasImageSource | null) { uvBg = src ? await shrink(src, 1024) : null; void drawUVNow(); }
   function renderTextures(s: ModelStats) {
     texEmpty.hidden = s.textures.length > 0;
     texEl.replaceChildren(...s.textures.map((tx) => {
@@ -161,31 +166,43 @@ function init(page: HTMLElement) {
       const d = document.createElement('small'); d.textContent = `${tx.width}×${tx.height} · ${mb(tx.vramBytes)}`;
       meta.append(n, d); b.append(thumbOf(tx.source), meta);
       b.addEventListener('click', () => {
-        uvBg = tx.source; void drawUVNow(); setMode('texture'); channelSel.value = tx.slots[0]; viewer?.setChannel(tx.slots[0]);
+        requestAnimationFrame(() => { setMode('texture'); channelSel.value = tx.slots[0]; viewer?.setChannel(tx.slots[0]); });
+        void setUvBg(tx.source);
       });
       return b;
     }));
-    uvBg = s.textures.find((x) => x.slots.includes('map'))?.source ?? s.textures[0]?.source ?? null;
+    void setUvBg(s.textures.find((x) => x.slots.includes('map'))?.source ?? s.textures[0]?.source ?? null);
   }
 
-  async function drawUVNow() {
-    const { drawUV } = await import('./model-viewer');
-    const pick = uvSelect.value === '' ? null : Number(uvSelect.value);
-    drawUV(uvCanvas, uvData, uvBg, pick);
+  let uvTimer = 0;
+  function drawUVNow() {
+    clearTimeout(uvTimer);
+    uvTimer = window.setTimeout(async () => {
+      const { drawUV } = await import('./model-viewer');
+      const pick = uvSelect.value === '' ? null : Number(uvSelect.value);
+      drawUV(uvCanvas, uvData, uvBg, pick);
+    }, 40);
   }
   function renderUV() {
     uvBox.hidden = uvData.length === 0; if (!uvData.length) return;
     uvSelect.replaceChildren(new Option(t('All meshes', 'Tất cả mesh'), ''), ...uvData.map((m, i) => new Option(`${m.name} · ${m.material}`, String(i))));
-    const overlap = uvData.length; uvNote.textContent = t(`${overlap} UV set(s). Cyan lines = UV islands over the texture; overlap or empty space shows texel waste.`, `${overlap} bộ UV. Đường cyan = các đảo UV trên texture; chồng lấn hoặc khoảng trống cho thấy lãng phí texel.`);
+    uvNote.textContent = t(`${uvData.length} UV set(s). Tap the picture to open it full screen: zoom, numbered islands, checker and colours.`, `${uvData.length} bộ UV. Bấm vào hình để mở toàn màn hình: zoom, số thứ tự đảo, checker và đổi màu.`);
     void drawUVNow();
   }
-  uvSelect.addEventListener('change', () => void drawUVNow());
+  uvOpen.addEventListener('click', async () => {
+    if (!uvData.length || uvClose) return;
+    const { openUVViewer } = await import('./uv-viewer');
+    const pick = uvSelect.value === '' ? null : Number(uvSelect.value);
+    uvClose = openUVViewer({ meshes: pick === null ? uvData : [uvData[pick]].filter(Boolean), texture: uvBg, t, onChecker: (k) => viewer?.setCheckerScale(k), onClose: () => { uvClose = null; } });
+  });
+  checkerRange.addEventListener('input', () => viewer?.setCheckerScale(Number(checkerRange.value) / 16));
+  uvSelect.addEventListener('change', () => drawUVNow());
 
   /* ───── controls ───── */
   function setPressed(tool: string, on: boolean) { document.querySelector<HTMLElement>(`[data-tool="${tool}"]`)?.setAttribute('aria-pressed', String(on)); }
   function setMode(m: ViewMode, silent = false) {
     modal.querySelectorAll<HTMLElement>('[data-mode]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === m)));
-    channelBox.hidden = m !== 'texture';
+    channelBox.hidden = m !== 'texture'; checkerBox.hidden = m !== 'uv';
     if (!silent) viewer?.setMode(m);
   }
   modal.querySelectorAll<HTMLElement>('[data-mode]').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode as ViewMode)));
@@ -198,43 +215,6 @@ function init(page: HTMLElement) {
     else if (tool === 'rotate') { viewer.setAutoRotate(on); b.setAttribute('aria-pressed', String(on)); }
     else if (tool === 'anim') { const playing = viewer.toggleAnimation(); b.setAttribute('aria-pressed', String(playing)); b.textContent = playing ? '❚❚' : '▶'; }
   }));
-
-  /* ───── local preview + admin publish ───── */
-  $<HTMLInputElement>('[data-vm-local]').addEventListener('change', async (ev) => {
-    const input = ev.target as HTMLInputElement; const picked = [...(input.files ?? [])]; input.value = '';
-    if (!picked.length) return;
-    let files: File[];
-    try { files = await expandUpload(picked); } catch (e) { say((e as Error).message, true); return; }
-    current = { files };
-    const base = files[0].name.replace(/\.(glb|fbx)$/i, '');
-    void show(files, { title: base, note: admin ? t('Local preview — not published yet.', 'Xem thử cục bộ — chưa đăng.') : t('Local preview — runs in your browser, nothing is uploaded.', 'Xem thử cục bộ — chạy trong trình duyệt, không tải lên.') }, null).then(() => {
-      if (!admin || !stats || !current?.files) return;
-      publishBtn.hidden = false; form.hidden = false; titleEl.hidden = true; descEl.hidden = true; nameIn.value = base; notesIn.value = '';
-      const big = files.find((f) => f.size > 50 * 1048576);
-      if (big) say(t(`"${big.name}" is over 50 MB — the Free Supabase plan will reject it. Split the model into parts and upload a .zip.`, `"${big.name}" lớn hơn 50 MB — gói Supabase Free sẽ từ chối. Hãy chia model thành nhiều phần và tải file .zip.`), true);
-    });
-  });
-
-  publishBtn.addEventListener('click', async () => {
-    if (!viewer || !stats || !current?.files) return;
-    const files = current.files; const title = nameIn.value.trim() || files[0].name.replace(/\.(glb|fbx)$/i, ''); const note = notesIn.value.trim();
-    publishBtn.disabled = true; const label = publishBtn.textContent;
-    try {
-      entries = await publishModel(files, { title, note }, { viewer, onProgress: (what, f) => { publishBtn.textContent = `${what} ${Math.round(f * 100)}%`; } });
-      say(t('Published. Add textures in the editor (3D Models tab).', 'Đã đăng. Thêm texture trong editor (tab 3D Models).'));
-      renderGrid(); closeModal();
-    } catch (e) { say(`${t('Could not publish', 'Không đăng được')}: ${(e as Error).message}`, true); }
-    finally { publishBtn.disabled = false; publishBtn.textContent = label; }
-  });
-
-  removeBtn.addEventListener('click', async () => {
-    const e = current?.entry; if (!e) return;
-    if (!confirm(t(`Remove "${e.title}" from the gallery? (The file stays in storage.)`, `Gỡ "${e.title}" khỏi gallery? (File vẫn còn trong kho lưu trữ.)`))) return;
-    try {
-      const items = (await fetchModels(true)).filter((x) => x.id !== e.id);
-      await saveModels(items); entries = items; renderGrid(); closeModal(); say(t('Removed.', 'Đã gỡ.'));
-    } catch (err) { say(`${t('Could not remove', 'Không gỡ được')}: ${(err as Error).message}`, true); }
-  });
 
   void loadEntries();
 }

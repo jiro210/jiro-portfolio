@@ -73,18 +73,31 @@ export function modelsPanel(ctx: Ctx): HTMLElement {
       slot('clearcoat'), slot('transmission'));
   };
 
+  const coverBlock = (m: ModelEntry) => {
+    const input = el('input', { type: 'file', accept: 'image/*', hidden: true });
+    input.addEventListener('change', async () => {
+      const f = input.files?.[0]; input.value = ''; if (!f) return;
+      try { ctx.status(t('Uploading cover…', 'Đang tải ảnh bìa…')); const url = await uploadMedia(f, 'models', (p) => ctx.status(`${t('Uploading cover', 'Đang tải ảnh bìa')} · ${Math.round(p * 100)}%`)); await patch(m.id, (x) => ({ ...x, thumb: url }), t('Cover updated ✓', 'Đã đổi ảnh bìa ✓')); }
+      catch (e) { ctx.status(`${t('Could not upload', 'Không tải được')}: ${(e as Error).message}`, true); }
+    });
+    return el('div', { class: 'ed-cover' },
+      el('img', { src: m.thumb, alt: '', class: 'ed-cover__img' }),
+      el('div', { class: 'ed-cover__btns' },
+        el('b', { text: t('Cover image', 'Ảnh bìa') }),
+        el('button', { type: 'button', class: 'ed-btn', text: t('Upload my own cover', 'Tải ảnh bìa của bạn'), onClick: () => input.click() }),
+        el('button', { type: 'button', class: 'ed-btn', text: t('Render from model (with textures)', 'Chụp từ model (có texture)'), onClick: async () => {
+          try { ctx.status(t('Rendering cover…', 'Đang chụp ảnh bìa…')); const next = await renderCover(m); await patch(m.id, () => next, t('Cover updated ✓', 'Đã cập nhật ảnh bìa ✓')); }
+          catch (e) { ctx.status(`${t('Could not render', 'Không chụp được')}: ${(e as Error).message}`, true); }
+        } }),
+        input));
+  };
+
   const texturesBlock = (m: ModelEntry) => {
-    const det = el('details', { class: 'ed-tex', open: open.has(m.id) },
-      el('summary', { text: t('Textures & shader', 'Texture & shader') }));
-    det.addEventListener('toggle', () => { if (det.open) open.add(m.id); else open.delete(m.id); });
+    const box = el('div', { class: 'ed-tex' }, el('b', { class: 'ed-tex__title', text: t('Textures & shader', 'Texture & shader') }));
     const mats = m.materials ?? [];
-    if (!mats.length) { det.append(hint(t('Material list unknown (older upload). Re-upload this model to attach textures.', 'Chưa có danh sách material (bản tải cũ). Hãy tải lại model để gắn texture.'))); return det; }
-    det.append(...mats.map((mat) => materialBlock(m, mat)),
-      el('button', { type: 'button', class: 'ed-btn', text: t('Refresh cover image (with textures)', 'Chụp lại ảnh bìa (có texture)'), onClick: async () => {
-        try { ctx.status(t('Rendering cover…', 'Đang chụp ảnh bìa…')); const next = await renderCover(m); await patch(m.id, () => next, t('Cover updated ✓', 'Đã cập nhật ảnh bìa ✓')); }
-        catch (e) { ctx.status(`${t('Could not render', 'Không chụp được')}: ${(e as Error).message}`, true); }
-      } }));
-    return det;
+    if (!mats.length) { box.append(hint(t('Material list unknown (older upload). Re-upload this model to attach textures.', 'Chưa có danh sách material (bản tải cũ). Hãy tải lại model để gắn texture.'))); return box; }
+    box.append(...mats.map((mat) => materialBlock(m, mat)));
+    return box;
   };
 
   function draw() {
@@ -94,16 +107,20 @@ export function modelsPanel(ctx: Ctx): HTMLElement {
       const commit = () => void patch(m.id, (x) => ({ ...x, title: name.value.trim() || x.title, note: note.value.trim() }));
       name.addEventListener('change', commit); note.addEventListener('change', commit);
       const partsInfo = (m.parts?.length ?? 1) > 1 ? ` · ${m.parts!.length} ${t('parts', 'phần')}` : '';
-      return el('div', { class: 'ed-modelcard' },
-        el('div', { class: 'ed-modelrow' },
+      const isOpen = open.has(m.id);
+      const toggle = () => { if (open.has(m.id)) open.delete(m.id); else open.add(m.id); draw(); };
+      const head = el('div', { class: 'ed-modelrow' },
+        el('button', { type: 'button', class: 'ed-modelrow__main', 'aria-expanded': String(isOpen), title: t('Click to edit this model', 'Bấm để chỉnh model này'), onClick: toggle },
           el('img', { src: m.thumb, alt: '', width: 56, height: 70 }),
-          el('div', { class: 'ed-modelrow__fields' }, name, note, el('small', { text: `${m.tris.toLocaleString('en-US')} tris · ${m.textures} ${t('textures', 'texture')}${m.bones ? ` · ${m.bones} bones` : ''}${partsInfo}` })),
-          el('div', { class: 'ed-modelrow__btns' },
-            el('button', { type: 'button', class: 'ed-mini', text: '↑', disabled: i === 0, title: t('Move up', 'Lên'), onClick: () => move(i, -1) }),
-            el('button', { type: 'button', class: 'ed-mini', text: '↓', disabled: i === items.length - 1, title: t('Move down', 'Xuống'), onClick: () => move(i, 1) }),
-            el('a', { class: 'ed-mini', href: `${vi ? '/vi' : ''}/models/?m=${encodeURIComponent(m.id)}`, target: '_blank', rel: 'noopener', text: '↗', title: t('Open', 'Mở') }),
-            el('button', { type: 'button', class: 'ed-mini', text: '✕', title: t('Remove from gallery (file stays in storage)', 'Gỡ khỏi gallery (file vẫn còn trong kho)'), onClick: () => { if (confirm(t(`Remove "${m.title}"?`, `Gỡ "${m.title}"?`))) void persist(items.filter((_, j) => j !== i), t('Removed ✓', 'Đã gỡ ✓')); } }))),
-        texturesBlock(m));
+          el('span', { class: 'ed-modelrow__fields' }, el('b', { text: m.title }), el('small', { text: `${m.tris.toLocaleString('en-US')} tris · ${m.textures} ${t('textures', 'texture')}${m.bones ? ` · ${m.bones} bones` : ''}${partsInfo}` })),
+          el('span', { class: 'ed-modelrow__chev', 'aria-hidden': 'true', text: isOpen ? '▾' : '▸' })),
+        el('div', { class: 'ed-modelrow__btns' },
+          el('button', { type: 'button', class: 'ed-mini', text: '↑', disabled: i === 0, title: t('Move up', 'Lên'), onClick: () => move(i, -1) }),
+          el('button', { type: 'button', class: 'ed-mini', text: '↓', disabled: i === items.length - 1, title: t('Move down', 'Xuống'), onClick: () => move(i, 1) }),
+          el('a', { class: 'ed-mini', href: `${vi ? '/vi' : ''}/models/?m=${encodeURIComponent(m.id)}`, target: '_blank', rel: 'noopener', text: '↗', title: t('Open', 'Mở') }),
+          el('button', { type: 'button', class: 'ed-mini', text: '✕', title: t('Remove from gallery (file stays in storage)', 'Gỡ khỏi gallery (file vẫn còn trong kho)'), onClick: () => { if (confirm(t(`Remove "${m.title}"?`, `Gỡ "${m.title}"?`))) void persist(items.filter((_, j) => j !== i), t('Removed ✓', 'Đã gỡ ✓')); } })));
+      return el('div', { class: `ed-modelcard${isOpen ? ' is-open' : ''}` }, head,
+        isOpen && el('div', { class: 'ed-modelbody' }, el('label', { class: 'ed-field' }, el('span', { text: t('Name', 'Tên') }), name), el('label', { class: 'ed-field' }, el('span', { text: t('Note', 'Ghi chú') }), note), coverBlock(m), texturesBlock(m)));
     }) : [hint(t('No characters yet. Add a model below.', 'Chưa có nhân vật nào. Thêm model ở dưới.'))]));
   }
 

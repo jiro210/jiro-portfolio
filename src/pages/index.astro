@@ -31,8 +31,7 @@ const serviceCopy: Record<string, { en: string; vi: string }> = {
     <span class="scene-rail__progress" aria-hidden="true"></span>
     <a href="#hero" data-scene-link="hero" aria-current="location">{locale === 'vi' ? 'Trang chủ' : 'Home'}</a>
     <a href="#selected-work" data-scene-link="works">{locale === 'vi' ? 'Tác phẩm' : 'Works'}</a>
-    <a href="#services" data-scene-link="services">Hire</a>
-    <a href="#character" data-scene-link="character">{locale === 'vi' ? 'Giới thiệu' : 'About'}</a>
+    <a href="#services" data-scene-link="services">{locale === 'vi' ? 'Về tôi' : 'About me'}</a>
   </nav>
 
   <section class="hero frame scene-hero" id="hero" aria-labelledby="hero-title" data-motion-section="hero">
@@ -43,7 +42,7 @@ const serviceCopy: Record<string, { en: string; vi: string }> = {
       <p class="hero-intro" data-edit="hero.intro" data-edit-type="text" data-edit-label="Hero intro" data-reveal data-reveal-delay="2">{locale === 'vi' ? 'Nhân vật 3D phong cách anime và stylized, từ concept đến model hoàn chỉnh.' : 'Anime and stylized 3D characters, from concept to finished model.'}</p>
       <div class="hero-cta" data-reveal data-reveal-delay="3">
         {hire.showreel.src && <button type="button" class="button button--bright hero-cta__main" data-showreel-open>{locale === 'vi' ? 'Xem Showreel' : 'Showreel'} <span class="arrow" aria-hidden="true">▶</span></button>}
-        <a class={hire.showreel.src ? 'button' : 'button button--bright hero-cta__main'} href={href('/hire')}>Hire <span class="arrow" aria-hidden="true">→</span></a>
+        <a class={hire.showreel.src ? 'button' : 'button button--bright hero-cta__main'} href={href('/hire')}>{locale === 'vi' ? 'Về tôi' : 'About me'} <span class="arrow" aria-hidden="true">→</span></a>
         <button type="button" class="button about-doc hero-cta__cv" data-doc="cv" hidden>CV <span class="arrow" aria-hidden="true">↗</span></button>
       </div>
     </div>
@@ -66,7 +65,6 @@ const serviceCopy: Record<string, { en: string; vi: string }> = {
     <div class="section-heading scene-heading" data-reveal>
       <div><h2 id="work-heading" class="display" data-edit="works.title" data-edit-type="text" data-edit-label="Works title">{locale === 'vi' ? 'Tác phẩm' : 'My Works'}</h2>
         <p>{locale === 'vi' ? 'Tác phẩm 3D, video và công cụ của Jiro.' : '3D work, videos and tools by Jiro.'}</p></div>
-        <a class="button" href="https://linktr.ee/jiro210" target="_blank" rel="noreferrer">{locale === 'vi' ? 'Xem thêm trên Linktree' : 'More on Linktree'} <span class="arrow" aria-hidden="true">↗</span></a>
       </div>
     <WorksCarousel locale={locale} items={worksItems} />
   </section>
@@ -83,23 +81,7 @@ const serviceCopy: Record<string, { en: string; vi: string }> = {
 
 
 
-  <section class="full-body-section scene-chapter--character" id="character" aria-labelledby="full-body-title" data-motion-section="character">
-    <div class="full-body-section__frame frame">
-      <div class="full-body-section__heading" data-reveal>
-        <span class="eyebrow">06 / {locale === 'vi' ? 'GIỚI THIỆU' : 'ABOUT THE ARTIST'}</span>
-      </div>
-      <div class="full-body-section__copy" data-reveal>
-        <span class="eyebrow">@JIRO · VIETNAM</span>
-        <h2 id="full-body-title" class="display" data-edit="about.title" data-edit-type="text" data-edit-label="About title">{locale === 'vi' ? <span class="fragment">Về <em>tôi.</em></span> : <span class="fragment">About <em>me.</em></span>}</h2>
-        <p data-edit="about.text" data-edit-type="text" data-edit-label="About text">{locale === 'vi' ? 'Nghệ sĩ 3D độc lập tại Việt Nam, tập trung vào tạo hình nhân vật, animation và trải nghiệm hình ảnh giàu cảm xúc.' : 'An independent 3D artist based in Vietnam, creating character work, animation and immersive visual experiences.'}</p>
-        <div class="about-docs">
-          <button type="button" class="button button--bright about-doc" data-doc="cv" data-edit="about.cv" data-edit-type="button" data-edit-label="CV button" hidden>{locale === 'vi' ? 'Xem CV' : 'View CV'} <span class="arrow" aria-hidden="true">↗</span></button>
-          <button type="button" class="button about-doc" data-doc="portfolio" data-edit="about.portfolio" data-edit-type="button" data-edit-label="Portfolio button" hidden>{locale === 'vi' ? 'Xem Portfolio' : 'View Portfolio'} <span class="arrow" aria-hidden="true">↗</span></button>
-        </div>
-        
-      </div>
-    </div>
-  </section>
+
 
 
 

@@ -16,21 +16,12 @@ const t = (en: string, vi: string) => (locale === 'vi' ? vi : en);
       <p>{t('Open a character to orbit it, inspect the wireframe, texture maps, UV layout and polycount.', 'Mở một nhân vật để xoay, xem lưới wireframe, map texture, UV và số tris.')}</p>
     </div>
 
-    <div class="vm-toolbar">
-      <label class="button vm-pick">
-        <input type="file" accept=".glb,.fbx,.zip" multiple data-vm-local hidden />
-        {t('Preview a .glb / .fbx / .zip from your computer', 'Xem thử file .glb / .fbx / .zip từ máy bạn')}
-      </label>
-      <span class="vm-hint">{t('Runs in your browser — nothing is uploaded.', 'Chạy ngay trong trình duyệt — không tải lên đâu cả.')}</span>
-      <span class="vm-admin-tag" data-vm-admin-tag hidden>{t('Signed in as admin: open a file, then "Publish".', 'Đang đăng nhập admin: mở file rồi bấm "Đăng".')}</span>
-    </div>
-
     <div class="vm-grid" data-vm-grid aria-live="polite"></div>
     <p class="vm-empty" data-vm-empty hidden>
       {t('Characters will be published here soon, each one open to orbit, wireframe and texture maps.', 'Các nhân vật sẽ sớm được đăng ở đây, xoay được và xem được wireframe, texture.')}
     </p>
   </section>
-  <div class="frame chapter-exit"><a class="button" data-next-page href={localizedPath('/hire', locale)}>{t('Next: Hire', 'Sang trang Hire')} <span aria-hidden="true">→</span></a></div>
+  <div class="frame chapter-exit"><a class="button" data-next-page href={localizedPath('/hire', locale)}>{t('Next: About me', 'Sang trang Về tôi')} <span aria-hidden="true">→</span></a></div>
 
   <div class="vm-modal" data-vm-modal role="dialog" aria-modal="true" aria-labelledby="vm-title" hidden>
     <div class="vm-backdrop" data-vm-close></div>
@@ -38,14 +29,8 @@ const t = (en: string, vi: string) => (locale === 'vi' ? vi : en);
       <header class="vm-top">
         <div class="vm-heading">
           <h2 id="vm-title" data-vm-title></h2><p data-vm-desc></p>
-          <div class="vm-publish-form" data-vm-publish-form hidden>
-            <input type="text" data-vm-name maxlength="80" placeholder={t('Character name', 'Tên nhân vật')} aria-label={t('Character name', 'Tên nhân vật')} />
-            <input type="text" data-vm-notes maxlength="300" placeholder={t('Short note (software, role, style)…', 'Ghi chú ngắn (phần mềm, vai trò, phong cách)…')} aria-label={t('Short note', 'Ghi chú ngắn')} />
-          </div>
         </div>
         <div class="vm-top-actions">
-          <button type="button" class="vm-btn vm-publish" data-vm-publish hidden>{t('Publish', 'Đăng')}</button>
-          <button type="button" class="vm-btn vm-remove" data-vm-remove hidden>{t('Remove', 'Gỡ')}</button>
           <button type="button" class="vm-btn" data-vm-close aria-label={t('Close', 'Đóng')}>✕</button>
         </div>
       </header>
@@ -73,6 +58,12 @@ const t = (en: string, vi: string) => (locale === 'vi' ? vi : en);
             </label>
           </div>
 
+          <div class="vm-channel" data-vm-checker hidden>
+            <label>{t('Checker scale', 'Cỡ checker')}
+              <input type="range" min="4" max="64" step="4" value="16" data-vm-checker-range />
+            </label>
+          </div>
+
           <div class="vm-tools">
             <button type="button" data-tool="zoom-in" aria-label={t('Zoom in', 'Phóng to')}>＋</button>
             <button type="button" data-tool="zoom-out" aria-label={t('Zoom out', 'Thu nhỏ')}>－</button>
@@ -97,7 +88,10 @@ const t = (en: string, vi: string) => (locale === 'vi' ? vi : en);
           </section>
           <section class="vm-uv" data-vm-uv hidden>
             <h3>{t('UV layout', 'Bố cục UV')}</h3>
-            <canvas data-vm-uv-canvas width="640" height="640"></canvas>
+            <button type="button" class="vm-uv-open" data-vm-uv-open aria-label={t('Open UV layout full screen', 'Mở UV toàn màn hình')}>
+              <canvas data-vm-uv-canvas width="512" height="512"></canvas>
+              <span>{t('Tap to zoom ⤢', 'Bấm để phóng to ⤢')}</span>
+            </button>
             <label class="vm-uv-pick">{t('Mesh', 'Mesh')} <select data-vm-uv-mesh></select></label>
             <p class="vm-note" data-vm-uv-note></p>
           </section>

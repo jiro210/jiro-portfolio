@@ -1,5 +1,4 @@
 ---
-import AboutPage from '../about.astro';
 import ContactPage from '../contact.astro';
 import HomePage from '../index.astro';
 import PortfolioPage from '../portfolio.astro';
@@ -21,7 +20,6 @@ const pageByKey = {
   contact: ContactPage,
   services: ServicesPage,
   pricing: PricingPage,
-  about: AboutPage,
   portfolio: PortfolioPage,
   privacy: PrivacyPage,
   terms: TermsPage,
@@ -39,7 +37,6 @@ export function getStaticPaths() {
     { params: { slug: 'contact' }, props: { page: 'contact' } },
     { params: { slug: 'services' }, props: { page: 'services' } },
     { params: { slug: 'pricing' }, props: { page: 'pricing' } },
-    { params: { slug: 'about' }, props: { page: 'about' } },
     { params: { slug: 'portfolio' }, props: { page: 'portfolio' } },
     { params: { slug: 'privacy' }, props: { page: 'privacy' } },
     { params: { slug: 'terms' }, props: { page: 'terms' } },

@@ -203,3 +203,29 @@ html.ed-modal { overscroll-behavior: none; }
 .ed-ready li.is-todo .ed-ready__mark { color: #b69a82; }
 /* the panel must not hide the site's own header buttons */
 html.is-editing:not(.ed-collapsed) .site-header { padding-right: 372px; }
+
+/* Models: click a card to open it */
+.ed-modelrow{display:flex;align-items:center;gap:8px}
+.ed-modelrow__main{display:flex;flex:1;min-width:0;align-items:center;gap:12px;padding:6px;border:1px solid transparent;border-radius:10px;color:inherit;background:none;text-align:left;cursor:pointer}
+.ed-modelrow__main:hover,.ed-modelcard.is-open .ed-modelrow__main{border-color:var(--ed-accent,#b69a82);background:rgb(255 255 255 / 4%)}
+.ed-modelrow__main img{width:48px;height:60px;object-fit:cover;border-radius:6px;flex:0 0 auto}
+.ed-modelrow__fields{display:grid;flex:1;min-width:0;gap:2px}
+.ed-modelrow__fields b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ed-modelrow__fields small{opacity:.7}
+.ed-modelbody{display:grid;gap:12px;margin:8px 0 4px;padding:12px;border:1px solid rgb(255 255 255 / 10%);border-radius:10px}
+.ed-field{display:grid;gap:4px;font-size:12px}
+.ed-cover{display:flex;gap:12px;align-items:flex-start}
+.ed-cover__img{width:96px;aspect-ratio:4/5;object-fit:cover;border-radius:8px;flex:0 0 auto}
+.ed-cover__btns{display:grid;gap:8px;flex:1;min-width:0}
+.ed-tex__title{display:block;margin-bottom:8px}
+@media (max-width:700px){.ed-modelrow{flex-wrap:wrap}.ed-modelrow__btns{margin-left:auto}.ed-cover{flex-direction:column}}
+
+/* Editing on a phone: keep the page reachable above the panel, hide floating chat */
+html.is-editing .chat{display:none}
+@media (max-width:899px){
+  html.is-editing:not(.ed-collapsed) body{padding-bottom:46vh}
+  .ed-bar{height:48px;padding:0 8px}
+  .ed-bar__group{padding-left:6px}
+  .ed-bar .ed-chip{white-space:nowrap}
+  .ed-side{height:44vh;overflow:auto;-webkit-overflow-scrolling:touch}
+}

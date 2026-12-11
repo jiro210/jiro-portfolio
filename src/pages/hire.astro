@@ -17,7 +17,7 @@ const steps = vi
 <BaseLayout title={vi ? 'Hire Jiro — Nghệ sĩ nhân vật 3D' : 'Hire Jiro — 3D Character Artist'} description={vi ? 'Showreel, tác phẩm tâm đắc, công cụ, CV và cách đặt job nhân vật 3D stylized/anime với Jiro.' : 'Showreel, favorite works, tools, CV and how to commission stylized/anime 3D characters from Jiro.'} currentPath="/hire">
   <section class="section frame hire" data-motion-section="hire">
     <div class="hire-head" data-reveal>
-      <span class="eyebrow">Hire</span>
+      <span class="eyebrow">{vi ? 'Về tôi' : 'About me'}</span>
       <h1 class="display">{vi ? <span class="fragment">Nhân vật anime<br /><em>có hồn,</em> sẵn sàng vào game.</span> : <span class="fragment">Anime characters<br /><em>with a soul,</em> ready for games.</span>}</h1>
       <p>{vi ? 'Jiro — 3D Character Artist, Sài Gòn. “He hears colors.”' : 'Jiro — 3D Character Artist, Saigon. “He hears colors.”'}</p>
       <div class="about-docs">
@@ -55,10 +55,19 @@ const steps = vi
       </div>
     </div>
 
-    <div class="hire-block" id="channels" data-reveal>
-      <h2>{vi ? 'Kênh sáng tạo' : 'Channels'}</h2>
+    <div class="hire-block hire-channels-block" id="channels" data-reveal>
+      <div class="hire-channels-head">
+        <h2>{vi ? 'Kênh của Jiro' : 'Channels'}</h2>
+        <a class="button hire-linktree" href={hire.linktree} target="_blank" rel="noreferrer">Linktree <span aria-hidden="true">↗</span></a>
+      </div>
       <ul class="hire-channels">
-        {hire.channels.map((c) => <li><a href={c.url} target="_blank" rel="noreferrer">{c.name} ↗</a>{c.stat && <span>{c.stat}</span>}</li>)}
+        {hire.channels.map((c) => (
+          <li><a class="hire-link" href={c.url} target="_blank" rel="noreferrer">
+            <span class="hire-link__glyph" aria-hidden="true">{c.name[0]}</span>
+            <span class="hire-link__text"><b>{c.name}</b>{c.stat && <small>{c.stat}</small>}</span>
+            <span class="hire-link__go" aria-hidden="true">↗</span>
+          </a></li>
+        ))}
       </ul>
     </div>
 

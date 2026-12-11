@@ -197,6 +197,24 @@ function mount(root: HTMLElement) {
   /* ── Detail view ── */
   let opener: HTMLElement | null = null;
   let open = false;
+
+  /* ── Gentle auto-drift: the row glides sideways by itself; any touch, wheel or key pauses it for 5 s. ── */
+  const IDLE_MS = 5000, DRIFT = 0.22; // cards per second
+  let lastTouch = -Infinity, inView = false, driftLast = 0;
+  const touched = () => { lastTouch = performance.now(); };
+  for (const ev of ['pointerdown', 'wheel', 'keydown', 'focusin'] as const) root.addEventListener(ev, touched, { passive: true });
+  new IntersectionObserver((entries) => { inView = entries.some((e) => e.isIntersecting); }, { threshold: 0.2 }).observe(root);
+  const drift = (now: number) => {
+    const dt = Math.min(0.05, (now - (driftLast || now)) / 1000);
+    driftLast = now;
+    if (!reduced && inView && !open && !dragging && !document.hidden && cards.length > 1 && now - lastTouch > IDLE_MS && !root.hasAttribute('data-works-sample')) {
+      cancelAnimationFrame(raf);
+      pos += DRIFT * dt; target = pos;
+      render();
+    }
+    requestAnimationFrame(drift);
+  };
+  requestAnimationFrame(drift);
   let ghost: HTMLElement | null = null;
 
   const fill = (card: HTMLElement) => {

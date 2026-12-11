@@ -29,8 +29,7 @@ const orbit = ['/skills', '/gallery', '/contact'].includes(route) ? route.slice(
 const navItems = [
   { label: locale === 'vi' ? 'Tác phẩm' : 'Work', href: '/#selected-work' },
   { label: locale === 'vi' ? 'Mô hình 3D' : 'Models', href: '/models' },
-  { label: locale === 'vi' ? 'Giới thiệu' : 'About', href: '/#character' },
-  { label: 'Hire', href: '/hire' },
+  { label: locale === 'vi' ? 'Về tôi' : 'About me', href: '/hire' },
   { label: locale === 'vi' ? 'Liên hệ' : 'Contact', href: '/contact' },
 ];
 const dots = [{ label: locale === 'vi' ? 'Trang chủ' : 'Home', href: '/' }, ...navItems];
@@ -100,10 +99,9 @@ const dots = [{ label: locale === 'vi' ? 'Trang chủ' : 'Home', href: '/' }, ..
           <a class="footer-project" href={localizedHref('/contact')}>{locale === 'vi' ? 'Bắt đầu dự án' : 'Start a project'} <span aria-hidden="true">↗</span></a>
         </div>
         <div class="footer-links" aria-label={locale === 'vi' ? 'Liên kết cuối trang' : 'Footer links'}>
-          <a href={localizedHref('/#hero')}>{locale === 'vi' ? 'Trang chủ' : 'Home'}</a><a href={localizedHref('/hire')}>Hire</a><a href={localizedHref('/hire#commission')}>Commission</a><a href={localizedHref('/contact')}>{locale === 'vi' ? 'Liên hệ' : 'Contact'}</a><a href={localizedHref('/privacy')}>{locale === 'vi' ? 'Quyền riêng tư' : 'Privacy'}</a><a href={localizedHref('/terms')}>{locale === 'vi' ? 'Điều khoản' : 'Terms'}</a><a href={localizedHref('/terms#refund')}>{locale === 'vi' ? 'Hoàn tiền' : 'Refunds'}</a>
+          <a href={localizedHref('/#hero')}>{locale === 'vi' ? 'Trang chủ' : 'Home'}</a><a href={localizedHref('/hire')}>{locale === 'vi' ? 'Về tôi' : 'About me'}</a><a href={localizedHref('/hire#commission')}>Commission</a><a href={localizedHref('/contact')}>{locale === 'vi' ? 'Liên hệ' : 'Contact'}</a><a href={localizedHref('/privacy')}>{locale === 'vi' ? 'Quyền riêng tư' : 'Privacy'}</a><a href={localizedHref('/terms')}>{locale === 'vi' ? 'Điều khoản' : 'Terms'}</a><a href={localizedHref('/terms#refund')}>{locale === 'vi' ? 'Hoàn tiền' : 'Refunds'}</a>
           <a href="https://patreon.com/c/jiro04" target="_blank" rel="noreferrer">Patreon ↗</a>
           <a href="https://linktr.ee/jiro210" target="_blank" rel="noreferrer">Linktree ↗</a>
-          <a href="https://m.me/0jiro" target="_blank" rel="noreferrer">Messenger ↗</a>
           <a href="https://facebook.com/0jiro" target="_blank" rel="noreferrer">Facebook ↗</a>
           <a href="https://youtube.com/@Jiro04?sub_confirmation=1" target="_blank" rel="noreferrer">YouTube ↗</a>
           <a href="https://instagram.com/_jiro.miro/" target="_blank" rel="noreferrer">Instagram ↗</a>
@@ -123,7 +121,6 @@ const dots = [{ label: locale === 'vi' ? 'Trang chủ' : 'Home', href: '/' }, ..
       import '../scripts/perf';
       import '../scripts/site-motion.ts';
       import '../scripts/orbit-navigation';
-      import '../scripts/hole-away';
       import '../scripts/site-settings';
       import '../scripts/site-audio';
       import '../scripts/contact-form';
@@ -132,8 +129,7 @@ const dots = [{ label: locale === 'vi' ? 'Trang chủ' : 'Home', href: '/' }, ..
       import { mountCosmos } from '../scripts/cosmos';
       const horizon = document.querySelector<HTMLCanvasElement>('[data-blackhole]');
       const cosmos = document.querySelector<HTMLCanvasElement>('[data-cosmos]');
-      // The model viewer owns the GPU on /models: skip the black hole there (one WebGL context fewer).
-      if (horizon && document.documentElement.dataset.orbit !== 'models') mountBlackHole(horizon);
+      if (horizon) mountBlackHole(horizon);
       if (cosmos) requestAnimationFrame(() => setTimeout(() => void mountCosmos(cosmos), 0));
     </script>
   </body>

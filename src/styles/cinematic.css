@@ -886,8 +886,6 @@ button.pricing-card { cursor: pointer; font: inherit; color: inherit; }
 .hire-pick{display:grid;gap:6px;text-decoration:none;color:inherit}
 .hire-pick img{width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:12px}
 .hire-pick span{opacity:.75;font-size:14px}
-.hire-channels{list-style:none;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:12px 28px}
-.hire-channels li{display:flex;gap:10px;align-items:baseline}.hire-channels span{opacity:.75}
 .hire-steps{display:grid;gap:12px;padding-left:20px;margin:18px 0 24px;max-width:60ch}
 .hire-steps b{display:block}.hire-steps span{opacity:.8}
 .hire-commission{border-top:1px solid rgba(231,226,240,.18);padding-top:36px}
@@ -975,7 +973,6 @@ html[data-exhibit] .blackhole { opacity: 0; }
 
 /* Tools & skills shown inside the Hire page */
 .hire-skills { max-width: none; margin-left: 0; margin-top: 18px; }
-html[data-hole-away] .blackhole { opacity: 0; }
 
 /* Works: visitors never see empty sample frames. The owner still sees them while editing. */
 .wc__soon { display: none; max-width: 520px; margin: 28px 0 0; color: #c9c4cf; font-size: 16px; line-height: 1.6; }

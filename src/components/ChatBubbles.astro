@@ -17,15 +17,11 @@ const t = locale === 'vi'
     </div>
     <form class="chat__form" data-chat-form data-gmail-label={t.gmail} data-messenger-label={t.messenger} data-send-gmail={t.send} data-send-messenger={t.sendMessenger}>
       <input name="name" aria-label={t.name} required maxlength="80" placeholder={t.name} autocomplete="name" />
-      <input name="contact" aria-label={t.gmail} maxlength="120" placeholder={t.gmail} data-chat-contact autocomplete="email" />
       <textarea name="message" aria-label={t.message} required maxlength="2000" rows="3" placeholder={t.message}></textarea>
       <button type="submit" class="button button--bright" data-chat-send>{t.send}</button>
     </form>
   </section>
   <div class="chat__bubbles">
-    <button type="button" class="chat__fab chat__fab--messenger" data-chat-open="messenger" aria-label={`Messenger · ${t.open}`}>
-      <svg viewBox="0 0 24 24"><path d="M12 3C6.9 3 3 6.800 3 11.600c0 2.600 1.200 4.900 3.100 6.400V21l2.900-1.600c.9.300 2 .4 3 .4 5.100 0 9-3.800 9-8.600S17.100 3 12 3Z"/><path d="m7.500 13.200 3-3.200 2 2 3-2.800-3 3.200-2-2Z"/></svg>
-    </button>
     <button type="button" class="chat__fab chat__fab--gmail" data-chat-open="gmail" aria-label={`Gmail · ${t.open}`}>
       <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 8 8 6 8-6"/></svg>
     </button>

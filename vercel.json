@@ -3,7 +3,9 @@
     { "source": "/work", "destination": "/models", "permanent": true },
     { "source": "/work/:slug*", "destination": "/models", "permanent": true },
     { "source": "/vi/work", "destination": "/vi/models", "permanent": true },
-    { "source": "/vi/work/:slug*", "destination": "/vi/models", "permanent": true }
+    { "source": "/vi/work/:slug*", "destination": "/vi/models", "permanent": true },
+    { "source": "/about", "destination": "/hire", "permanent": true },
+    { "source": "/vi/about", "destination": "/vi/hire", "permanent": true }
   ],
   "headers": [
     {

@@ -41,8 +41,26 @@ function checkerTexture() {
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { g.fillStyle = (x + y) % 2 ? '#2b2b33' : '#d9d6de'; g.fillRect(x * s, y * s, s, s); }
   g.fillStyle = '#ff5d73'; g.font = 'bold 34px monospace';
   for (let y = 0; y < n; y += 4) for (let x = 0; x < n; x += 4) g.fillText(`${x / 4},${y / 4}`, x * s + 8, y * s + 40);
+  c.dataset.tiles = String(n);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
   return t;
+}
+
+
+/** Loads an image through fetch (so CORS, EXIF and huge files behave), shrinks it to the GPU-friendly limit and returns a canvas texture. */
+async function loadTexture(url: string, limit: number): Promise<THREE.CanvasTexture> {
+  let source: CanvasImageSource, w: number, h: number, close: (() => void) | null = null;
+  try {
+    const res = await fetch(url, { mode: 'cors' }); if (!res.ok) throw new Error(String(res.status));
+    const bmp = await createImageBitmap(await res.blob()); source = bmp; w = bmp.width; h = bmp.height; close = () => bmp.close();
+  } catch {
+    const img = await new Promise<HTMLImageElement>((ok, no) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = () => no(new Error('image failed')); i.src = url; });
+    source = img; w = img.naturalWidth; h = img.naturalHeight;
+  }
+  const k = Math.min(1, limit / Math.max(w, h));
+  const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+  c.getContext('2d')!.drawImage(source, 0, 0, c.width, c.height); close?.();
+  return new THREE.CanvasTexture(c);
 }
 
 export class ModelViewer {
@@ -177,10 +195,14 @@ export class ModelViewer {
   }
 
   /** Assign textures per material (keys = material names). A packed texture (ORM) is split into its channels. */
+  /** Slots (material · slot) that could not be loaded in the last applyMaps call. */
+  failedMaps: string[] = [];
+
   async applyMaps(maps: Record<string, MatMaps>): Promise<ModelStats> {
-    const loader = new THREE.TextureLoader(); loader.setCrossOrigin('anonymous');
-    const cache = new Map<string, Promise<THREE.Texture>>();
-    const fetchTex = (url: string) => { let p = cache.get(url); if (!p) { p = loader.loadAsync(url); cache.set(url, p); } return p; };
+    this.failedMaps = [];
+    const limit = Math.min(this.renderer.capabilities.maxTextureSize, matchMedia('(max-width: 900px)').matches ? 2048 : 4096);
+    const cache = new Map<string, Promise<THREE.CanvasTexture>>();
+    const fetchTex = (url: string) => { let p = cache.get(url); if (!p) { p = loadTexture(url, limit); cache.set(url, p); } return p; };
     const built = new Map<string, THREE.Material>();
     for (const mesh of this.meshes) {
       const orig = mesh.userData.orig as THREE.Material | THREE.Material[]; const list = Array.isArray(orig) ? orig : [orig];
@@ -200,7 +222,7 @@ export class ModelViewer {
     return this.stats;
   }
 
-  private async buildMaterial(base: THREE.MeshStandardMaterial, spec: MatMaps, fetchTex: (u: string) => Promise<THREE.Texture>, flipY: boolean): Promise<THREE.Material> {
+  private async buildMaterial(base: THREE.MeshStandardMaterial, spec: MatMaps, fetchTex: (u: string) => Promise<THREE.CanvasTexture>, flipY: boolean): Promise<THREE.Material> {
     const needPhysical = !!(spec.clearcoat || spec.transmission || spec.packed && [spec.packed.r, spec.packed.g, spec.packed.b].some((x) => x === 'clearcoat' || x === 'transmission'));
     let m: any;
     if (needPhysical && !(base as any).isMeshPhysicalMaterial) { m = new THREE.MeshPhysicalMaterial(); THREE.MeshStandardMaterial.prototype.copy.call(m, base); m.name = base.name; } else m = base.clone();
@@ -209,8 +231,9 @@ export class ModelViewer {
       tex.flipY = flipY; tex.colorSpace = slot === 'diffuse' ? THREE.SRGBColorSpace : THREE.NoColorSpace; tex.channel = 0; tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.anisotropy = 8; tex.needsUpdate = true;
       m[prop] = tex; if (factor) m[factor] = 1; if (slot === 'diffuse') m.color.set(0xffffff);
     };
-    for (const slot of SLOTS) { const url = spec[slot]; if (url) put(slot, (await fetchTex(url)).clone()); }
-    if (spec.packed?.url) {
+    const fail = (slot: string) => this.failedMaps.push(`${base.name} · ${slot}`);
+    for (const slot of SLOTS) { const url = spec[slot]; if (!url) continue; try { put(slot, (await fetchTex(url)).clone()); } catch { fail(slot); } }
+    if (spec.packed?.url) try {
       const img: any = (await fetchTex(spec.packed.url)).image; const w = img.width, h = img.height;
       const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true })!; g.drawImage(img, 0, 0);
       const px = g.getImageData(0, 0, w, h).data;
@@ -220,7 +243,7 @@ export class ModelViewer {
         for (let i = 0; i < w * h; i++) { const v = px[i * 4 + idx]; d.data[i * 4] = d.data[i * 4 + 1] = d.data[i * 4 + 2] = v; d.data[i * 4 + 3] = 255; }
         og.putImageData(d, 0, 0); put(target, new THREE.CanvasTexture(out));
       });
-    }
+    } catch { fail('ORM'); }
     m.needsUpdate = true;
     return m;
   }
@@ -382,6 +405,11 @@ export class ModelViewer {
     return await new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('thumbnail failed'))), 'image/jpeg', 0.86));
   }
 
+  /** Scale of the UV-check checker in 3D (1 = default, 2 = twice as many squares). */
+  setCheckerScale(k: number) {
+    this.checker ??= checkerTexture(); this.checker.repeat.set(k, k); this.checker.needsUpdate = true; this.dirty = true;
+  }
+
   dispose() {
     this.disposed = true; cancelAnimationFrame(this.raf); this.ro.disconnect(); this.clear();
     this.controls.dispose(); this.renderer.dispose(); this.renderer.domElement.remove();
@@ -397,7 +425,7 @@ export function drawUV(canvas: HTMLCanvasElement, meshes: UVMesh[], background: 
   const list = only === null ? meshes : [meshes[only]].filter(Boolean);
   for (const m of list) {
     const idx = m.index; const n = idx ? idx.length : m.uv.length / 2;
-    const stride = n / 3 > 250000 ? Math.ceil(n / 3 / 250000) : 1;
+    const stride = n / 3 > 60000 ? Math.ceil(n / 3 / 60000) : 1;
     g.beginPath();
     for (let t = 0; t < n; t += 3 * stride) {
       const a = idx ? idx[t] : t, b = idx ? idx[t + 1] : t + 1, c = idx ? idx[t + 2] : t + 2;
