@@ -42,9 +42,9 @@ const t = (en: string, vi: string) => (locale === 'vi' ? vi : en);
           <p class="vm-error" data-vm-error hidden></p>
 
           <div class="vm-modes" role="group" aria-label={t('View mode', 'Chế độ xem')}>
-            <button type="button" data-mode="shaded" aria-pressed="true">{t('Shaded', 'Đủ màu')}</button>
-            <button type="button" data-mode="texture" aria-pressed="false">{t('Texture', 'Texture')}</button>
-            <button type="button" data-mode="clay" aria-pressed="false">{t('Clay', 'Đất sét')}</button>
+            <button type="button" data-mode="shaded" aria-pressed="true">{t('Lit', 'Lit (đủ sáng)')}</button>
+            <button type="button" data-mode="texture" aria-pressed="false">{t('Unlit', 'Unlit (texture)')}</button>
+            <button type="button" data-mode="clay" aria-pressed="false">{t('Lighting only', 'Chỉ ánh sáng')}</button>
             <button type="button" data-mode="wire" aria-pressed="false">{t('Wireframe', 'Lưới')}</button>
             <button type="button" data-mode="uv" aria-pressed="false">{t('UV check', 'Kiểm UV')}</button>
             <button type="button" data-mode="normals" aria-pressed="false">{t('Normals', 'Normals')}</button>
@@ -71,7 +71,37 @@ const t = (en: string, vi: string) => (locale === 'vi' ? vi : en);
             <button type="button" data-tool="wire-overlay" aria-pressed="false" title={t('Wireframe over shading', 'Lưới phủ lên màu')}>⌗</button>
             <button type="button" data-tool="grid" aria-pressed="true" title={t('Floor grid', 'Lưới sàn')}>▦</button>
             <button type="button" data-tool="rotate" aria-pressed="false" title={t('Auto-rotate', 'Tự xoay')}>↻</button>
+            <button type="button" data-tool="rig" aria-pressed="false" title={t('Skeleton (MetaHuman rig)', 'Xương (rig MetaHuman)')}>🦴</button>
+            <button type="button" data-tool="fx" aria-pressed="false" title={t('Render: post process, Lit, Lumen-style', 'Render: post process, Lit, Lumen-style')}>✨</button>
             <button type="button" data-tool="anim" aria-pressed="false" title={t('Play animation', 'Chạy animation')} hidden>▶</button>
+          </div>
+          <div class="vm-pop vm-rig" data-vm-rig hidden>
+            <h4>{t('Skeleton', 'Xương')} <small data-vm-rig-kind></small></h4>
+            <p class="vm-note" data-vm-rig-note></p>
+            <div class="vm-chips" data-vm-rig-groups></div>
+            <label>{t('Bone', 'Bone')} <select data-vm-rig-bone></select></label>
+            <p class="vm-note">{t('Tap a joint, then drag the coloured rings to rotate it.', 'Bấm vào khớp, rồi kéo vòng màu để xoay thử.')}</p>
+            <button type="button" class="vm-btn-sm" data-vm-rig-reset>{t('Reset pose', 'Về tư thế gốc')}</button>
+          </div>
+          <div class="vm-pop vm-fx" data-vm-fx hidden>
+            <h4>{t('Render', 'Render')} <small>UE5-style</small></h4>
+            <label>{t('Preset', 'Mẫu')}
+              <select data-vm-fx-preset>
+                <option value="off">Lit (default)</option>
+                <option value="cinematic">Post process · Cinematic</option>
+                <option value="lumen">Lumen-style (approx.)</option>
+              </select>
+            </label>
+            <label>{t('Tone mapping', 'Tone mapping')}
+              <select data-vm-fx-tone><option value="aces">ACES Filmic</option><option value="agx">AgX</option><option value="neutral">Neutral</option><option value="none">Linear</option></select>
+            </label>
+            <label>{t('Exposure', 'Độ phơi sáng')}<input type="range" min="0.4" max="2" step="0.05" value="1" data-vm-fx-exposure /></label>
+            <label>Bloom<input type="range" min="0" max="1.2" step="0.05" value="0" data-vm-fx-bloom /></label>
+            <label>Vignette<input type="range" min="0" max="1" step="0.05" value="0" data-vm-fx-vignette /></label>
+            <label>{t('Chromatic aberration', 'Lệch màu viền')}<input type="range" min="0" max="1" step="0.05" value="0" data-vm-fx-aberration /></label>
+            <label class="vm-check"><input type="checkbox" data-vm-fx-ao /> {t('Ambient occlusion (desktop)', 'Ambient occlusion (máy tính)')}</label>
+            <label class="vm-check"><input type="checkbox" data-vm-fx-lumen /> {t('Lumen-style bounce + soft shadow', 'Lumen-style: ánh sáng dội + bóng mềm')}</label>
+            <p class="vm-note">{t('Lumen-style is an approximation (screen-space AO, bounce light, soft shadows), not real-time ray-traced Lumen.', 'Lumen-style chỉ là mô phỏng gần đúng (AO, ánh sáng dội, bóng mềm), không phải Lumen thật của UE5.')}</p>
           </div>
           <p class="vm-controls-hint">{t('Drag: orbit · Wheel/pinch: zoom · Right-drag/two fingers: pan', 'Kéo: xoay · Lăn/chụm: zoom · Chuột phải/hai ngón: dịch')}</p>
         </div>

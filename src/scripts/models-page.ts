@@ -4,6 +4,8 @@
  * GLB + thumbnail go to the public Supabase bucket `media`, the list lives in `site_settings.models`.
  */
 import { fetchModels, partsOf, type ModelEntry as Entry } from '../lib/models-store';
+import { GROUPS, type BoneGroup, type RigView } from './rig-view';
+import { LOOKS, LOOK_OFF, type Look, type ToneName } from './viewer-post';
 import type { Channel, ModelStats, ModelViewer, UVMesh, ViewMode } from './model-viewer';
 
 const root = document.querySelector<HTMLElement>('[data-models]');
@@ -33,6 +35,47 @@ function init(page: HTMLElement) {
   let opener: HTMLElement | null = null;
   let uvClose: (() => void) | null = null;
   let token = 0;
+  let rig: RigView | null = null;
+  const rigBox = $('[data-vm-rig]'), fxBox = $('[data-vm-fx]');
+  const rigBone = $<HTMLSelectElement>('[data-vm-rig-bone]'), rigGroups = $('[data-vm-rig-groups]'), rigKind = $('[data-vm-rig-kind]'), rigNote = $('[data-vm-rig-note]');
+  const fx = (k: string) => $<HTMLInputElement>(`[data-vm-fx-${k}]`);
+  const fxPreset = $<HTMLSelectElement>('[data-vm-fx-preset]'), fxTone = $<HTMLSelectElement>('[data-vm-fx-tone]');
+  const GROUP_NAME: Record<BoneGroup, [string, string]> = { spine: ['Spine', 'Cột sống'], head: ['Head', 'Đầu'], arms: ['Arms', 'Tay'], hands: ['Fingers', 'Ngón tay'], legs: ['Legs', 'Chân'], other: ['Other', 'Khác'] };
+  const closePops = (except?: HTMLElement) => { for (const b of [rigBox, fxBox]) if (b !== except) b.hidden = true; setPressed('rig', !rigBox.hidden); setPressed('fx', !fxBox.hidden); };
+
+  async function toggleRig(on: boolean) {
+    if (!viewer) return;
+    if (!on) { rig?.disable(); rigBox.hidden = true; setPressed('rig', false); return; }
+    closePops(rigBox);
+    const { RigView } = await import('./rig-view');
+    rig ??= new RigView(viewer); rig.enable();
+    rigKind.textContent = rig.kind === 'metahuman' ? 'MetaHuman' : rig.kind === 'reference' ? t('MetaHuman reference', 'MetaHuman mẫu') : t('Custom rig', 'Rig riêng');
+    rigNote.textContent = rig.kind === 'reference'
+      ? t('This model has no skeleton, so a MetaHuman reference skeleton is shown at its height. It is not bound to the mesh.', 'Mô hình này chưa có xương, nên hiện bộ xương MetaHuman mẫu theo chiều cao. Nó không gắn vào mesh.')
+      : t(`${rig.names().length} bones from this model.`, `${rig.names().length} bone của mô hình này.`);
+    const counts = rig.groupCounts();
+    rigGroups.replaceChildren(...GROUPS.filter((g) => counts[g]).map((g) => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'vm-chip'; b.setAttribute('aria-pressed', 'true'); b.dataset.group = g;
+      b.textContent = `${t(...GROUP_NAME[g])} ${counts[g]}`;
+      b.addEventListener('click', () => { const next = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', String(next)); rig?.setGroupVisible(g, next); });
+      return b;
+    }));
+    rigBone.replaceChildren(new Option('—', ''), ...rig.names().map((n) => new Option(n, n)));
+    rig.onSelect = (name) => { rigBone.value = name ?? ''; };
+    rigBox.hidden = false; setPressed('rig', true);
+  }
+  rigBone.addEventListener('change', () => rig?.select(rigBone.value || null));
+  $('[data-vm-rig-reset]').addEventListener('click', () => rig?.resetPose());
+
+  function readLook(): Look {
+    const on = fxPreset.value !== 'off' || fx('ao').checked || fx('lumen').checked || +fx('bloom').value > 0 || +fx('vignette').value > 0 || +fx('aberration').value > 0 || fxTone.value !== 'aces' || +fx('exposure').value !== 1;
+    return { ...LOOK_OFF, on, tone: fxTone.value as ToneName, exposure: +fx('exposure').value, bloom: +fx('bloom').value, vignette: +fx('vignette').value, aberration: +fx('aberration').value, grain: fxPreset.value === 'off' ? 0 : .04, ao: fx('ao').checked, lumen: fx('lumen').checked };
+  }
+  const applyLook = () => viewer?.setLook(readLook());
+  const pushLook = (l: Look) => { fxTone.value = l.tone; fx('exposure').value = String(l.exposure); fx('bloom').value = String(l.bloom); fx('vignette').value = String(l.vignette); fx('aberration').value = String(l.aberration); fx('ao').checked = l.ao; fx('lumen').checked = l.lumen; };
+  fxPreset.addEventListener('change', () => { pushLook(LOOKS[fxPreset.value] ?? LOOK_OFF); applyLook(); });
+  for (const k of ['exposure', 'bloom', 'vignette', 'aberration', 'ao', 'lumen']) fx(k).addEventListener('input', () => { if (fxPreset.value === 'off' && (k === 'ao' || k === 'lumen' || +fx(k).value !== 0)) { /* manual tweak keeps preset label */ } applyLook(); });
+  fxTone.addEventListener('change', applyLook);
 
   const fmt = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(2)}M` : n >= 1e4 ? `${(n / 1e3).toFixed(1)}k` : n.toLocaleString('en-US'));
   const mb = (n: number) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
@@ -73,7 +116,7 @@ function init(page: HTMLElement) {
   }
   function closeModal() {
     token++; modal.hidden = true; document.documentElement.classList.remove('vm-open');
-    viewer?.dispose(); viewer = null; host.replaceChildren(); stats = null; uvClose?.(); uvClose = null;
+    rig = null; viewer?.dispose(); viewer = null; host.replaceChildren(); stats = null; rigBox.hidden = true; fxBox.hidden = true; uvClose?.(); uvClose = null;
     const u = new URL(location.href); if (u.searchParams.has('m')) { u.searchParams.delete('m'); history.replaceState(null, '', u); }
     opener?.focus();
   }
@@ -96,6 +139,7 @@ function init(page: HTMLElement) {
   }
 
   async function show(source: (string | File)[], label: { title: string; note: string }, fromEl: HTMLElement | null, entry?: Entry) {
+    rig?.disable(); rig = null; rigBox.hidden = true; fxBox.hidden = true; fxPreset.value = 'off'; pushLook(LOOK_OFF);
     resetUI(); titleEl.textContent = label.title; descEl.textContent = label.note;
     openModal(fromEl);
     const my = ++token;
@@ -209,6 +253,8 @@ function init(page: HTMLElement) {
   channelSel.addEventListener('change', () => viewer?.setChannel(channelSel.value as Channel));
   modal.querySelectorAll<HTMLElement>('[data-tool]').forEach((b) => b.addEventListener('click', () => {
     if (!viewer) return; const tool = b.dataset.tool, on = b.getAttribute('aria-pressed') !== 'true';
+    if (tool === 'rig') { void toggleRig(on); return; }
+    if (tool === 'fx') { closePops(fxBox); fxBox.hidden = !on; setPressed('fx', on); return; }
     if (tool === 'zoom-in') viewer.zoom(0.8); else if (tool === 'zoom-out') viewer.zoom(1.25); else if (tool === 'reset') viewer.resetView();
     else if (tool === 'wire-overlay') { viewer.setWireOverlay(on); b.setAttribute('aria-pressed', String(on)); }
     else if (tool === 'grid') { viewer.setGrid(on); b.setAttribute('aria-pressed', String(on)); }

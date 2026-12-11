@@ -123,3 +123,33 @@
 .uvv__info{margin:12px 0 0;color:#9a95a2;font-size:12px;line-height:1.5}
 .uvv-open body{overflow:hidden}
 @media (max-width:600px){.uvv__opts{width:calc(100vw - 24px);top:auto;bottom:12px;max-height:46svh}.uvv__opts:not([open]){width:auto}}
+
+/* skeleton + render panels */
+.vm-pop{position:absolute;z-index:3;right:64px;top:14px;display:grid;gap:9px;width:min(280px,calc(100% - 92px));max-height:calc(100% - 60px);overflow:auto;padding:12px 14px;border:1px solid var(--line);border-radius:12px;color:#e8e4ee;background:rgb(10 10 14 / 86%);backdrop-filter:blur(10px);font-size:13px}
+.vm-pop[hidden]{display:none}
+.vm-pop h4{margin:0;font-size:13px;letter-spacing:.14em;text-transform:uppercase}
+.vm-pop h4 small{margin-left:6px;color:#7fe7ff;font-size:12px;letter-spacing:.04em;text-transform:none}
+.vm-pop label{display:grid;gap:4px;font-size:12px;color:#cfc9d6}
+.vm-pop select{min-height:34px;border:1px solid var(--line);border-radius:8px;color:#fff;background:#15141a;font-size:13px}
+.vm-pop input[type=range]{width:100%}
+.vm-pop .vm-check{display:flex;align-items:center;gap:8px}
+.vm-pop .vm-note{margin:0;font-size:12px;line-height:1.45;color:#a9a3b1}
+.vm-chips{display:flex;flex-wrap:wrap;gap:6px}
+.vm-chip,.vm-btn-sm{min-height:32px;padding:0 10px;border:1px solid var(--line);border-radius:999px;color:#cfc9d6;background:transparent;font-size:12px;cursor:pointer}
+.vm-chip[aria-pressed=true]{color:#04141a;background:#7fe7ff;border-color:#7fe7ff}
+.vm-btn-sm:hover{border-color:var(--accent);color:#fff}
+@media (max-width:900px){.vm-pop{right:auto;left:10px;top:auto;bottom:34px;width:calc(100% - 20px);max-height:62%}}
+/* mobile: keep the model visible while a panel is open; two cards per row */
+@media (max-width:900px){
+  .vm-body:has(.vm-pop:not([hidden])){grid-template-rows:minmax(320px,74%) minmax(0,1fr)}
+  .vm-pop{max-height:44%;padding:10px 12px;gap:7px}
+  .vm-pop .vm-note{display:none}
+  .vm-pop .vm-note:first-of-type{display:block}
+}
+@media (max-width:640px){
+  .vm-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .vm-card img{aspect-ratio:3/4}
+  .vm-card-meta{padding:30px 10px 10px}
+  .vm-card-meta b{font-size:14px}
+}
+@media (min-width:1500px){.vm-grid{grid-template-columns:repeat(auto-fill,minmax(280px,1fr))}}

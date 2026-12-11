@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
+import { ViewerPost, type Look } from './viewer-post';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
@@ -94,6 +95,13 @@ export class ModelViewer {
   private wireMat = new THREE.MeshBasicMaterial({ color: WIRE, wireframe: true, transparent: true, opacity: 0.55, depthTest: true });
   private derived = new Map<THREE.Material, THREE.Material>();
   autoRotate = false;
+  /** Called right before every frame is drawn (used by the skeleton overlay). */
+  readonly beforeRender: Array<() => void> = [];
+  readonly key = new THREE.DirectionalLight('#ffffff', 1.0);
+  readonly rim = new THREE.DirectionalLight('#9fc8ff', 0.6);
+  readonly bounce = new THREE.HemisphereLight('#9db4ff', '#ff9d62', 0);
+  private post: ViewerPost | null = null;
+  private floor: THREE.Mesh | null = null;
 
   constructor(private host: HTMLElement) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
@@ -107,8 +115,10 @@ export class ModelViewer {
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     this.scene.environmentIntensity = 0.5;
-    const key = new THREE.DirectionalLight('#ffffff', 1.0); key.position.set(3, 5, 4); this.scene.add(key);
-    const rim = new THREE.DirectionalLight('#9fc8ff', 0.6); rim.position.set(-4, 2, -3); this.scene.add(rim);
+    this.key.position.set(3, 5, 4); this.scene.add(this.key);
+    this.rim.position.set(-4, 2, -3); this.scene.add(this.rim);
+    this.scene.add(this.bounce);
+    this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = true; this.controls.dampingFactor = 0.08; this.controls.zoomToCursor = true;
@@ -124,17 +134,65 @@ export class ModelViewer {
       if (this.autoRotate && !this.controlsActive()) { this.controls.autoRotate = true; }
       this.controls.autoRotateSpeed = 1.6;
       if (this.controls.update() || this.controls.autoRotate) this.dirty = true;
-      if (this.dirty) { this.dirty = false; this.renderer.render(this.scene, this.camera); }
+      if (this.dirty) { this.dirty = false; this.draw(); }
     };
     loop();
   }
 
   private controlsActive() { return false; }
 
+  private draw() {
+    for (const hook of this.beforeRender) hook();
+    if (this.post?.active) this.post.render(); else this.renderer.render(this.scene, this.camera);
+  }
+  invalidate() { this.dirty = true; }
+
+  /** All bones of the loaded model (empty when it is not rigged). */
+  bones(): THREE.Bone[] {
+    const set = new Set<THREE.Bone>();
+    for (const m of this.meshes) if ((m as THREE.SkinnedMesh).isSkinnedMesh) (m as THREE.SkinnedMesh).skeleton?.bones.forEach((b) => set.add(b));
+    return [...set];
+  }
+  bounds() { return new THREE.Box3().setFromObject(this.root ?? this.scene); }
+  pauseAnimation() { if (this.action) this.action.paused = true; this.dirty = true; }
+
+  /**
+   * UE5-style look: tone mapping, bloom, vignette, ambient occlusion and a "Lumen-style" bounce.
+   * This is an approximation built from screen-space tricks, not real Lumen ray-traced GI.
+   */
+  setLook(look: Look) {
+    this.post ??= new ViewerPost(this.renderer, this.scene, this.camera, this.host);
+    const mobile = matchMedia('(max-width: 900px)').matches;
+    this.post.apply({ ...look, ao: look.ao && !mobile });
+    if (!this.post.active) { this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.renderer.toneMappingExposure = 0.9; }
+    // Lumen-style: soft sky/ground bounce light, stronger image-based light and soft shadows from the key light
+    this.bounce.intensity = look.lumen ? 0.7 : 0;
+    this.scene.environmentIntensity = look.lumen ? 0.85 : 0.5;
+    this.key.castShadow = look.lumen;
+    if (look.lumen) this.fitShadow(mobile ? 1024 : 2048); else this.floor && (this.floor.visible = false);
+    this.scene.background = this.post.active ? new THREE.Color('#0d0c12') : null;
+    this.dirty = true;
+  }
+
+  private fitShadow(size: number) {
+    const box = this.bounds(); const s = box.getSize(new THREE.Vector3()); const c = box.getCenter(new THREE.Vector3());
+    const r = Math.max(s.x, s.y, s.z) * 1.1 || 1;
+    const cam = this.key.shadow.camera; cam.left = -r; cam.right = r; cam.top = r; cam.bottom = -r; cam.near = 0.01; cam.far = r * 8; cam.updateProjectionMatrix();
+    this.key.shadow.mapSize.set(size, size); this.key.shadow.bias = -0.0004; this.key.shadow.normalBias = r * 0.002; this.key.shadow.radius = 5;
+    this.key.target.position.copy(c); this.scene.add(this.key.target);
+    this.key.position.copy(c).add(new THREE.Vector3(r * 0.9, r * 1.5, r * 1.1));
+    for (const m of this.meshes) { m.castShadow = true; m.receiveShadow = true; }
+    if (!this.floor) {
+      this.floor = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShadowMaterial({ opacity: 0.45 }));
+      this.floor.rotation.x = -Math.PI / 2; this.floor.receiveShadow = true; this.scene.add(this.floor);
+    }
+    this.floor.scale.setScalar(r * 6); this.floor.position.set(c.x, box.min.y + r * 0.0005, c.z); this.floor.visible = true;
+  }
+
   resize() {
     const w = Math.max(1, this.host.clientWidth), h = Math.max(1, this.host.clientHeight);
     this.renderer.setSize(w, h, false); this.renderer.domElement.style.width = '100%'; this.renderer.domElement.style.height = '100%';
-    this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.dirty = true;
+    this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.post?.resize(w, h); this.dirty = true;
   }
 
   /** Load one or more GLB/FBX files (URL or File) into a single model. Several files = a model split into parts. */
@@ -395,7 +453,7 @@ export class ModelViewer {
     const prev = { pos: this.camera.position.clone(), target: this.controls.target.clone() };
     const prevMode = this.mode, prevOverlay = this.wireOverlay, prevGrid = this.grid?.visible ?? false;
     this.setWireOverlay(false); this.setMode('shaded'); if (this.grid) this.grid.visible = false; this.resetView();
-    this.renderer.render(this.scene, this.camera);
+    this.draw();
     const src = this.renderer.domElement; const c = document.createElement('canvas'); c.width = width; c.height = height;
     const g = c.getContext('2d')!; g.fillStyle = '#0d0c12'; g.fillRect(0, 0, width, height);
     const scale = Math.max(width / src.width, height / src.height);
@@ -412,7 +470,7 @@ export class ModelViewer {
 
   dispose() {
     this.disposed = true; cancelAnimationFrame(this.raf); this.ro.disconnect(); this.clear();
-    this.controls.dispose(); this.renderer.dispose(); this.renderer.domElement.remove();
+    this.post?.dispose(); this.controls.dispose(); this.renderer.dispose(); this.renderer.domElement.remove();
   }
 }
 
