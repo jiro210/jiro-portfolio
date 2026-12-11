@@ -1,12 +1,15 @@
 import { rest } from '../lib/supabase-public';
 
 const EMAIL = 'akatsukijiro04@gmail.com';
+const MESSENGER = 'https://m.me/0jiro';
 
 const root = document.querySelector<HTMLElement>('[data-chat]');
 if (root) {
   const panel = root.querySelector<HTMLElement>('[data-chat-panel]')!;
   const log = root.querySelector<HTMLElement>('[data-chat-log]')!;
   const form = root.querySelector<HTMLFormElement>('[data-chat-form]')!;
+  const channelLabel = root.querySelector<HTMLElement>('[data-chat-channel]')!;
+  let channel: 'gmail' | 'messenger' = 'gmail';
   let lastFab: HTMLElement | null = null;
 
   const bubble = (text: string, me = false, links?: { label: string; href: string }[]) => {
@@ -29,7 +32,14 @@ if (root) {
     log.append(p);
     log.scrollTop = log.scrollHeight;
   };
-  const open = (fab: HTMLElement) => {
+  const setChannel = (next: 'gmail' | 'messenger') => {
+    channel = next;
+    channelLabel.textContent = next === 'gmail' ? 'Gmail' : 'Messenger';
+    const sendBtn = form.querySelector<HTMLElement>('[data-chat-send]');
+    if (sendBtn) sendBtn.textContent = next === 'gmail' ? form.dataset.sendGmail! : form.dataset.sendMessenger!;
+  };
+  const open = (next: 'gmail' | 'messenger', fab: HTMLElement) => {
+    setChannel(next);
     lastFab = fab;
     panel.hidden = false;
     root.classList.add('is-open');
@@ -43,7 +53,8 @@ if (root) {
     lastFab?.focus({ preventScroll: true });
   };
   root.querySelectorAll<HTMLElement>('[data-chat-open]').forEach((fab) => fab.addEventListener('click', () => {
-    if (!panel.hidden) close(); else open(fab);
+    const next = fab.dataset.chatOpen as 'gmail' | 'messenger';
+    if (!panel.hidden && channel === next) close(); else open(next, fab);
   }));
   root.querySelector('[data-chat-close]')?.addEventListener('click', close);
   window.addEventListener('keydown', (event) => { if (event.key === 'Escape' && !panel.hidden) close(); });
@@ -59,14 +70,21 @@ if (root) {
     bubble(message, true);
     const fullText = `${message}\n\n— ${name}`;
     const subject = `${root.dataset.subject ?? 'Message'} — ${name}`;
-    const url = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(EMAIL)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(fullText)}`;
-    const win = window.open(url, '_blank', 'noopener');
-    bubble(win ? (root.dataset.gmailOpened ?? '') : (root.dataset.blocked ?? ''), false, win ? undefined : [
-      { label: 'Gmail', href: url },
-      { label: 'mailto', href: `mailto:${EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(fullText)}` },
-    ]);
+    if (channel === 'gmail') {
+      const url = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(EMAIL)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(fullText)}`;
+      const win = window.open(url, '_blank', 'noopener');
+      bubble(win ? (root.dataset.gmailOpened ?? '') : (root.dataset.blocked ?? ''), false, win ? undefined : [
+        { label: 'Gmail', href: url },
+        { label: 'mailto', href: `mailto:${EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(fullText)}` },
+      ]);
+    } else {
+      // m.me links cannot carry text for a personal profile, so the text is copied for a one-tap paste.
+      void navigator.clipboard?.writeText(fullText).catch(() => {});
+      const win = window.open(MESSENGER, '_blank', 'noopener');
+      bubble(win ? (root.dataset.messengerOpened ?? '') : (root.dataset.blocked ?? ''), false, win ? undefined : [{ label: 'Messenger', href: MESSENGER }]);
+    }
     // Quiet backup copy in the owner's admin inbox. Never blocks or shows an error to the visitor.
-    void rest('inquiries', { method: 'POST', body: { name, contact: 'gmail', message }, prefer: 'return=minimal' }).catch(() => {});
+    void rest('inquiries', { method: 'POST', body: { name, contact: channel, message }, prefer: 'return=minimal' }).catch(() => {});
     form.reset();
   });
 }

@@ -61,6 +61,7 @@ export class RigView {
   private rest = new Map<THREE.Bone, THREE.Quaternion>();
   private refRoot: THREE.Group | null = null;
   private lines: THREE.LineSegments | null = null;
+  private fill: THREE.Mesh | null = null;
   private points: THREE.Points | null = null;
   private ring: THREE.Points | null = null;
   private tc: TransformControls | null = null;
@@ -93,10 +94,12 @@ export class RigView {
 
     const lineGeo = new THREE.BufferGeometry(); const pointGeo = new THREE.BufferGeometry();
     const mat = (size: number) => new THREE.PointsMaterial({ size, sizeAttenuation: false, vertexColors: true, depthTest: false, transparent: true });
-    this.lines = new THREE.LineSegments(lineGeo, new THREE.LineBasicMaterial({ vertexColors: true, depthTest: false, transparent: true, opacity: .85 }));
-    this.points = new THREE.Points(pointGeo, mat(matchMedia('(pointer: coarse)').matches ? 11 : 8));
+    this.lines = new THREE.LineSegments(lineGeo, new THREE.LineBasicMaterial({ vertexColors: true, depthTest: false, transparent: true, opacity: .95 }));
+    // Blender's standard "Octahedral" bone: wide near the head, pointing at the tail
+    this.fill = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ vertexColors: true, depthTest: false, transparent: true, opacity: .42, side: THREE.DoubleSide }));
+    this.points = new THREE.Points(pointGeo, mat(matchMedia('(pointer: coarse)').matches ? 9 : 6));
     this.ring = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0], 3)).setAttribute('color', new THREE.Float32BufferAttribute([1, 1, 1], 3)), mat(17));
-    for (const o of [this.lines, this.points, this.ring]) { o.frustumCulled = false; o.renderOrder = 999; this.v.scene.add(o); }
+    for (const o of [this.fill, this.lines, this.points, this.ring]) { o.frustumCulled = false; o.renderOrder = o === this.fill ? 997 : 999; this.v.scene.add(o); }
     this.ring.visible = false;
 
     this.tc = new TransformControls(this.v.camera, this.v.renderer.domElement);
@@ -119,8 +122,8 @@ export class RigView {
     dom.removeEventListener('pointerdown', this.onDown); dom.removeEventListener('pointerup', this.onUp);
     const i = this.v.beforeRender.indexOf(this.tick); if (i >= 0) this.v.beforeRender.splice(i, 1);
     this.tc?.getHelper().removeFromParent(); this.tc?.dispose(); this.tc = null;
-    for (const o of [this.lines, this.points, this.ring]) { o?.removeFromParent(); o?.geometry.dispose(); }
-    this.lines = this.points = this.ring = null;
+    for (const o of [this.fill, this.lines, this.points, this.ring]) { o?.removeFromParent(); o?.geometry.dispose(); }
+    this.fill = this.lines = this.points = this.ring = null;
     this.refRoot?.removeFromParent(); this.refRoot = null;
     this.resetPose(); this.bones = []; this.rest.clear();
     this.v.controls.enabled = true; this.v.invalidate();
@@ -155,27 +158,43 @@ export class RigView {
 
   private visible(b: THREE.Bone) { return !this.hidden.has(groupOf(b.name)); }
 
-  /** Rebuilds the line and joint buffers from the current pose (cheap: a couple of hundred bones). */
+  /** Rebuilds the bone buffers from the current pose (cheap: a couple of hundred bones). */
   private refresh() {
-    if (!this.lines || !this.points) return;
+    if (!this.lines || !this.points || !this.fill) return;
     this.v.scene.updateMatrixWorld(true);
-    const p: number[] = [], col: number[] = [], lp: number[] = [], lc: number[] = [];
-    const wp = new THREE.Vector3(), pp = new THREE.Vector3(), color = new THREE.Color();
+    const jp: number[] = [], jc: number[] = [], tp: number[] = [], tc: number[] = [], lp: number[] = [], lc: number[] = [];
+    const head = new THREE.Vector3(), tail = new THREE.Vector3(), dir = new THREE.Vector3(), side = new THREE.Vector3(), up = new THREE.Vector3(), color = new THREE.Color();
+    const ring = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+    const bone = (a: THREE.Vector3, b: THREE.Vector3, c: THREE.Color) => {
+      dir.subVectors(b, a); const len = dir.length(); if (len < 1e-7) return; dir.divideScalar(len);
+      side.set(0, 1, 0); if (Math.abs(dir.y) > .95) side.set(1, 0, 0);
+      side.cross(dir).normalize(); up.crossVectors(dir, side).normalize();
+      const w = len * .11, at = len * .1;
+      ring[0].copy(a).addScaledVector(dir, at).addScaledVector(side, w);
+      ring[1].copy(a).addScaledVector(dir, at).addScaledVector(up, w);
+      ring[2].copy(a).addScaledVector(dir, at).addScaledVector(side, -w);
+      ring[3].copy(a).addScaledVector(dir, at).addScaledVector(up, -w);
+      for (let i = 0; i < 4; i++) {
+        const r1 = ring[i], r2 = ring[(i + 1) % 4];
+        for (const [x, y, z] of [[a, r1, r2], [b, r2, r1]]) { tp.push(x.x, x.y, x.z, y.x, y.y, y.z, z.x, z.y, z.z); for (let k = 0; k < 3; k++) tc.push(c.r, c.g, c.b); }
+        lp.push(a.x, a.y, a.z, r1.x, r1.y, r1.z, r1.x, r1.y, r1.z, b.x, b.y, b.z); for (let k = 0; k < 4; k++) lc.push(c.r, c.g, c.b);
+      }
+    };
     for (const b of this.bones) {
       if (!this.visible(b)) continue;
       color.set(GROUP_COLOR[groupOf(b.name)]);
-      b.getWorldPosition(wp); p.push(wp.x, wp.y, wp.z); col.push(color.r, color.g, color.b);
-      if (b.parent && (b.parent as THREE.Bone).isBone) {
-        (b.parent as THREE.Bone).getWorldPosition(pp);
-        lp.push(pp.x, pp.y, pp.z, wp.x, wp.y, wp.z); lc.push(color.r, color.g, color.b, color.r, color.g, color.b);
+      b.getWorldPosition(head); jp.push(head.x, head.y, head.z); jc.push(color.r, color.g, color.b);
+      const kids = b.children.filter((k): k is THREE.Bone => (k as THREE.Bone).isBone && this.visible(k as THREE.Bone));
+      for (const k of kids) { k.getWorldPosition(tail); bone(head, tail, color); }
+      if (!kids.length && b.parent && (b.parent as THREE.Bone).isBone) { // leaf: short stub continuing the parent's direction
+        (b.parent as THREE.Bone).getWorldPosition(tail); tail.subVectors(head, tail).multiplyScalar(.5).add(head); bone(head, tail, color);
       }
     }
-    const set = (o: THREE.BufferGeometry, pos: number[], cols: number[]) => {
-      o.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); o.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+    const set = (g: THREE.BufferGeometry, pos: number[], cols: number[]) => {
+      g.dispose(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
     };
-    this.points.geometry.dispose(); this.lines.geometry.dispose();
-    set(this.points.geometry, p, col); set(this.lines.geometry, lp, lc);
-    if (this.selected && this.ring) { this.selected.getWorldPosition(wp); this.ring.position.copy(wp); }
+    set(this.points.geometry, jp, jc); set(this.lines.geometry, lp, lc); set(this.fill.geometry, tp, tc);
+    if (this.selected && this.ring) { this.selected.getWorldPosition(head); this.ring.position.copy(head); }
   }
 
   private pick(clientX: number, clientY: number, touch: boolean) {

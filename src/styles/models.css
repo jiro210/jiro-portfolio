@@ -153,3 +153,19 @@
   .vm-card-meta b{font-size:14px}
 }
 @media (min-width:1500px){.vm-grid{grid-template-columns:repeat(auto-fill,minmax(280px,1fr))}}
+
+/* pop-up panels sit along the bottom so the model stays visible */
+.vm-pop{top:auto;right:64px;bottom:34px;left:14px;width:auto;max-height:36%;display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px 14px}
+.vm-pop>h4,.vm-pop>.vm-note,.vm-pop>.vm-chips{flex:1 1 100%}
+.vm-pop>label{flex:1 1 150px;min-width:130px}
+.vm-pop>.vm-check{flex:1 1 220px}
+.vm-pop>.vm-btn-sm{flex:0 0 auto}
+@media (max-width:900px){
+  .vm-pop{right:10px;left:10px;bottom:30px;max-height:40%}
+  .vm-body:has(.vm-pop:not([hidden])){grid-template-rows:minmax(340px,78%) minmax(0,1fr)}
+}
+.vm-rig .vm-note{display:none}
+.vm-pop>h4{flex:0 0 100%}
+.vm-pop>.vm-chips{flex:1 1 auto}
+.vm-rig>label{flex:0 1 220px}
+.vm-pop{padding:8px 12px}

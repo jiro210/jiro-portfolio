@@ -43,7 +43,6 @@ const serviceCopy: Record<string, { en: string; vi: string }> = {
       <div class="hero-cta" data-reveal data-reveal-delay="3">
         {hire.showreel.src && <button type="button" class="button button--bright hero-cta__main" data-showreel-open>{locale === 'vi' ? 'Xem Showreel' : 'Showreel'} <span class="arrow" aria-hidden="true">▶</span></button>}
         <a class={hire.showreel.src ? 'button' : 'button button--bright hero-cta__main'} href={href('/hire')}>{locale === 'vi' ? 'Về tôi' : 'About me'} <span class="arrow" aria-hidden="true">→</span></a>
-        <button type="button" class="button about-doc hero-cta__cv" data-doc="cv" hidden>CV <span class="arrow" aria-hidden="true">↗</span></button>
       </div>
     </div>
 
