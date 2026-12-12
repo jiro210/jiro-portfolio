@@ -121,8 +121,17 @@ if (enabled) {
         if (eligible(url)) void load(url).catch(() => {});
       }
     };
-    if ('requestIdleCallback' in window) window.requestIdleCallback(prepare, { timeout: 3500 });
-    else setTimeout(prepare, 1100);
+    // after the next page, quietly fetch the other chapters one by one so every tab switch is instant (HTML is small; skipped on Save-Data / slow links)
+    const conn = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+    const slow = !!conn && (conn.saveData || /^(slow-2g|2g|3g)$/.test(conn.effectiveType ?? ''));
+    const prepareAll = () => {
+      if (slow) return;
+      const urls = [...document.querySelectorAll<HTMLAnchorElement>('.nav-pill a')].map((a) => new URL(a.href)).filter(eligible);
+      urls.forEach((url, i) => setTimeout(() => void load(url).catch(() => {}), 400 * (i + 1)));
+    };
+    const run = () => { prepare(); prepareAll(); };
+    if ('requestIdleCallback' in window) window.requestIdleCallback(run, { timeout: 3500 });
+    else setTimeout(run, 1100);
   };
   addEventListener('portfolio:chapter', warmNext);
   if (document.readyState === 'complete') warmNext();

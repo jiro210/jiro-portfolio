@@ -40,7 +40,7 @@ const status = (name: string, text: string, error = false) => {
   el.classList.toggle('is-error', error);
   if (text && !error) window.setTimeout(() => { if (el.textContent === text) el.textContent = ''; }, 3500);
 };
-const show = (signedIn: boolean) => { $('[data-admin-login]').hidden = signedIn; $('[data-admin-app]').hidden = !signedIn; };
+const show = (signedIn: boolean) => { $('[data-admin-login]').hidden = signedIn; $('[data-admin-app]').hidden = !signedIn; $('[data-admin-boot]').hidden = true; };
 
 async function saveSetting(key: string, value: unknown, name: string) {
   status(name, 'Saving…');
@@ -169,6 +169,10 @@ async function enter() {
   $('[data-admin-email]').textContent = session?.user?.email ?? '';
   const admins = await db<{ user_id: string }[]>('admins?select=user_id');
   if (!admins.length) throw new Error('This account is not an admin. Ask the site owner to grant access.');
+  const query = new URLSearchParams(location.search);
+  const tab = query.get('tab');
+  // The visual editor (the public page itself) is the main admin: go straight there, never paint the old table dashboard first.
+  if (!query.has('legacy')) { location.replace(localizedPath(tab === 'gallery' ? '/gallery?edit=1' : tab === 'music' ? '/?edit=1&tab=music' : '/?edit=1', query.get('lang') === 'vi' ? 'vi' : 'en')); return; }
   const rows = await db<{ key: string; value: any }[]>('site_settings?select=key,value');
   const settings = Object.fromEntries(rows.map((r) => [r.key, r.value]));
   fillPricing(settings.pricing);
@@ -176,10 +180,6 @@ async function enter() {
   renderWorks();
   fillCharacter(settings.character);
   show(true);
-  // The visual editor (the public page itself) is the main admin now; the table dashboard stays at /admin?legacy=1.
-  const query = new URLSearchParams(location.search);
-  const tab = query.get('tab');
-  if (!query.has('legacy')) location.replace(localizedPath(tab === 'gallery' ? '/gallery?edit=1' : tab === 'music' ? '/?edit=1&tab=music' : '/?edit=1', query.get('lang') === 'vi' ? 'vi' : 'en'));
 }
 const loginError = (text: string) => { const el = $('[data-login-error]'); el.textContent = text; el.hidden = !text; };
 
@@ -192,10 +192,12 @@ $<HTMLFormElement>('[data-login-form]').addEventListener('submit', async (event)
   try {
     session = keep(await auth('token?grant_type=password', { email: String(form.get('email')).trim(), password: String(form.get('password')) }));
     writeStore(session);
+    $('[data-admin-login]').hidden = true; $('[data-admin-boot]').hidden = false;
     await enter();
   } catch (error) {
     session = null;
     writeStore(null);
+    show(false);
     loginError((error as Error).message);
   } finally {
     button.disabled = false;
@@ -204,4 +206,6 @@ $<HTMLFormElement>('[data-login-form]').addEventListener('submit', async (event)
 $('[data-logout]').addEventListener('click', () => { session = null; writeStore(null); show(false); });
 
 session = readStore();
+if (session) { $('[data-admin-login]').hidden = true; $('[data-admin-boot]').hidden = false; }   // a saved session: no login form flash while it is checked
+else $('[data-admin-boot]').hidden = true;
 if (session) enter().catch(() => { session = null; writeStore(null); show(false); });

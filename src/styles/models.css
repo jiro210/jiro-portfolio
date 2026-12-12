@@ -73,7 +73,7 @@
 .vm-uv-pick{display:block;margin-top:10px;font-size:12px;color:var(--muted)}
 .vm-uv-pick select{max-width:70%}
 .vm-note{margin:8px 0 0;color:var(--muted);font-size:12px;line-height:1.5}
-.vm-toast{position:fixed;left:50%;bottom:26px;z-index:80;max-width:min(560px,calc(100vw - 32px));margin:0;padding:12px 16px;border:1px solid #7fe7ff;border-radius:12px;color:#e9fbff;background:rgb(8 20 26 / 94%);font-size:13px;transform:translateX(-50%)}
+.vm-toast{position:fixed;left:calc(50% + var(--axis,0px));bottom:26px;z-index:80;max-width:min(560px,calc(100vw - 32px));margin:0;padding:12px 16px;border:1px solid #7fe7ff;border-radius:12px;color:#e9fbff;background:rgb(8 20 26 / 94%);font-size:13px;transform:translateX(-50%)}
 .vm-toast[hidden]{display:none}
 .vm-toast.is-error{border-color:#ff6b81;color:#ffc2cb;background:rgb(40 10 16 / 94%)}
 

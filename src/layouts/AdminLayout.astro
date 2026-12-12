@@ -26,7 +26,8 @@ const { title = 'Admin' } = Astro.props;
     <script>
       import { mountCosmos } from '../scripts/cosmos';
       const cosmos = document.querySelector<HTMLCanvasElement>('[data-cosmos]');
-      if (cosmos) void mountCosmos(cosmos);
+      // the signed-in owner is redirected to the visual editor straight away; no need to start the 3D background for a login form
+      if (cosmos && new URLSearchParams(location.search).has('legacy')) void mountCosmos(cosmos);
     </script>
   </body>
 </html>

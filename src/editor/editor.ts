@@ -186,9 +186,11 @@ export async function startEditor(rt: LayoutRuntime) {
     if (pc) return { kind: 'price', index: [...document.querySelectorAll('.pricing-card')].indexOf(pc) };
     const skill = (target as HTMLElement | null)?.closest?.<HTMLElement>('[data-skill-index]');
     if (skill) { pickSkill(Number(skill.dataset.skillIndex)); return { kind: 'skills' }; }
-    if (e) return { kind: 'el', id: e.dataset.edit!, el: e };
     const c = charEl()?.getBoundingClientRect();
-    if (c && x >= c.left + c.width * 0.18 && x <= c.right - c.width * 0.18 && y >= c.top && y <= c.bottom) return { kind: 'char' };
+    const onChar = !!c && x >= c.left + c.width * 0.18 && x <= c.right - c.width * 0.18 && y >= c.top && y <= c.bottom;
+    // auto-tagged sections cover the whole page: the character wins where they overlap, hand-tagged text still wins over the character
+    if (e && !(e.dataset.editAuto && onChar)) return { kind: 'el', id: e.dataset.edit!, el: e };
+    if (onChar) return { kind: 'char' };
     return null;
   };
   const inUi = (t: EventTarget | null) => !!(t as HTMLElement | null)?.closest?.('.ed-ui, [data-gallery-pages], [data-gallery-filters]');

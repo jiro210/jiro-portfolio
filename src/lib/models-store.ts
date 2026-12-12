@@ -31,6 +31,7 @@ export async function saveModels(items: ModelEntry[]): Promise<void> {
 }
 
 import { optimizeGlb } from './glb-optimize';
+import { packGlb } from './glb-pack';
 
 /** Turns what the user picked (.glb, .fbx, or a .zip of parts) into a list of model files. */
 export async function expandUpload(files: File[]): Promise<File[]> {
@@ -65,7 +66,8 @@ export async function publishModel(files: File[], meta: { title: string; note: s
   for (let i = 0; i < files.length; i++) {
     opts.onProgress?.(`Optimising ${files[i].name}`, 0);
     const result = await optimizeGlb(files[i], { onProgress: (f) => opts.onProgress?.(`Optimising ${files[i].name}`, f) });
-    shrunk.push(result.file);
+    opts.onProgress?.(`Packing ${files[i].name}`, 0);
+    shrunk.push((await packGlb(result.file, { onProgress: (f) => opts.onProgress?.(`Packing ${files[i].name}`, f) })).file);
   }
   files = shrunk;
   const big = files.find((f) => f.size > MAX_BYTES);

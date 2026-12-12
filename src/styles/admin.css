@@ -41,3 +41,4 @@
 
 .admin-work__grid .is-wide { grid-column: 1 / -1; }
 .admin-work__grid textarea { width: 100%; resize: vertical; font: inherit; }
+.admin-boot{margin:30vh auto 0;text-align:center;color:#cfc9d6;font-size:14px;letter-spacing:.12em}

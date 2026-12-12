@@ -9,6 +9,7 @@ import { renderSkills } from './skills-render';
 import { renderIllustrations } from './illustration-render';
 import { applyLayerVars } from './character-layers';
 import { setSiteAudio } from './site-audio';
+import { tagAutoElements } from './auto-edit';
 import { renderBreakdown } from './breakdown-slider';
 
 export const FONT_STACKS: Record<string, string> = {
@@ -70,7 +71,8 @@ export function applyEl(el: HTMLElement, o: ElOverride | undefined, m?: ElOverri
   // position / scale / rotation / size / visibility come from the layout of the current screen (desktop or phone); text, font and colour are shared
   const g = isDesktop() ? o : m;
   const geo = g && (g.x || g.y);
-  el.style.translate = geo ? `${g!.x ?? 0}px ${g!.y ?? 0}px` : '';
+  const base = el.dataset.editBase?.split(' ');   // elements centred by CSS (translate: -50% 0) keep that offset
+  el.style.translate = geo ? (base ? `calc(${base[0]} + ${g!.x ?? 0}px) calc(${base[1] ?? '0px'} + ${g!.y ?? 0}px)` : `${g!.x ?? 0}px ${g!.y ?? 0}px`) : '';
   el.style.scale = g?.scale && g.scale !== 1 ? String(g.scale) : '';
   el.style.rotate = g?.rot ? `${g.rot}deg` : '';
   const size = isDesktop() ? o?.size : (m?.size ?? o?.size);
@@ -84,6 +86,7 @@ export function applyEl(el: HTMLElement, o: ElOverride | undefined, m?: ElOverri
 
 export function applyLayout(layout: Layout, legacyWorks: WorkItem[] | null = null) {
   setSiteAudio(layout.audio.src, layout.audio.volume);
+  tagAutoElements();
   document.querySelectorAll<HTMLElement>('[data-edit]').forEach((el) => applyEl(el, layout.elements[el.dataset.edit!], layout.mobile.elements[el.dataset.edit!]));
   document.querySelectorAll<HTMLElement>('.about-doc').forEach((b) => {
     const url = layout.docs[b.dataset.doc as 'cv' | 'portfolio'] ?? '';
