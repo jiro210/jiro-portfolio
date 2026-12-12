@@ -178,7 +178,7 @@ html:has(dialog.gallery-viewer[open]) .cursor { visibility: hidden; }
   }
   .scene-hero .hero-copy { text-shadow: 0 2px 15px #080510, 0 0 30px #080510; }
 }
-.blackhole { position: fixed; }
+.blackhole { position: absolute; }   /* part of the page: it scrolls away with the content while the tab bar stays pinned */
 .blackhole.is-fallback {
   --h: var(--horizon, 120px);
   background:
