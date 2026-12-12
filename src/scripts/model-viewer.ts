@@ -13,18 +13,18 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 
 export type ViewMode = 'shaded' | 'texture' | 'clay' | 'wire' | 'uv' | 'normals';
-export type Channel = 'map' | 'normalMap' | 'roughnessMap' | 'metalnessMap' | 'aoMap' | 'emissiveMap' | 'alphaMap' | 'clearcoatMap' | 'transmissionMap';
-export const CHANNELS: Channel[] = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'clearcoatMap', 'transmissionMap', 'emissiveMap', 'alphaMap'];
+export type Channel = 'map' | 'normalMap' | 'roughnessMap' | 'metalnessMap' | 'aoMap' | 'emissiveMap' | 'alphaMap' | 'clearcoatMap' | 'transmissionMap' | 'specularIntensityMap';
+export const CHANNELS: Channel[] = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'clearcoatMap', 'transmissionMap', 'specularIntensityMap', 'emissiveMap', 'alphaMap'];
 
 /** Texture slots modelled on Blender's Principled BSDF. */
-export type Slot = 'diffuse' | 'roughness' | 'metallic' | 'ao' | 'normal' | 'clearcoat' | 'transmission';
-export const SLOTS: Slot[] = ['diffuse', 'roughness', 'metallic', 'ao', 'normal', 'clearcoat', 'transmission'];
+export type Slot = 'diffuse' | 'diffuseAlpha' | 'specular' | 'roughness' | 'metallic' | 'ao' | 'normal' | 'clearcoat' | 'transmission';
+export const SLOTS: Slot[] = ['diffuse', 'diffuseAlpha', 'specular', 'roughness', 'metallic', 'ao', 'normal', 'clearcoat', 'transmission'];
 export type ChannelTarget = Slot | 'none';
 /** One packed texture (e.g. ORM) whose R, G and B channels are routed to slots. */
 export type Packed = { url: string; r: ChannelTarget; g: ChannelTarget; b: ChannelTarget };
 export type MatMaps = Partial<Record<Slot, string>> & { packed?: Packed };
 export type Src = string | File;
-const SLOT_PROP: Record<Slot, [Channel, string | null]> = { diffuse: ['map', null], roughness: ['roughnessMap', 'roughness'], metallic: ['metalnessMap', 'metalness'], ao: ['aoMap', null], normal: ['normalMap', null], clearcoat: ['clearcoatMap', 'clearcoat'], transmission: ['transmissionMap', 'transmission'] };
+const SLOT_PROP: Record<Slot, [Channel, string | null]> = { diffuse: ['map', null], diffuseAlpha: ['map', null], specular: ['specularIntensityMap', null], roughness: ['roughnessMap', 'roughness'], metallic: ['metalnessMap', 'metalness'], ao: ['aoMap', null], normal: ['normalMap', null], clearcoat: ['clearcoatMap', 'clearcoat'], transmission: ['transmissionMap', 'transmission'] };
 
 export type TextureInfo = { id: string; slots: Channel[]; width: number; height: number; vramBytes: number; source: CanvasImageSource | null; materials: string[] };
 export type ModelStats = {
@@ -34,6 +34,16 @@ export type ModelStats = {
 export type UVMesh = { name: string; uv: ArrayLike<number>; index: ArrayLike<number> | null; material: string };
 
 const WIRE = new THREE.Color('#7fe7ff');
+/** A grey specular map becomes a texture whose alpha channel holds the value (what MeshPhysicalMaterial.specularIntensityMap reads). */
+function greyToAlpha(tex: THREE.Texture): THREE.Texture {
+  const img = tex.image as CanvasImageSource & { width: number; height: number };
+  const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+  const g = c.getContext('2d', { willReadFrequently: true })!; g.drawImage(img, 0, 0);
+  const d = g.getImageData(0, 0, c.width, c.height);
+  for (let i = 0; i < d.data.length; i += 4) { d.data[i + 3] = d.data[i]; d.data[i] = d.data[i + 1] = d.data[i + 2] = 255; }
+  g.putImageData(d, 0, 0);
+  return new THREE.CanvasTexture(c);
+}
 let sharedDraco: DRACOLoader | null = null;
 
 function checkerTexture() {
@@ -289,13 +299,17 @@ export class ModelViewer {
   }
 
   private async buildMaterial(base: THREE.MeshStandardMaterial, spec: MatMaps, fetchTex: (u: string) => Promise<THREE.CanvasTexture>, flipY: boolean): Promise<THREE.Material> {
-    const needPhysical = !!(spec.clearcoat || spec.transmission || spec.packed && [spec.packed.r, spec.packed.g, spec.packed.b].some((x) => x === 'clearcoat' || x === 'transmission'));
+    const needPhysical = !!(spec.clearcoat || spec.transmission || spec.specular || spec.packed && [spec.packed.r, spec.packed.g, spec.packed.b].some((x) => x === 'clearcoat' || x === 'transmission' || x === 'specular'));
     let m: any;
     if (needPhysical && !(base as any).isMeshPhysicalMaterial) { m = new THREE.MeshPhysicalMaterial(); THREE.MeshStandardMaterial.prototype.copy.call(m, base); m.name = base.name; } else m = base.clone();
     const put = (slot: Slot, tex: THREE.Texture) => {
       const [prop, factor] = SLOT_PROP[slot];
-      tex.flipY = flipY; tex.colorSpace = slot === 'diffuse' ? THREE.SRGBColorSpace : THREE.NoColorSpace; tex.channel = 0; tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.anisotropy = 8; tex.needsUpdate = true;
-      m[prop] = tex; if (factor) m[factor] = 1; if (slot === 'diffuse') m.color.set(0xffffff);
+      if (slot === 'specular') tex = greyToAlpha(tex); // three reads specular intensity from the alpha channel
+      const colour = slot === 'diffuse' || slot === 'diffuseAlpha';
+      tex.flipY = flipY; tex.colorSpace = colour ? THREE.SRGBColorSpace : THREE.NoColorSpace; tex.channel = 0; tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.anisotropy = 8; tex.needsUpdate = true;
+      m[prop] = tex; if (factor) m[factor] = 1; if (colour) m.color.set(0xffffff);
+      if (slot === 'diffuseAlpha') { m.transparent = false; m.alphaTest = 0.4; m.alphaToCoverage = true; m.side = THREE.DoubleSide; m.depthWrite = true; } // cut-out: hair cards, lashes, leaves
+      if (slot === 'specular') { m.specularIntensity = 1; }
     };
     const fail = (slot: string) => this.failedMaps.push(`${base.name} · ${slot}`);
     for (const slot of SLOTS) { const url = spec[slot]; if (!url) continue; try { put(slot, (await fetchTex(url)).clone()); } catch { fail(slot); } }

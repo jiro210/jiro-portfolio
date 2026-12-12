@@ -28,8 +28,8 @@ export function modelsPanel(ctx: Ctx): HTMLElement {
   const patch = (id: string, fn: (e: ModelEntry) => ModelEntry, ok?: string) => persist(items.map((x) => (x.id === id ? fn(x) : x)), ok);
   const move = (i: number, d: number) => { const n = [...items]; [n[i], n[i + d]] = [n[i + d], n[i]]; void persist(n); };
 
-  const SLOT_LABEL: Record<Slot, string> = { diffuse: 'Diffuse (Base Color)', roughness: 'Roughness', metallic: 'Metallic', ao: 'AO', normal: 'Normal', clearcoat: 'Clearcoat', transmission: 'Transmission' };
-  const TARGETS: ChannelTarget[] = ['none', 'ao', 'roughness', 'metallic', 'clearcoat', 'transmission', 'diffuse', 'normal'];
+  const SLOT_LABEL: Record<Slot, string> = { diffuse: 'Diffuse (Base Color)', diffuseAlpha: 'Diffuse + Alpha (cut-out)', specular: 'Specular', roughness: 'Roughness', metallic: 'Metallic', ao: 'AO', normal: 'Normal', clearcoat: 'Clearcoat', transmission: 'Transmission' };
+  const TARGETS: ChannelTarget[] = ['none', 'ao', 'roughness', 'metallic', 'specular', 'clearcoat', 'transmission', 'diffuse', 'normal'];
 
   /** One file slot: shows "✓ file" + replace/remove, uploads on pick. */
   const slotRow = (m: ModelEntry, mat: string, label: string, url: string | undefined, onSet: (url: string | null) => void) => {
@@ -62,7 +62,7 @@ export function modelsPanel(ctx: Ctx): HTMLElement {
     };
     return el('div', { class: 'ed-mat' },
       el('b', { class: 'ed-mat__name', text: mat }),
-      slot('diffuse'), slot('normal'),
+      slot('diffuse'), slot('diffuseAlpha'), slot('normal'), slot('specular'),
       el('label', { class: 'ed-check' }, toggle, el('span', { text: t('Packed texture (ORM) – split into R/G/B', 'Texture gộp (ORM) – tách kênh R/G/B') })),
       packedOn
         ? el('div', { class: 'ed-packed' },
