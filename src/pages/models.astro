@@ -78,10 +78,20 @@ const t = (en: string, vi: string) => (locale === 'vi' ? vi : en);
           <div class="vm-pop vm-rig" data-vm-rig hidden>
             <h4>{t('Skeleton', 'Xương')} <small data-vm-rig-kind></small></h4>
             <p class="vm-note" data-vm-rig-note></p>
-            <div class="vm-chips" data-vm-rig-groups></div>
+            <div class="vm-chips" role="group" aria-label={t('Bone collections', 'Bone collection')} data-vm-rig-groups></div>
             <label>{t('Bone', 'Bone')} <select data-vm-rig-bone></select></label>
-            <p class="vm-note">{t('Tap a joint, then drag the coloured rings to rotate it.', 'Bấm vào khớp, rồi kéo vòng màu để xoay thử.')}</p>
-            <button type="button" class="vm-btn-sm" data-vm-rig-reset>{t('Reset pose', 'Về tư thế gốc')}</button>
+            <div class="vm-chips" role="group" aria-label={t('Transform', 'Biến đổi')}>
+              <button type="button" class="vm-chip" data-vm-rig-mode="rotate" aria-pressed="true">{t('Rotate', 'Xoay')}</button>
+              <button type="button" class="vm-chip" data-vm-rig-mode="translate" aria-pressed="false">{t('Move', 'Di chuyển')}</button>
+              <button type="button" class="vm-chip" data-vm-rig-space aria-pressed="false">{t('Global axes', 'Trục thế giới')}</button>
+            </div>
+            <p class="vm-note">{t('Tap a joint, then drag the gizmo. Use the collection chips to show/hide, double-tap a chip to isolate it.', 'Bấm vào khớp rồi kéo gizmo. Chip collection để ẩn/hiện, bấm đúp để chỉ hiện collection đó.')}</p>
+            <div class="vm-chips">
+              <button type="button" class="vm-btn-sm" data-vm-rig-reset>{t('Reset pose', 'Về tư thế gốc')}</button>
+              <button type="button" class="vm-btn-sm" data-vm-rig-collect>{t('New collection from bone', 'Collection từ bone chọn')}</button>
+              <button type="button" class="vm-btn-sm" data-vm-rig-check>{t('Check rig', 'Kiểm tra rig')}</button>
+            </div>
+            <p class="vm-note" data-vm-rig-report aria-live="polite"></p>
           </div>
           <div class="vm-pop vm-fx" data-vm-fx hidden>
             <h4>{t('Render', 'Render')} <small>UE5-style</small></h4>

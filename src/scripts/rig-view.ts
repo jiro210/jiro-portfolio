@@ -10,6 +10,9 @@ import type { ModelViewer } from './model-viewer';
 
 export type BoneGroup = 'spine' | 'head' | 'arms' | 'hands' | 'legs' | 'other';
 export const GROUPS: BoneGroup[] = ['spine', 'head', 'arms', 'hands', 'legs', 'other'];
+/** A Blender-style bone collection: bones are listed by name pattern (spine, head, arm L/R, fingers L/R, leg L/R) or by the user. */
+export interface BoneCollection { id: string; group: BoneGroup; side: 'l' | 'r' | ''; custom: boolean }
+export const SIDE_LABEL = { l: 'L', r: 'R', '': '' } as const;
 export type RigKind = 'metahuman' | 'custom' | 'reference';
 
 const clean = (name: string) => name.toLowerCase().replace(/^.*:/, '');
@@ -54,11 +57,13 @@ function referenceRows(): Row[] {
   return rows;
 }
 
+export interface RigReport { bones: number; skinnedMeshes: number; skeletons: number; posed: number; bindMismatch: number; nonUniformScale: number; maxBindError: number; animationClips: boolean }
+
 export class RigView {
   kind: RigKind = 'custom';
   onSelect: (name: string | null) => void = () => {};
   private bones: THREE.Bone[] = [];
-  private rest = new Map<THREE.Bone, THREE.Quaternion>();
+  private rest = new Map<THREE.Bone, { p: THREE.Vector3; q: THREE.Quaternion; s: THREE.Vector3 }>();
   private refRoot: THREE.Group | null = null;
   private lines: THREE.LineSegments | null = null;
   private fill: THREE.Mesh | null = null;
@@ -66,7 +71,9 @@ export class RigView {
   private ring: THREE.Points | null = null;
   private tc: TransformControls | null = null;
   private selected: THREE.Bone | null = null;
-  private hidden = new Set<BoneGroup>();
+  private hidden = new Set<string>();
+  private custom = new Map<string, Set<THREE.Bone>>();
+  private mode: 'rotate' | 'translate' = 'rotate';
   private on = false;
   private down: { x: number; y: number } | null = null;
   private tick = () => this.refresh();
@@ -89,7 +96,10 @@ export class RigView {
     this.bones = this.v.bones();
     if (this.bones.length) this.kind = rigKindOf(this.bones.map((b) => b.name));
     else { this.buildReference(); this.kind = 'reference'; }
-    for (const b of this.bones) this.rest.set(b, b.quaternion.clone());
+    // The reference rig has no file behind it, so its rest is whatever it was built with; a real model uses the pose stored in the file
+    // (not the current animation frame), so what you see here is exactly the rig that was exported.
+    if (this.kind === 'reference') for (const b of this.bones) this.rest.set(b, { p: b.position.clone(), q: b.quaternion.clone(), s: b.scale.clone() });
+    else { this.v.applyRestPose(); for (const [b, r] of this.v.restPose()) this.rest.set(b, r); }
     const size = this.v.bounds().getSize(new THREE.Vector3()); const extent = Math.max(size.x, size.y, size.z) || 1;
 
     const lineGeo = new THREE.BufferGeometry(); const pointGeo = new THREE.BufferGeometry();
@@ -103,7 +113,7 @@ export class RigView {
     this.ring.visible = false;
 
     this.tc = new TransformControls(this.v.camera, this.v.renderer.domElement);
-    this.tc.setMode('rotate'); this.tc.setSpace('local'); this.tc.setSize(.9);
+    this.tc.setMode(this.mode); this.tc.setSpace('local'); this.tc.setSize(.9);
     this.tc.addEventListener('dragging-changed', (e) => { this.v.controls.enabled = !(e as unknown as { value: boolean }).value; });
     this.tc.addEventListener('change', () => this.v.invalidate());
     this.v.scene.add(this.tc.getHelper());
@@ -129,10 +139,78 @@ export class RigView {
     this.v.controls.enabled = true; this.v.invalidate();
   }
 
-  setGroupVisible(g: BoneGroup, visible: boolean) { if (visible) this.hidden.delete(g); else this.hidden.add(g); if (this.selected && this.hidden.has(groupOf(this.selected.name))) this.select(null); this.v.invalidate(); }
-  groupCounts() { const c = Object.fromEntries(GROUPS.map((g) => [g, 0])) as Record<BoneGroup, number>; for (const b of this.bones) c[groupOf(b.name)]++; return c; }
+  /** Collection id of a bone: a custom one when the user made it, otherwise "<group>" or "<group>:l|r". */
+  collectionOf(b: THREE.Bone): string {
+    for (const [id, set] of this.custom) if (set.has(b)) return id;
+    const g = groupOf(b.name); const side = g === 'spine' || g === 'head' || g === 'other' ? '' : sideOf(clean(b.name));
+    return side ? `${g}:${side}` : g;
+  }
+  /** Collections in display order with their bones. */
+  collections(): { id: string; bones: THREE.Bone[] }[] {
+    const map = new Map<string, THREE.Bone[]>();
+    for (const b of this.bones) { const id = this.collectionOf(b); (map.get(id) ?? map.set(id, []).get(id)!).push(b); }
+    const order = (id: string) => { const [g, s] = id.split(':'); const gi = GROUPS.indexOf(g as BoneGroup); return gi < 0 ? 100 : gi * 3 + (s === 'l' ? 1 : s === 'r' ? 2 : 0); };
+    return [...map].map(([id, bones]) => ({ id, bones })).sort((a, b) => order(a.id) - order(b.id));
+  }
+  setCollectionVisible(id: string, visible: boolean) {
+    if (visible) this.hidden.delete(id); else this.hidden.add(id);
+    if (this.selected && this.hidden.has(this.collectionOf(this.selected))) this.select(null);
+    this.v.invalidate();
+  }
+  /** Show only one collection (Blender "isolate"); call with null to show all. */
+  solo(id: string | null) {
+    this.hidden.clear();
+    if (id) for (const c of this.collections()) if (c.id !== id) this.hidden.add(c.id);
+    if (this.selected && this.hidden.has(this.collectionOf(this.selected))) this.select(null);
+    this.v.invalidate();
+  }
+  isVisibleCollection(id: string) { return !this.hidden.has(id); }
+  /** New collection from the selected bone and everything below it. */
+  collectFromSelected(label?: string): string | null {
+    if (!this.selected) return null;
+    const set = new Set<THREE.Bone>(); this.selected.traverse((o) => { if ((o as THREE.Bone).isBone) set.add(o as THREE.Bone); });
+    const id = `custom:${label?.trim() || this.selected.name}`;
+    for (const s of this.custom.values()) for (const b of set) s.delete(b);
+    this.custom.set(id, set); this.v.invalidate(); return id;
+  }
+  removeCustom(id: string) { this.custom.delete(id); this.hidden.delete(id); this.v.invalidate(); }
 
-  resetPose() { for (const [b, q] of this.rest) b.quaternion.copy(q); this.v.invalidate(); }
+  setMode(m: 'rotate' | 'translate') { this.mode = m; this.tc?.setMode(m); this.v.invalidate(); }
+  getMode() { return this.mode; }
+  setSpace(s: 'local' | 'world') { this.tc?.setSpace(s); this.v.invalidate(); }
+
+  resetPose() {
+    for (const [b, r] of this.rest) { b.position.copy(r.p); b.quaternion.copy(r.q); b.scale.copy(r.s); }
+    this.v.scene.updateMatrixWorld(true); this.v.invalidate();
+  }
+
+  /** Compares the current bones with the exported file: how many are posed, and whether the stored rest matches the skin's bind pose. */
+  check(): RigReport {
+    const tol = 1e-4; let posed = 0, nonUniform = 0;
+    for (const [b, r] of this.rest) {
+      if (b.position.distanceToSquared(r.p) > tol * tol || b.quaternion.angleTo(r.q) > tol || b.scale.distanceToSquared(r.s) > tol * tol) posed++;
+      const sc = r.s; if (Math.abs(sc.x - sc.y) > 1e-3 || Math.abs(sc.y - sc.z) > 1e-3) nonUniform++;
+    }
+    // bind check: at the stored rest pose, bindInverse · bone · boneInverse · bind must be the identity for the skin to look like the export
+    const snapshot = new Map<THREE.Bone, { p: THREE.Vector3; q: THREE.Quaternion; s: THREE.Vector3 }>();
+    for (const b of this.bones) snapshot.set(b, { p: b.position.clone(), q: b.quaternion.clone(), s: b.scale.clone() });
+    if (this.kind !== 'reference') this.v.applyRestPose();
+    let mismatch = 0, maxErr = 0; const m = new THREE.Matrix4(); const skins = this.kind === 'reference' ? [] : this.v.skinned();
+    const seen = new Set<THREE.Bone>();
+    for (const sm of skins) {
+      sm.updateMatrixWorld(true);
+      sm.skeleton.bones.forEach((bone, i) => {
+        const inv = sm.skeleton.boneInverses[i]; if (!inv) return;
+        m.copy(sm.bindMatrixInverse).multiply(bone.matrixWorld).multiply(inv).multiply(sm.bindMatrix);
+        let e = 0; for (let k = 0; k < 16; k++) e = Math.max(e, Math.abs(m.elements[k] - (k % 5 === 0 ? 1 : 0)));
+        maxErr = Math.max(maxErr, e);
+        if (e > 1e-3 && !seen.has(bone)) { seen.add(bone); mismatch++; }
+      });
+    }
+    for (const [b, r] of snapshot) { b.position.copy(r.p); b.quaternion.copy(r.q); b.scale.copy(r.s); }
+    this.v.scene.updateMatrixWorld(true); this.v.invalidate();
+    return { bones: this.bones.length, skinnedMeshes: skins.length, skeletons: new Set(skins.map((s) => s.skeleton)).size, posed, bindMismatch: mismatch, nonUniformScale: nonUniform, maxBindError: maxErr, animationClips: false };
+  }
 
   select(name: string | null) {
     const bone = name ? this.bones.find((b) => b.name === name) ?? null : null;
@@ -156,7 +234,7 @@ export class RigView {
     this.bones = [...byName.values()];
   }
 
-  private visible(b: THREE.Bone) { return !this.hidden.has(groupOf(b.name)); }
+  private visible(b: THREE.Bone) { return !this.hidden.has(this.collectionOf(b)); }
 
   /** Rebuilds the bone buffers from the current pose (cheap: a couple of hundred bones). */
   private refresh() {

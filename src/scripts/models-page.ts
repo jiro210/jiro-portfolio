@@ -43,6 +43,51 @@ function init(page: HTMLElement) {
   const GROUP_NAME: Record<BoneGroup, [string, string]> = { spine: ['Spine', 'Cột sống'], head: ['Head', 'Đầu'], arms: ['Arms', 'Tay'], hands: ['Fingers', 'Ngón tay'], legs: ['Legs', 'Chân'], other: ['Other', 'Khác'] };
   const closePops = (except?: HTMLElement) => { for (const b of [rigBox, fxBox]) if (b !== except) b.hidden = true; setPressed('rig', !rigBox.hidden); setPressed('fx', !fxBox.hidden); };
 
+  const collName = (id: string) => {
+    if (id.startsWith('custom:')) return id.slice(7);
+    const [g, side] = id.split(':'); const n = GROUP_NAME[g as BoneGroup];
+    return `${n ? t(...n) : g}${side ? ' ' + side.toUpperCase() : ''}`;
+  };
+  function renderCollections() {
+    if (!rig) return;
+    const r = rig; const cols = r.collections();
+    rigGroups.replaceChildren(...cols.map(({ id, bones }) => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'vm-chip'; b.setAttribute('aria-pressed', String(r.isVisibleCollection(id))); b.dataset.collection = id;
+      b.textContent = `${collName(id)} ${bones.length}`;
+      let timer = 0;
+      b.addEventListener('click', () => {
+        if (timer) { clearTimeout(timer); timer = 0; r.solo(id); renderCollections(); return; } // double tap = isolate
+        timer = window.setTimeout(() => { timer = 0; r.setCollectionVisible(id, !r.isVisibleCollection(id)); b.setAttribute('aria-pressed', String(r.isVisibleCollection(id))); }, 230);
+      });
+      return b;
+    }));
+    const sel = r.selectedName();
+    rigBone.replaceChildren(new Option('—', ''), ...cols.map(({ id, bones }) => {
+      const og = document.createElement('optgroup'); og.label = collName(id);
+      for (const bn of bones) og.append(new Option(bn.name, bn.name));
+      return og;
+    }));
+    rigBone.value = sel ?? '';
+  }
+  const rigModes = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-vm-rig-mode]'));
+  rigModes.forEach((b) => b.addEventListener('click', () => {
+    rig?.setMode(b.dataset.vmRigMode === 'translate' ? 'translate' : 'rotate');
+    rigModes.forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
+  }));
+  const rigSpace = $<HTMLButtonElement>('[data-vm-rig-space]');
+  rigSpace.addEventListener('click', () => { const on = rigSpace.getAttribute('aria-pressed') !== 'true'; rigSpace.setAttribute('aria-pressed', String(on)); rig?.setSpace(on ? 'world' : 'local'); });
+  $('[data-vm-rig-collect]').addEventListener('click', () => { if (rig?.collectFromSelected()) renderCollections(); });
+  const rigReport = $('[data-vm-rig-report]');
+  $('[data-vm-rig-check]').addEventListener('click', () => {
+    if (!rig) return; const r = rig.check();
+    const parts = [
+      r.skinnedMeshes ? t(`${r.skeletons} skeleton · ${r.bones} bones · ${r.skinnedMeshes} skinned mesh`, `${r.skeletons} skeleton · ${r.bones} bone · ${r.skinnedMeshes} mesh skin`) : t('No skinned mesh (reference rig).', 'Không có mesh skin (rig mẫu).'),
+      r.skinnedMeshes ? (r.bindMismatch ? t(`⚠ ${r.bindMismatch} bones differ from the bind pose (max error ${r.maxBindError.toFixed(3)}) — re-export with "Apply pose as rest" / bind pose.`, `⚠ ${r.bindMismatch} bone lệch bind pose (sai số tối đa ${r.maxBindError.toFixed(3)}) — export lại ở bind/rest pose.`) : t('✓ Rest pose matches the bind pose.', '✓ Rest pose khớp bind pose.')) : '',
+      r.posed ? t(`${r.posed} bones are posed now (Reset pose returns them to the exported rest).`, `${r.posed} bone đang bị chỉnh (Về tư thế gốc để trả về rig lúc export).`) : t('✓ Pose = exported rest.', '✓ Tư thế = rig lúc export.'),
+      r.nonUniformScale ? t(`⚠ ${r.nonUniformScale} bones have non-uniform scale (rotation will shear the mesh; apply scale in Blender).`, `⚠ ${r.nonUniformScale} bone có scale không đều (xoay sẽ làm méo mesh; hãy Apply Scale trong Blender).`) : '',
+    ].filter(Boolean);
+    rigReport.textContent = parts.join(' ');
+  });
   async function toggleRig(on: boolean) {
     if (!viewer) return;
     if (!on) { rig?.disable(); rigBox.hidden = true; setPressed('rig', false); return; }
@@ -53,14 +98,7 @@ function init(page: HTMLElement) {
     rigNote.textContent = rig.kind === 'reference'
       ? t('This model has no skeleton, so a MetaHuman reference skeleton is shown at its height. It is not bound to the mesh.', 'Mô hình này chưa có xương, nên hiện bộ xương MetaHuman mẫu theo chiều cao. Nó không gắn vào mesh.')
       : t(`${rig.names().length} bones from this model.`, `${rig.names().length} bone của mô hình này.`);
-    const counts = rig.groupCounts();
-    rigGroups.replaceChildren(...GROUPS.filter((g) => counts[g]).map((g) => {
-      const b = document.createElement('button'); b.type = 'button'; b.className = 'vm-chip'; b.setAttribute('aria-pressed', 'true'); b.dataset.group = g;
-      b.textContent = `${t(...GROUP_NAME[g])} ${counts[g]}`;
-      b.addEventListener('click', () => { const next = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', String(next)); rig?.setGroupVisible(g, next); });
-      return b;
-    }));
-    rigBone.replaceChildren(new Option('—', ''), ...rig.names().map((n) => new Option(n, n)));
+    renderCollections();
     rig.onSelect = (name) => { rigBone.value = name ?? ''; };
     rigBox.hidden = false; setPressed('rig', true);
   }

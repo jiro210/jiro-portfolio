@@ -89,6 +89,8 @@ export class ModelViewer {
   private overlays: THREE.Mesh[] = [];
   private grid: THREE.GridHelper | null = null;
   private mixer: THREE.AnimationMixer | null = null;
+  /** Local transform of every bone exactly as it came out of the file (before any animation or posing). */
+  private rest = new Map<THREE.Bone, { p: THREE.Vector3; q: THREE.Quaternion; s: THREE.Vector3 }>();
   private clips: THREE.AnimationClip[] = [];
   private action: THREE.AnimationAction | null = null;
   private clock = new THREE.Clock();
@@ -164,6 +166,13 @@ export class ModelViewer {
     for (const m of this.meshes) if ((m as THREE.SkinnedMesh).isSkinnedMesh) (m as THREE.SkinnedMesh).skeleton?.bones.forEach((b) => set.add(b));
     return [...set];
   }
+  restPose() { return this.rest; }
+  /** Puts every bone back to the transform stored in the file and refreshes the skin. */
+  applyRestPose() {
+    for (const [b, r] of this.rest) { b.position.copy(r.p); b.quaternion.copy(r.q); b.scale.copy(r.s); }
+    this.root?.updateMatrixWorld(true); this.dirty = true;
+  }
+  skinned(): THREE.SkinnedMesh[] { return this.meshes.filter((m): m is THREE.SkinnedMesh => !!(m as THREE.SkinnedMesh).isSkinnedMesh); }
   bounds() { return new THREE.Box3().setFromObject(this.root ?? this.scene); }
   pauseAnimation() { if (this.action) this.action.paused = true; this.dirty = true; }
 
@@ -230,6 +239,8 @@ export class ModelViewer {
     this.root = group;
     this.scene.add(this.root);
     this.collect();
+    this.rest.clear();
+    for (const b of this.bones()) this.rest.set(b, { p: b.position.clone(), q: b.quaternion.clone(), s: b.scale.clone() });
     this.clips = clips;
     if (this.clips.length) { this.mixer = new THREE.AnimationMixer(this.root); this.action = this.mixer.clipAction(this.clips[0]); this.action.play(); this.action.paused = true; }
     this.stats = this.measure(fileBytes);
