@@ -92,6 +92,25 @@ const t = (en: string, vi: string) => (locale === 'vi' ? vi : en);
               <button type="button" class="vm-btn-sm" data-vm-rig-check>{t('Check rig', 'Kiểm tra rig')}</button>
             </div>
             <p class="vm-note" data-vm-rig-report aria-live="polite"></p>
+            <details class="vm-cons" data-vm-cons>
+              <summary>{t('Constraints & IK (like Blender)', 'Constraint & IK (như Blender)')}</summary>
+              <div class="vm-chips">
+                <button type="button" class="vm-btn-sm" data-vm-rig-autoik>{t('Auto IK arms + legs', 'Tự tạo IK tay + chân')}</button>
+                <button type="button" class="vm-btn-sm" data-vm-rig-clearcons>{t('Clear all', 'Xoá hết')}</button>
+              </div>
+              <label>{t('Type', 'Loại')}
+                <select data-vm-con-kind>
+                  <option value="ik">IK</option><option value="copyLocation">Copy Location</option>
+                  <option value="copyRotation">Copy Rotation</option><option value="stretchTo">Stretch To</option>
+                </select>
+              </label>
+              <label>{t('Target', 'Đích')} <select data-vm-con-target></select></label>
+              <label data-vm-con-chainbox>{t('Chain length', 'Số bone trong chuỗi')} <input type="number" min="1" max="6" value="2" data-vm-con-chain /></label>
+              <label>{t('Influence', 'Độ ảnh hưởng')} <input type="range" min="0" max="1" step="0.05" value="1" data-vm-con-infl /></label>
+              <button type="button" class="vm-btn-sm" data-vm-con-add>{t('Add to selected bone', 'Thêm vào bone đang chọn')}</button>
+              <ul class="vm-conlist" data-vm-con-list></ul>
+              <p class="vm-note">{t('IK: the selected bone (e.g. hand) is pulled to the target; drag the orange IK handle. Tests only — not exported to the model.', 'IK: bone đang chọn (vd bàn tay) bị kéo theo đích; kéo điểm IK màu cam. Chỉ để thử, không ghi vào model.')}</p>
+            </details>
           </div>
           <div class="vm-pop vm-fx" data-vm-fx hidden>
             <h4>{t('Render', 'Render')} <small>UE5-style</small></h4>

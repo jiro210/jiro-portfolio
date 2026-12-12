@@ -62,13 +62,43 @@ function init(page: HTMLElement) {
       return b;
     }));
     const sel = r.selectedName();
-    rigBone.replaceChildren(new Option('—', ''), ...cols.map(({ id, bones }) => {
+    const groups = cols.map(({ id, bones }) => {
       const og = document.createElement('optgroup'); og.label = collName(id);
       for (const bn of bones) og.append(new Option(bn.name, bn.name));
       return og;
-    }));
+    });
+    const hn = r.handleNames();
+    if (hn.length) { const og = document.createElement('optgroup'); og.label = 'IK handles'; for (const n of hn) og.append(new Option(n, n)); groups.push(og); }
+    rigBone.replaceChildren(new Option('—', ''), ...groups);
+    conTarget.replaceChildren(...groups.map((g) => g.cloneNode(true)));
+    renderCons();
     rigBone.value = sel ?? '';
   }
+  const conKind = $<HTMLSelectElement>('[data-vm-con-kind]'), conTarget = $<HTMLSelectElement>('[data-vm-con-target]'), conChain = $<HTMLInputElement>('[data-vm-con-chain]');
+  const conInfl = $<HTMLInputElement>('[data-vm-con-infl]'), conList = $('[data-vm-con-list]');
+  const CON_NAME: Record<string, string> = { ik: 'IK', copyLocation: 'Copy Location', copyRotation: 'Copy Rotation', stretchTo: 'Stretch To' };
+  function renderCons() {
+    if (!rig) return; const r = rig;
+    conList.replaceChildren(...r.constraintList().map((k) => {
+      const li = document.createElement('li'); const on = document.createElement('input'); on.type = 'checkbox'; on.checked = k.enabled; on.setAttribute('aria-label', 'on');
+      on.addEventListener('change', () => r.toggleConstraint(k.id, on.checked));
+      const tx = document.createElement('span'); tx.textContent = `${CON_NAME[k.kind]} · ${k.bone.name} → ${k.target.name}${k.kind === 'ik' ? ` (×${k.chain})` : ''}`;
+      const x = document.createElement('button'); x.type = 'button'; x.className = 'vm-btn-sm'; x.textContent = '×'; x.setAttribute('aria-label', 'remove');
+      x.addEventListener('click', () => { r.removeConstraint(k.id); renderCons(); });
+      li.append(on, tx, x); return li;
+    }));
+  }
+  conKind.addEventListener('change', () => { ($('[data-vm-con-chainbox]') as HTMLElement).hidden = conKind.value !== 'ik'; });
+  $('[data-vm-con-add]').addEventListener('click', () => {
+    const bone = rig?.selectedName(); if (!rig || !bone || !conTarget.value) { rigReport.textContent = t('Select a bone and a target first.', 'Chọn bone và đích trước.'); return; }
+    rig.addConstraint(conKind.value as 'ik', bone, conTarget.value, Number(conChain.value) || 2, Number(conInfl.value)); renderCons();
+  });
+  $('[data-vm-rig-autoik]').addEventListener('click', () => {
+    if (!rig) return; const n = rig.autoIK();
+    renderCollections();
+    rigReport.textContent = n ? t(`Created IK for ${n} limbs. Drag the orange IK handles.`, `Đã tạo IK cho ${n} chi. Kéo các điểm IK màu cam.`) : t('No arms/legs recognised in these bone names.', 'Không nhận ra tay/chân từ tên bone.');
+  });
+  $('[data-vm-rig-clearcons]').addEventListener('click', () => { rig?.clearConstraints(); renderCons(); });
   const rigModes = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-vm-rig-mode]'));
   rigModes.forEach((b) => b.addEventListener('click', () => {
     rig?.setMode(b.dataset.vmRigMode === 'translate' ? 'translate' : 'rotate');
@@ -88,13 +118,20 @@ function init(page: HTMLElement) {
     ].filter(Boolean);
     rigReport.textContent = parts.join(' ');
   });
+  // every pop-up and side section gets a minimise button so it doesn't cover the model
+  document.querySelectorAll<HTMLElement>('.vm-pop > h4, .vm-side > section > h3').forEach((h) => {
+    const box = h.parentElement as HTMLElement; const b = document.createElement('button');
+    b.type = 'button'; b.className = 'vm-min'; b.setAttribute('aria-expanded', 'true'); b.textContent = '–'; b.title = t('Minimise / expand', 'Thu nhỏ / mở rộng');
+    b.addEventListener('click', () => { const min = !box.classList.contains('is-min'); box.classList.toggle('is-min', min); b.setAttribute('aria-expanded', String(!min)); b.textContent = min ? '+' : '–'; });
+    h.append(b);
+  });
   async function toggleRig(on: boolean) {
     if (!viewer) return;
     if (!on) { rig?.disable(); rigBox.hidden = true; setPressed('rig', false); return; }
     closePops(rigBox);
     const { RigView } = await import('./rig-view');
     rig ??= new RigView(viewer); rig.enable();
-    rigKind.textContent = rig.kind === 'metahuman' ? 'MetaHuman' : rig.kind === 'reference' ? t('MetaHuman reference', 'MetaHuman mẫu') : t('Custom rig', 'Rig riêng');
+    rigKind.textContent = rig.kind === 'metahuman' ? 'MetaHuman' : rig.kind === 'mixamo' ? 'Mixamo' : rig.kind === 'rigify' ? 'Rigify' : rig.kind === 'autorig' ? 'Auto-Rig Pro' : rig.kind === 'reference' ? t('MetaHuman reference', 'MetaHuman mẫu') : t('Custom rig', 'Rig riêng');
     rigNote.textContent = rig.kind === 'reference'
       ? t('This model has no skeleton, so a MetaHuman reference skeleton is shown at its height. It is not bound to the mesh.', 'Mô hình này chưa có xương, nên hiện bộ xương MetaHuman mẫu theo chiều cao. Nó không gắn vào mesh.')
       : t(`${rig.names().length} bones from this model.`, `${rig.names().length} bone của mô hình này.`);

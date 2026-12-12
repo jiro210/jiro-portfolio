@@ -172,3 +172,20 @@
 .vm-bg__row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .vm-bg input[type=color]{width:42px;height:32px;padding:0;border:1px solid var(--line);border-radius:8px;background:none;cursor:pointer}
 .vm-swatch{width:24px;height:24px;border:1px solid rgb(255 255 255 / 35%);border-radius:50%;cursor:pointer}
+
+/* minimise buttons on pop-ups and side sections */
+.vm-min{float:right;width:28px;height:28px;margin:-4px 0 0 8px;border:1px solid var(--line);border-radius:8px;color:#cfc9d6;background:transparent;font-size:16px;line-height:1;cursor:pointer}
+.vm-min:hover{border-color:#7fe7ff;color:#fff}
+.vm-pop.is-min{width:auto;max-height:none;overflow:visible;padding:8px 12px;flex-wrap:nowrap}
+.vm-pop.is-min>*:not(h4){display:none}
+.vm-pop.is-min>h4{flex:0 0 auto;margin:0}
+.vm-side section.is-min>*:not(h3){display:none}
+.vm-side section.is-min>h3{margin-bottom:0}
+.vm-cons{display:grid;gap:8px;font-size:12px}
+.vm-cons summary{cursor:pointer;color:#7fe7ff}
+.vm-cons[open]{display:grid}
+.vm-cons>*{margin-top:6px}
+.vm-conlist{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:5px}
+.vm-conlist li{display:flex;align-items:center;gap:8px;font-size:12px}
+.vm-conlist li span{flex:1;min-width:0;overflow-wrap:anywhere}
+.vm-pop input[type=number]{min-height:34px;border:1px solid var(--line);border-radius:8px;color:#fff;background:#15141a;font-size:13px;padding:0 8px}

@@ -7,27 +7,33 @@
 import * as THREE from 'three';
 import { TransformControls } from 'three/examples/jsm/controls/TransformControls.js';
 import type { ModelViewer } from './model-viewer';
+import { solveConstraints, findLimbs, type Constraint, type ConstraintKind } from './rig-constraints';
+export type { Constraint, ConstraintKind } from './rig-constraints';
 
 export type BoneGroup = 'spine' | 'head' | 'arms' | 'hands' | 'legs' | 'other';
 export const GROUPS: BoneGroup[] = ['spine', 'head', 'arms', 'hands', 'legs', 'other'];
 /** A Blender-style bone collection: bones are listed by name pattern (spine, head, arm L/R, fingers L/R, leg L/R) or by the user. */
 export interface BoneCollection { id: string; group: BoneGroup; side: 'l' | 'r' | ''; custom: boolean }
 export const SIDE_LABEL = { l: 'L', r: 'R', '': '' } as const;
-export type RigKind = 'metahuman' | 'custom' | 'reference';
+export type RigKind = 'metahuman' | 'mixamo' | 'rigify' | 'autorig' | 'custom' | 'reference';
 
-const clean = (name: string) => name.toLowerCase().replace(/^.*:/, '');
+const clean = (name: string) => name.toLowerCase().replace(/^.*:/, '').replace(/^mixamorig/, '').replace(/^(def|org|mch|tgt)[-_]/, '').replace(/\.\d{3}$/, '');
 const sideOf = (n: string): 'l' | 'r' | '' => /(^|[_.\-])l$|left/.test(n) ? 'l' : /(^|[_.\-])r$|right/.test(n) ? 'r' : '';
 
 export function groupOf(raw: string): BoneGroup {
   const n = clean(raw);
-  if (/thumb|index|middle|ring|pinky|finger|hand/.test(n)) return 'hands';
+  if (/thumb|index|middle|ring|pinky|finger|hand|palm/.test(n)) return 'hands';
   if (/clavicle|shoulder|arm|elbow|wrist/.test(n)) return 'arms';
-  if (/thigh|calf|foot|ball|leg|knee|toe|ankle/.test(n)) return 'legs';
+  if (/thigh|calf|shin|foot|ball|leg|knee|toe|ankle/.test(n)) return 'legs';
   if (/head|neck|jaw|eye|face|tongue|teeth/.test(n)) return 'head';
   if (/spine|pelvis|hips|root|chest|waist|torso/.test(n)) return 'spine';
   return 'other';
 }
 export function rigKindOf(names: string[]): RigKind {
+  const raw = names.map((n) => n.toLowerCase());
+  if (raw.some((n) => n.includes('mixamorig'))) return 'mixamo';
+  if (raw.some((n) => /^(def|org|mch)-/.test(n))) return 'rigify';
+  if (raw.some((n) => /^c_(traj|pos|root)|arm_stretch|thigh_stretch|^root\.x$/.test(n))) return 'autorig';
   const set = new Set(names.map(clean));
   return set.has('pelvis') && set.has('spine_01') && (set.has('upperarm_l') || set.has('thigh_l')) ? 'metahuman' : 'custom';
 }
@@ -70,13 +76,16 @@ export class RigView {
   private points: THREE.Points | null = null;
   private ring: THREE.Points | null = null;
   private tc: TransformControls | null = null;
-  private selected: THREE.Bone | null = null;
+  private selected: THREE.Object3D | null = null;
+  private handles = new Map<string, { o: THREE.Object3D; home: THREE.Vector3 }>();
+  private constraints: Constraint[] = [];
+  private nextId = 1;
   private hidden = new Set<string>();
   private custom = new Map<string, Set<THREE.Bone>>();
   private mode: 'rotate' | 'translate' = 'rotate';
   private on = false;
   private down: { x: number; y: number } | null = null;
-  private tick = () => this.refresh();
+  private tick = () => { solveConstraints(this.constraints); this.refresh(); };
   private onDown = (e: PointerEvent) => { this.down = { x: e.clientX, y: e.clientY }; };
   private onUp = (e: PointerEvent) => {
     if (!this.down || Math.hypot(e.clientX - this.down.x, e.clientY - this.down.y) > 6) { this.down = null; return; }
@@ -89,6 +98,7 @@ export class RigView {
   names() { return this.bones.map((b) => b.name); }
   group(name: string) { return groupOf(name); }
   selectedName() { return this.selected?.name ?? null; }
+  handleNames() { return [...this.handles.keys()]; }
 
   enable() {
     if (this.on) return;
@@ -135,7 +145,8 @@ export class RigView {
     for (const o of [this.fill, this.lines, this.points, this.ring]) { o?.removeFromParent(); o?.geometry.dispose(); }
     this.fill = this.lines = this.points = this.ring = null;
     this.refRoot?.removeFromParent(); this.refRoot = null;
-    this.resetPose(); this.bones = []; this.rest.clear();
+    this.resetPose(); this.clearConstraints(); for (const { o } of this.handles.values()) o.removeFromParent(); this.handles.clear();
+    this.bones = []; this.rest.clear();
     this.v.controls.enabled = true; this.v.invalidate();
   }
 
@@ -152,22 +163,23 @@ export class RigView {
     const order = (id: string) => { const [g, s] = id.split(':'); const gi = GROUPS.indexOf(g as BoneGroup); return gi < 0 ? 100 : gi * 3 + (s === 'l' ? 1 : s === 'r' ? 2 : 0); };
     return [...map].map(([id, bones]) => ({ id, bones })).sort((a, b) => order(a.id) - order(b.id));
   }
+  private selectedHidden() { const s = this.selected as THREE.Bone | null; return !!s && !!s.isBone && this.hidden.has(this.collectionOf(s)); }
   setCollectionVisible(id: string, visible: boolean) {
     if (visible) this.hidden.delete(id); else this.hidden.add(id);
-    if (this.selected && this.hidden.has(this.collectionOf(this.selected))) this.select(null);
+    if (this.selectedHidden()) this.select(null);
     this.v.invalidate();
   }
   /** Show only one collection (Blender "isolate"); call with null to show all. */
   solo(id: string | null) {
     this.hidden.clear();
     if (id) for (const c of this.collections()) if (c.id !== id) this.hidden.add(c.id);
-    if (this.selected && this.hidden.has(this.collectionOf(this.selected))) this.select(null);
+    if (this.selectedHidden()) this.select(null);
     this.v.invalidate();
   }
   isVisibleCollection(id: string) { return !this.hidden.has(id); }
   /** New collection from the selected bone and everything below it. */
   collectFromSelected(label?: string): string | null {
-    if (!this.selected) return null;
+    if (!this.selected || !(this.selected as THREE.Bone).isBone) return null;
     const set = new Set<THREE.Bone>(); this.selected.traverse((o) => { if ((o as THREE.Bone).isBone) set.add(o as THREE.Bone); });
     const id = `custom:${label?.trim() || this.selected.name}`;
     for (const s of this.custom.values()) for (const b of set) s.delete(b);
@@ -175,12 +187,43 @@ export class RigView {
   }
   removeCustom(id: string) { this.custom.delete(id); this.hidden.delete(id); this.v.invalidate(); }
 
+  /* ───── constraints & IK handles ───── */
+  constraintList() { return this.constraints; }
+  addConstraint(kind: ConstraintKind, boneName: string, targetName: string, chain = 2, influence = 1): Constraint | null {
+    const bone = this.bones.find((b) => b.name === boneName); const target = this.bones.find((b) => b.name === targetName) ?? this.handles.get(targetName)?.o;
+    if (!bone || !target || target === bone) return null;
+    const k: Constraint = { id: this.nextId++, kind, bone, target, chain, influence, enabled: true };
+    this.constraints.push(k); this.v.invalidate(); return k;
+  }
+  removeConstraint(id: number) { this.constraints = this.constraints.filter((k) => k.id !== id); this.v.invalidate(); }
+  toggleConstraint(id: number, on: boolean) { const k = this.constraints.find((c) => c.id === id); if (k) { k.enabled = on; if (!on) this.resetPoseKeepHandles(); this.v.invalidate(); } }
+  clearConstraints() { this.constraints = []; this.v.invalidate(); }
+  private resetPoseKeepHandles() { for (const [b, r] of this.rest) { b.position.copy(r.p); b.quaternion.copy(r.q); b.scale.copy(r.s); } }
+  /** Free helper the visitor can drag (like an IK control bone), placed at a bone's current position. */
+  addHandle(name: string, at: THREE.Bone): THREE.Object3D {
+    const old = this.handles.get(name); if (old) return old.o;
+    const o = new THREE.Object3D(); o.name = name; this.v.scene.updateMatrixWorld(true);
+    const p = at.getWorldPosition(new THREE.Vector3()); o.position.copy(p); this.v.scene.add(o);
+    this.handles.set(name, { o, home: p.clone() }); return o;
+  }
+  /** Builds IK for the arms and legs it can recognise (Mixamo, Rigify, Auto-Rig Pro, MetaHuman, generic names). Returns how many limbs. */
+  autoIK(): number {
+    const limbs = findLimbs(this.bones); let n = 0;
+    for (const l of limbs) {
+      const existing = this.constraints.some((k) => k.kind === 'ik' && k.bone === l.end); if (existing) continue;
+      const h = this.addHandle(`IK ${l.end.name}`, l.end);
+      this.addConstraint('ik', l.end.name, h.name, 2, 1); n++;
+    }
+    return n;
+  }
+
   setMode(m: 'rotate' | 'translate') { this.mode = m; this.tc?.setMode(m); this.v.invalidate(); }
   getMode() { return this.mode; }
   setSpace(s: 'local' | 'world') { this.tc?.setSpace(s); this.v.invalidate(); }
 
   resetPose() {
     for (const [b, r] of this.rest) { b.position.copy(r.p); b.quaternion.copy(r.q); b.scale.copy(r.s); }
+    for (const { o, home } of this.handles.values()) o.position.copy(home);
     this.v.scene.updateMatrixWorld(true); this.v.invalidate();
   }
 
@@ -213,7 +256,7 @@ export class RigView {
   }
 
   select(name: string | null) {
-    const bone = name ? this.bones.find((b) => b.name === name) ?? null : null;
+    const bone: THREE.Object3D | null = name ? this.bones.find((b) => b.name === name) ?? this.handles.get(name)?.o ?? null : null;
     this.selected = bone;
     if (bone) this.tc?.attach(bone); else this.tc?.detach();
     if (this.ring) this.ring.visible = !!bone;
@@ -272,12 +315,14 @@ export class RigView {
       g.dispose(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
     };
     set(this.points.geometry, jp, jc); set(this.lines.geometry, lp, lc); set(this.fill.geometry, tp, tc);
+    for (const { o } of this.handles.values()) { o.getWorldPosition(head); jp.push(head.x, head.y, head.z); jc.push(1, .55, .2); }
+    set(this.points.geometry, jp, jc);
     if (this.selected && this.ring) { this.selected.getWorldPosition(head); this.ring.position.copy(head); }
   }
 
   private pick(clientX: number, clientY: number, touch: boolean) {
     const rect = this.v.renderer.domElement.getBoundingClientRect();
-    const limit = touch ? 26 : 16; let best: THREE.Bone | null = null; let bestD = limit;
+    const limit = touch ? 26 : 16; let best: THREE.Object3D | null = null; let bestD = limit;
     const wp = new THREE.Vector3();
     this.v.scene.updateMatrixWorld(true);
     for (const b of this.bones) {
@@ -286,6 +331,11 @@ export class RigView {
       if (wp.z > 1) continue;
       const d = Math.hypot((wp.x * .5 + .5) * rect.width + rect.left - clientX, (-wp.y * .5 + .5) * rect.height + rect.top - clientY);
       if (d < bestD) { bestD = d; best = b; }
+    }
+    for (const { o } of this.handles.values()) {
+      o.getWorldPosition(wp); wp.project(this.v.camera); if (wp.z > 1) continue;
+      const d = Math.hypot((wp.x * .5 + .5) * rect.width + rect.left - clientX, (-wp.y * .5 + .5) * rect.height + rect.top - clientY);
+      if (d < bestD) { bestD = d; best = o; }
     }
     if (best) this.select(best.name);
   }
