@@ -46,6 +46,7 @@ if (button && audio) {
     try { sessionStorage.setItem(POS, JSON.stringify({ enabled, source, offset: audio.currentTime || offset })); } catch { /* optional preference */ }
   };
 
+  let ducked = false;   // true while a work's video with sound is playing: the music is paused on purpose and returns afterwards
   // Smooth volume ramp. iOS ignores `volume`, so there the change is simply instant (harmless).
   let fading = false;
   let fadeFrame = 0;
@@ -65,7 +66,7 @@ if (button && audio) {
   };
 
   const sync = () => {
-    const playing = !audio.paused;
+    const playing = !audio.paused || (ducked && enabled);
     button.setAttribute('aria-pressed', String(playing));
     button.dataset.state = playing ? 'on' : 'off';
     if (label) label.textContent = playing ? text.on : text.off;
@@ -83,9 +84,10 @@ if (button && audio) {
     audio.volume = 0;
     void audio.play().then(() => fadeTo(target)).catch(sync);   // a browser may refuse until the next gesture
   };
-  const resume = () => { if (enabled && audio.paused && source) play(); };
+  const resume = () => { if (enabled && !ducked && audio.paused && source) play(); };
 
   button.addEventListener('click', () => {
+    if (ducked) { enabled = !enabled; store(); sync(); return; }   // a video is speaking: just remember the choice
     enabled = audio.paused;
     if (enabled) { if (!source) changeTrack?.(DEFAULT_TRACK); else play(); }
     else fadeTo(0, () => audio.pause());
@@ -107,7 +109,7 @@ if (button && audio) {
       if (!audio.paused) { pausedByHide = true; cancelAnimationFrame(fadeFrame); fading = false; audio.pause(); }
     } else if (pausedByHide) {
       pausedByHide = false;
-      if (enabled) play();
+      if (enabled && !ducked) play();
     }
   });
 
@@ -116,4 +118,29 @@ if (button && audio) {
     if (!(event.target instanceof Node) || !button.contains(event.target)) resume();
   }, { passive: true });
   addEventListener('pagehide', store);
+
+  // A video with sound (a work opened in the viewer) takes over: the music fades down and pauses, then fades back up when it stops.
+  const speaking = new Set<HTMLMediaElement>();
+  let watch = 0;
+  const isSpeaking = (m: HTMLMediaElement) => m !== audio && m.isConnected && !m.paused && !m.ended && !m.muted && m.volume > 0;
+  const evaluate = () => {
+    for (const m of [...speaking]) if (!isSpeaking(m)) speaking.delete(m);
+    if (speaking.size && !ducked) {
+      ducked = true;
+      if (!audio.paused) fadeTo(0, () => { if (ducked) audio.pause(); });
+    } else if (!speaking.size && ducked) {
+      ducked = false;
+      if (enabled && audio.paused && source) play();   // play() fades up from silence
+    }
+    sync();
+    if (speaking.size && !watch) watch = window.setInterval(evaluate, 500);   // catches a viewer closing without a pause event
+    else if (!speaking.size && watch) { clearInterval(watch); watch = 0; }
+  };
+  const onMedia = (event: Event) => {
+    const m = event.target;
+    if (!(m instanceof HTMLMediaElement) || m === audio) return;
+    if (isSpeaking(m)) speaking.add(m); else speaking.delete(m);
+    evaluate();
+  };
+  for (const type of ['play', 'playing', 'pause', 'ended', 'emptied', 'volumechange']) document.addEventListener(type, onMedia, true);
 }

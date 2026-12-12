@@ -396,9 +396,11 @@ html { overflow-x: clip; max-width: 100%; }
 .wc__caption { text-shadow: 0 2px 18px rgb(0 0 0 / 55%); }
 #selected-work .section-heading, #selected-work .wc { transition: opacity .8s cubic-bezier(.2, .7, .2, 1), transform .8s cubic-bezier(.2, .7, .2, 1); }
 
-/* Tab bar: fixed under the black hole, centred on it (same centre line as the hole), following it while scrolling */
+/* Tab bar: pinned to the screen just under the hole (fixed top, never follows the hole or the scroll). Hole and bar share the content axis: the page keeps 150px free on the left for the side rail, so the axis sits 75px right of the screen centre */
+@media (min-width: 1101px) { :root { --axis: 75px; } }
+.blackhole { left: calc(50% + var(--axis, 0px)); width: min(calc(100vw - var(--axis, 0px) * 2), 1300px); }
 @media (min-width: 761px) {
-  .nav-pill { position: fixed; left: 50%; top: clamp(150px, 21vh, 190px); translate: -50% 0; margin-top: 0; grid-column: auto; z-index: 61; }
+  .nav-pill { position: fixed; left: calc(50% + var(--axis, 0px)); top: 176px; translate: -50% 0; margin-top: 0; grid-column: auto; z-index: 61; }
 }
 /* Opening a work: the black hole and the bar stay underneath the viewer and stop reacting */
 .blackhole, .nav-pill { transition: opacity .45s ease; }
