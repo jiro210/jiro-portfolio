@@ -12,7 +12,7 @@ import type { LayoutRuntime } from '../scripts/layout-runtime';
 import { characterPanel } from './panel-character';
 import { modelsPanel } from './panel-models';
 import { galleryPanel, moveGalleryTile } from './panel-gallery';
-import { resizeGalleryWithKey, startGalleryResize } from './gallery-resize';
+import { startGalleryResize } from './gallery-resize';
 import { edgeAt, markEdge, resetCrop, startEdgeCrop } from './gallery-crop';
 import { breakdownPanel, pickPrice, pickSkill, pickWork, pricingPanel, skillsPanel, spacePanel, worksPanel } from './panel-content';
 import { mountInbox } from './inbox';
@@ -259,15 +259,13 @@ export async function startEditor(rt: LayoutRuntime) {
   document.addEventListener('pointerdown', (e) => {
     if (inUi(e.target) || e.button !== 0) return;
     const tile = galleryTile(e.target);
-    if (tile && (e.target as Element).closest('[data-gallery-resize]')) {
-      startGalleryResize(ctx, tile, e);
-      select({ kind: 'gallery', index: Number(tile.dataset.galleryEditIndex) });
-      e.stopPropagation();
-      return;
-    }
     if (tile && !(e.target as Element).closest('[data-gallery-lock]')) {
+      // border / corner of a picture: resize its frame (Alt = crop from the centre instead)
       const edge = edgeAt(tile, e.clientX, e.clientY, e.pointerType === 'touch');
-      if (edge) { startEdgeCrop(ctx, tile, edge, e); select({ kind: 'gallery', index: Number(tile.dataset.galleryEditIndex) }); e.stopPropagation(); return; }
+      if (edge) {
+        if (e.altKey || !startGalleryResize(ctx, tile, edge, e)) startEdgeCrop(ctx, tile, edge, e);
+        select({ kind: 'gallery', index: Number(tile.dataset.galleryEditIndex) }); e.stopPropagation(); return;
+      }
     }
     if (tile && !(e.target as Element).closest('[data-gallery-lock]')) startTileDrag(tile, e);
     e.stopPropagation();
@@ -276,7 +274,7 @@ export async function startEditor(rt: LayoutRuntime) {
   document.addEventListener('dblclick', (e) => { const tile = galleryTile(e.target); if (tile && !inUi(e.target) && !edgeAt(tile, e.clientX, e.clientY)) resetCrop(ctx, tile); });
   let hovered: HTMLElement | null = null;
   addEventListener('pointermove', (e) => {
-    const t = !inUi(e.target) && !(e.target as HTMLElement).closest?.('[data-gallery-lock], [data-gallery-resize]') ? galleryTile(e.target) : null;
+    const t = !inUi(e.target) && !(e.target as HTMLElement).closest?.('[data-gallery-lock]') ? galleryTile(e.target) : null;
     markEdge(t ?? null, t ? edgeAt(t, e.clientX, e.clientY) : '');
     const h = inUi(e.target) ? null : ((e.target as HTMLElement).closest?.('[data-edit]') as HTMLElement | null);
     if (h !== hovered) { hovered?.classList.remove('ed-hover'); hovered = h; hovered?.classList.add('ed-hover'); }
@@ -312,12 +310,6 @@ export async function startEditor(rt: LayoutRuntime) {
     box.addEventListener('pointermove', move); box.addEventListener('pointerup', up);
   });
   addEventListener('keydown', (e) => {
-    const tile = e.target instanceof Element && e.target.closest('[data-gallery-resize]') && galleryTile(e.target);
-    if (tile && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
-      e.preventDefault();
-      resizeGalleryWithKey(ctx, tile, e.key);
-      return;
-    }
     const typing = (e.target as HTMLElement)?.matches?.('input, textarea, select');
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); step(e.shiftKey ? redo : undo, e.shiftKey ? undo : redo); return; }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); step(redo, undo); return; }

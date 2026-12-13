@@ -1,4 +1,4 @@
-import { clampSpan, SPAN_STEPS, type Span } from '../lib/gallery-pack';
+import { GRID, type Span } from '../lib/gallery-pack';
 import { followGalleryItem, previewGallerySpan } from '../scripts/illustration-render';
 import { locale } from '../scripts/layout-apply';
 import type { Ctx } from './ctx';
@@ -18,43 +18,43 @@ function saveSpan(ctx: Ctx, index: number, span: Span) {
   ctx.rerender();
 }
 
-const levels = (device: 'desktop' | 'mobile') => SPAN_STEPS.map((s) => clampSpan(s, device))
-  .filter((s, i, all) => all.findIndex((o) => o.w === s.w && o.h === s.h) === i);
-
 function setup(slot: HTMLElement) {
   const grid = slot.closest<HTMLElement>('[data-gallery]');
   if (!grid || slot.dataset.locked === 'true') return null;
   const device = grid.dataset.galleryDevice === 'mobile' ? 'mobile' : 'desktop';
   const span = currentSpan(slot);
   if (!span) return null;
-  const list = levels(device);
-  const start = list.reduce((best, s, i) => Math.abs(s.w * s.h - span.w * span.h) < Math.abs(list[best].w * list[best].h - span.w * span.h) ? i : best, 0);
-  return { index: Number(slot.dataset.galleryEditIndex), list, start, span, grid };
+  return { index: Number(slot.dataset.galleryEditIndex), span, grid, device } as const;
 }
 
-export function resizeGalleryWithKey(ctx: Ctx, slot: HTMLElement, key: string) {
+/**
+ * Resize a picture frame from its border (no button): a side changes only the width or only the height, so the ratio is free;
+ * a corner scales the whole frame and keeps its ratio. Returns false when the frame cannot be resized (locked), so the caller can fall back.
+ */
+export function startGalleryResize(ctx: Ctx, slot: HTMLElement, edge: string, start: PointerEvent): boolean {
   const s = setup(slot);
-  if (!s) return;
-  const next = s.list[Math.max(0, Math.min(s.list.length - 1, s.start + (key === 'ArrowRight' || key === 'ArrowUp' ? 1 : -1)))];
-  if (next.w === s.span.w && next.h === s.span.h) return;
-  saveSpan(ctx, s.index, next);
-  queueMicrotask(() => document.querySelector<HTMLElement>(`[data-gallery-edit-index="${s.index}"] [data-gallery-resize]`)?.focus({ preventScroll: true }));
-}
-
-export function startGalleryResize(ctx: Ctx, slot: HTMLElement, start: PointerEvent) {
-  const s = setup(slot);
-  if (!s) return;
+  if (!s || !edge) return false;
   const rect = slot.getBoundingClientRect();
-  const diagonal = Math.hypot(rect.width, rect.height) || 1;
-  let level = s.start;
+  const cellW = rect.width / s.span.w, cellH = rect.height / s.span.h;
+  const { cols, rows } = GRID[s.device];
+  let current: Span = s.span;
   const move = (event: PointerEvent) => {
     if (event.pointerId !== start.pointerId) return;
-    // dragging along the diagonal by roughly half of the current tile moves one size level
-    const distance = ((event.clientX - start.clientX) * rect.width + (event.clientY - start.clientY) * rect.height) / diagonal;
-    const next = Math.max(0, Math.min(s.list.length - 1, s.start + Math.round(distance / (diagonal * .45))));
-    if (next === level) return;
-    level = next;
-    previewGallerySpan({ index: s.index, span: s.list[level] }, true);
+    const dx = (event.clientX - start.clientX) * (edge.includes('l') ? -1 : 1);
+    const dy = (event.clientY - start.clientY) * (edge.includes('t') ? -1 : 1);
+    let w = s.span.w, h = s.span.h;
+    if (edge.length === 2) {
+      // corner: one scale factor for both sides keeps the original ratio
+      const f = 1 + ((dx / rect.width) + (dy / rect.height)) / 2;
+      w = s.span.w * f; h = s.span.h * f;
+    } else {
+      if (edge === 'l' || edge === 'r') w = s.span.w + dx / cellW;
+      else h = s.span.h + dy / cellH;
+    }
+    const next: Span = { w: Math.max(1, Math.min(cols, Math.round(w))), h: Math.max(1, Math.min(rows, Math.round(h))) };
+    if (next.w === current.w && next.h === current.h) return;
+    current = next;
+    previewGallerySpan({ index: s.index, span: current }, true);
   };
   const end = (event: PointerEvent) => {
     if (event.pointerId !== start.pointerId) return;
@@ -62,10 +62,9 @@ export function startGalleryResize(ctx: Ctx, slot: HTMLElement, start: PointerEv
     window.removeEventListener('pointerup', end);
     window.removeEventListener('pointercancel', end);
     s.grid.classList.remove('is-resizing');
-    const cancelled = event.type === 'pointercancel';
     previewGallerySpan(null);
-    if (cancelled || level === s.start) return;
-    saveSpan(ctx, s.index, s.list[level]);
+    if (event.type === 'pointercancel' || (current.w === s.span.w && current.h === s.span.h)) return;
+    saveSpan(ctx, s.index, current);
     ctx.status(locale() === 'vi' ? 'Ảnh sau sẽ được đẩy xuống; nếu hết chỗ sẽ sang trang kế.' : 'Following images move along; they spill onto the next page when this one is full.');
   };
   start.preventDefault();
@@ -73,4 +72,5 @@ export function startGalleryResize(ctx: Ctx, slot: HTMLElement, start: PointerEv
   window.addEventListener('pointermove', move);
   window.addEventListener('pointerup', end);
   window.addEventListener('pointercancel', end);
+  return true;
 }

@@ -172,12 +172,6 @@ export function renderIllustrations(works: WorkItem[] | null, layout: Layout['ga
       lock.dataset.galleryLock = '';
       lock.setAttribute('aria-pressed', slot.dataset.locked);
       slot.append(tile, lock);
-      if (!item.gallery?.locked) {
-        const resize = button('↘', vi ? 'Đổi kích thước khung ảnh' : 'Resize the image frame', () => {});
-        resize.className = 'gallery__resize';
-        resize.dataset.galleryResize = '';
-        slot.append(resize);
-      }
       paintGalleryFrame(slot, cellFrame(cell, device));
       return slot;
     }));
