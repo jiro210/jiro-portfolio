@@ -3,7 +3,7 @@ import { normalizeCrop, paintEdgeCrop, hasCrop, type EdgeCrop } from '../lib/gal
 
 /**
  * Crop a gallery picture by its edges: rest the pointer on the border of a picture (the cursor turns into a resize arrow, the edge lights up)
- * and drag inward to cut that side. Corners cut two sides at once. Dragging outward gives the picture back. Double-click the picture to reset.
+ * and drag inward: the picture is cropped from its centre towards that border, both opposite sides together (left/right = horizontal, top/bottom = vertical). Corners crop both directions. Dragging outward gives the picture back. Double-click the picture to reset.
  */
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const ZONE = 11, ZONE_TOUCH = 18;
@@ -42,11 +42,12 @@ export function startEdgeCrop(ctx: Ctx, slot: HTMLElement, edge: Edge, start: Po
   const rect = slot.getBoundingClientRect(); const from = readCrop(slot);
   const move = (e: PointerEvent) => {
     const dx = (e.clientX - start.clientX) / rect.width * 100, dy = (e.clientY - start.clientY) / rect.height * 100;
+    // Centred crop: the picture is cut from its middle outwards, so the opposite side always follows the dragged one.
     const c = { ...from };
-    if (edge.includes('l')) c.l = clamp(from.l + dx, 0, 90 - c.r);
-    if (edge.includes('r')) c.r = clamp(from.r - dx, 0, 90 - c.l);
-    if (edge.includes('t')) c.t = clamp(from.t + dy, 0, 90 - c.b);
-    if (edge.includes('b')) c.b = clamp(from.b - dy, 0, 90 - c.t);
+    if (edge.includes('l')) c.l = c.r = clamp(from.l + dx, 0, 45);
+    if (edge.includes('r')) c.l = c.r = clamp(from.r - dx, 0, 45);
+    if (edge.includes('t')) c.t = c.b = clamp(from.t + dy, 0, 45);
+    if (edge.includes('b')) c.t = c.b = clamp(from.b - dy, 0, 45);
     paintEdgeCrop(img, c);
   };
   const up = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); save(ctx, slot, readCrop(slot)); };
