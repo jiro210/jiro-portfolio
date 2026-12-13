@@ -1,89 +1,57 @@
 import type { Ctx } from './ctx';
+import { normalizeCrop, paintEdgeCrop, hasCrop, type EdgeCrop } from '../lib/gallery-crop-math';
 
 /**
- * Crop a gallery picture by its corner: hover a picture, press the ✂ corner to enter crop mode.
- * In crop mode drag the picture to move the visible part, scroll or drag the corner to zoom. Esc or the ✂ corner again finishes.
+ * Crop a gallery picture by its edges: rest the pointer on the border of a picture (the cursor turns into a resize arrow, the edge lights up)
+ * and drag inward to cut that side. Corners cut two sides at once. Dragging outward gives the picture back. Double-click the picture to reset.
  */
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
-let activeIndex: string | null = null;
-const slotOf = (index: string | null) => index === null ? null : document.querySelector<HTMLElement>(`[data-gallery-edit-index="${index}"]`);
-/** the picture being cropped; looked up again because the gallery re-renders after every saved change */
-const activeSlot = () => slotOf(activeIndex);
-const setActive = (slot: HTMLElement | null) => { slotOf(activeIndex)?.classList.remove('is-cropping'); activeIndex = slot?.dataset.galleryEditIndex ?? null; slot?.classList.add('is-cropping'); };
+const ZONE = 11, ZONE_TOUCH = 18;
+export type Edge = '' | 'l' | 'r' | 't' | 'b' | 'tl' | 'tr' | 'bl' | 'br';
 
 const imgOf = (slot: HTMLElement) => slot.querySelector<HTMLImageElement>('img');
-const read = (slot: HTMLElement) => {
-  const img = imgOf(slot);
-  const pos = (img?.style.objectPosition || '50% 50%').split(' ').map((v) => parseFloat(v));
-  return { x: Number.isFinite(pos[0]) ? pos[0] : 50, y: Number.isFinite(pos[1]) ? pos[1] : 50, zoom: Number(img?.dataset.zoom) || 1 };
-};
-export function paintCrop(img: HTMLImageElement, x: number, y: number, zoom: number) {
-  img.style.objectPosition = `${x}% ${y}%`;
-  img.style.transformOrigin = `${x}% ${y}%`;
-  img.style.transform = zoom > 1.001 ? `scale(${zoom})` : '';
-  img.dataset.zoom = String(zoom);
+const readCrop = (slot: HTMLElement): EdgeCrop => { try { return normalizeCrop(JSON.parse(imgOf(slot)?.dataset.crop || '{}')); } catch { return normalizeCrop(undefined); } };
+
+/** Which edge of the picture the pointer is on (empty when it is inside). The bottom-right corner belongs to the resize handle. */
+export function edgeAt(slot: HTMLElement, x: number, y: number, touch = false): Edge {
+  const r = slot.getBoundingClientRect(); const z = Math.min(touch ? ZONE_TOUCH : ZONE, r.width / 4, r.height / 4);
+  const l = x - r.left < z, rr = r.right - x < z, t = y - r.top < z, b = r.bottom - y < z;
+  const v = t ? 't' : b ? 'b' : '', h = l ? 'l' : rr ? 'r' : '';
+  return (v + h) as Edge;
 }
-function save(ctx: Ctx, slot: HTMLElement) {
+export function markEdge(slot: HTMLElement | null, edge: Edge) {
+  document.querySelectorAll<HTMLElement>('[data-crop-edge]').forEach((s) => { if (s !== slot) delete s.dataset.cropEdge; });
+  if (!slot) return;
+  if (edge) slot.dataset.cropEdge = edge; else delete slot.dataset.cropEdge;
+}
+
+function save(ctx: Ctx, slot: HTMLElement, crop: EdgeCrop) {
   const index = Number(slot.dataset.galleryEditIndex);
-  const { x, y, zoom } = read(slot);
   ctx.commit((layout) => {
     const works = layout.works.items ??= ctx.seedWorks();
     if (!works[index]) return;
     const g = works[index].gallery ??= {};
-    g.cropX = Math.round(x); g.cropY = Math.round(y); g.zoom = Math.round(zoom * 100) / 100;
+    if (hasCrop(crop)) g.edgeCrop = { t: Math.round(crop.t * 10) / 10, r: Math.round(crop.r * 10) / 10, b: Math.round(crop.b * 10) / 10, l: Math.round(crop.l * 10) / 10 };
+    else delete g.edgeCrop;
   });
 }
-export function endCrop() { setActive(null); }
-export const isCropping = (slot: HTMLElement) => slot.dataset.galleryEditIndex === activeIndex;
 
-/** Pointer down on the ✂ corner: a tap toggles crop mode, a drag zooms. */
-export function pressCropHandle(ctx: Ctx, slot: HTMLElement, start: PointerEvent) {
-  const rect = slot.getBoundingClientRect();
-  const from = read(slot);
-  let moved = false;
+/** Pointer down on an edge: drag to cut that side. */
+export function startEdgeCrop(ctx: Ctx, slot: HTMLElement, edge: Edge, start: PointerEvent) {
+  const img = imgOf(slot); if (!img || !edge) return;
+  const rect = slot.getBoundingClientRect(); const from = readCrop(slot);
   const move = (e: PointerEvent) => {
-    const d = ((e.clientX - start.clientX) + (e.clientY - start.clientY)) / Math.max(120, rect.width);
-    if (!moved && Math.abs(d) * rect.width < 5) return;
-    moved = true;
-    if (!isCropping(slot)) setActive(slot);
-    const img = imgOf(slot); if (img) paintCrop(img, from.x, from.y, clamp(from.zoom + d * 2, 1, 4));
+    const dx = (e.clientX - start.clientX) / rect.width * 100, dy = (e.clientY - start.clientY) / rect.height * 100;
+    const c = { ...from };
+    if (edge.includes('l')) c.l = clamp(from.l + dx, 0, 90 - c.r);
+    if (edge.includes('r')) c.r = clamp(from.r - dx, 0, 90 - c.l);
+    if (edge.includes('t')) c.t = clamp(from.t + dy, 0, 90 - c.b);
+    if (edge.includes('b')) c.b = clamp(from.b - dy, 0, 90 - c.t);
+    paintEdgeCrop(img, c);
   };
-  const up = () => {
-    removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
-    if (moved) save(ctx, slot);
-    else if (isCropping(slot)) endCrop();
-    else setActive(slot);
-  };
+  const up = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); save(ctx, slot, readCrop(slot)); };
   start.preventDefault();
   addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
 }
 
-/** Pointer down on a picture that is in crop mode: drag to move the visible part. */
-export function startCropPan(ctx: Ctx, slot: HTMLElement, start: PointerEvent) {
-  const rect = slot.getBoundingClientRect(); const from = read(slot); const img = imgOf(slot);
-  if (!img) return;
-  const move = (e: PointerEvent) => {
-    const dx = (e.clientX - start.clientX) / rect.width * 100 / from.zoom;
-    const dy = (e.clientY - start.clientY) / rect.height * 100 / from.zoom;
-    paintCrop(img, clamp(from.x - dx, 0, 100), clamp(from.y - dy, 0, 100), from.zoom);
-  };
-  const up = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); save(ctx, slot); };
-  start.preventDefault();
-  addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
-}
-
-export function installCropKeys(ctx: Ctx) {
-  addEventListener('keydown', (e) => { if (e.key === 'Escape' && activeIndex !== null) { e.stopPropagation(); endCrop(); } }, true);
-  addEventListener('wheel', (e) => {
-    const slot = activeSlot();
-    if (!slot || !(e.target instanceof Element) || !slot.contains(e.target)) return;
-    e.preventDefault();
-    const { x, y, zoom } = read(slot); const img = imgOf(slot); if (!img) return;
-    paintCrop(img, x, y, clamp(zoom * (e.deltaY < 0 ? 1.08 : 1 / 1.08), 1, 4));
-    clearTimeout(wheelTimer); wheelTimer = window.setTimeout(() => { const now = activeSlot(); if (now) save(ctx, now); }, 250);
-  }, { passive: false });
-  // the gallery redraws itself after each save: keep the crop frame on the same picture
-  const grid = document.querySelector('[data-gallery]');
-  if (grid) new MutationObserver(() => { if (activeIndex !== null) slotOf(activeIndex)?.classList.add('is-cropping'); }).observe(grid, { childList: true });
-}
-let wheelTimer = 0;
+export function resetCrop(ctx: Ctx, slot: HTMLElement) { const img = imgOf(slot); if (img) paintEdgeCrop(img, normalizeCrop(undefined)); save(ctx, slot, normalizeCrop(undefined)); }

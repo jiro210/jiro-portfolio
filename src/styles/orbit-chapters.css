@@ -55,7 +55,7 @@ html[data-orbit="gallery"] body { display: flex; flex-direction: column; }
 .gallery__slot { position: absolute; min-width: 0; }
 #gallery .gallery__item { display: block; width: 100%; height: 100%; margin: 0; border-radius: 0; transform: none; background: #151023; }
 #gallery .gallery__item img { height: 100%; object-fit: cover; }
-.gallery__lock, .gallery__resize, .gallery__crop { display: none; }
+.gallery__lock, .gallery__resize { display: none; }
 .gallery-controls { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 5px 16px; margin-top: 8px; }
 .gallery-controls .button { min-height: 34px; }
 @media (min-width: 761px) and (min-height: 571px) {

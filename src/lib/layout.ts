@@ -29,8 +29,10 @@ export type WorkItem = { title: string; category: string; description: string; i
   gallery?: { titleVi?: string; descriptionVi?: string; cropX?: number; cropY?: number; locked?: boolean; uploadedAt?: number; manualOrder?: boolean;
     /** Size in grid cells (desktop 8×4 per page). Bigger pictures push the following ones along, even onto the next page. */
     span?: { w: number; h: number };
-    /** 1–4: zoom of the picture inside its frame (crop). */
+    /** 1–4: zoom of the picture inside its frame (older crop). */
     zoom?: number;
+    /** Percent trimmed from each edge of the picture (drag its border in the editor). */
+    edgeCrop?: { t: number; r: number; b: number; l: number };
     /** Where a locked picture stays, per device. */
     pin?: { desktop?: { page: number; x: number; y: number }; mobile?: { page: number; x: number; y: number } } };
 };

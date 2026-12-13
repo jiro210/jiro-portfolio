@@ -13,7 +13,7 @@ import { characterPanel } from './panel-character';
 import { modelsPanel } from './panel-models';
 import { galleryPanel, moveGalleryTile } from './panel-gallery';
 import { resizeGalleryWithKey, startGalleryResize } from './gallery-resize';
-import { installCropKeys, isCropping, pressCropHandle, startCropPan } from './gallery-crop';
+import { edgeAt, markEdge, resetCrop, startEdgeCrop } from './gallery-crop';
 import { breakdownPanel, pickPrice, pickSkill, pickWork, pricingPanel, skillsPanel, spacePanel, worksPanel } from './panel-content';
 import { mountInbox } from './inbox';
 import { readinessCard, readinessItems } from './panel-ready';
@@ -265,24 +265,19 @@ export async function startEditor(rt: LayoutRuntime) {
       e.stopPropagation();
       return;
     }
-    if (tile && (e.target as Element).closest('[data-gallery-crop]')) {
-      pressCropHandle(ctx, tile, e);
-      select({ kind: 'gallery', index: Number(tile.dataset.galleryEditIndex) });
-      e.stopPropagation();
-      return;
-    }
-    if (tile && isCropping(tile) && !(e.target as Element).closest('[data-gallery-lock], [data-gallery-resize]')) {
-      startCropPan(ctx, tile, e);
-      e.stopPropagation();
-      return;
+    if (tile && !(e.target as Element).closest('[data-gallery-lock]')) {
+      const edge = edgeAt(tile, e.clientX, e.clientY, e.pointerType === 'touch');
+      if (edge) { startEdgeCrop(ctx, tile, edge, e); select({ kind: 'gallery', index: Number(tile.dataset.galleryEditIndex) }); e.stopPropagation(); return; }
     }
     if (tile && !(e.target as Element).closest('[data-gallery-lock]')) startTileDrag(tile, e);
     e.stopPropagation();
     select(hit(e.clientX, e.clientY, e.target));
   }, true);
-  installCropKeys(ctx);
+  document.addEventListener('dblclick', (e) => { const tile = galleryTile(e.target); if (tile && !inUi(e.target) && !edgeAt(tile, e.clientX, e.clientY)) resetCrop(ctx, tile); });
   let hovered: HTMLElement | null = null;
   addEventListener('pointermove', (e) => {
+    const t = !inUi(e.target) && !(e.target as HTMLElement).closest?.('[data-gallery-lock], [data-gallery-resize]') ? galleryTile(e.target) : null;
+    markEdge(t ?? null, t ? edgeAt(t, e.clientX, e.clientY) : '');
     const h = inUi(e.target) ? null : ((e.target as HTMLElement).closest?.('[data-edit]') as HTMLElement | null);
     if (h !== hovered) { hovered?.classList.remove('ed-hover'); hovered = h; hovered?.classList.add('ed-hover'); }
   }, { passive: true });

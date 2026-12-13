@@ -1,3 +1,4 @@
+import { normalizeCrop, paintEdgeCrop } from '../lib/gallery-crop-math';
 import { GALLERY_COLLECTION_ID, type Layout, type WorkItem } from '../lib/layout';
 import { normalizeUrl } from '../lib/url';
 import type { TileFrame } from '../lib/gallery-geometry';
@@ -153,6 +154,7 @@ export function renderIllustrations(works: WorkItem[] | null, layout: Layout['ga
       const zoom = Number.isFinite(item.gallery?.zoom) ? Math.min(4, Math.max(1, item.gallery!.zoom!)) : 1;
       img.style.objectPosition = `${focal(item.gallery?.cropX)}% ${focal(item.gallery?.cropY)}%`;
       if (zoom > 1.001) { img.style.transformOrigin = `${focal(item.gallery?.cropX)}% ${focal(item.gallery?.cropY)}%`; img.style.transform = `scale(${zoom})`; img.dataset.zoom = String(zoom); }
+      if (item.gallery?.edgeCrop) paintEdgeCrop(img, normalizeCrop(item.gallery.edgeCrop));
       const title = document.createElement('span');
       title.className = 'gallery__cap';
       title.textContent = item.title;
@@ -170,10 +172,6 @@ export function renderIllustrations(works: WorkItem[] | null, layout: Layout['ga
       lock.dataset.galleryLock = '';
       lock.setAttribute('aria-pressed', slot.dataset.locked);
       slot.append(tile, lock);
-      const cropHandle = button('✂', vi ? 'Cắt ảnh: bấm rồi kéo ảnh, cuộn chuột để phóng' : 'Crop: press, then drag the picture; scroll to zoom', () => {});
-      cropHandle.className = 'gallery__crop';
-      cropHandle.dataset.galleryCrop = '';
-      slot.append(cropHandle);
       if (!item.gallery?.locked) {
         const resize = button('↘', vi ? 'Đổi kích thước khung ảnh' : 'Resize the image frame', () => {});
         resize.className = 'gallery__resize';
