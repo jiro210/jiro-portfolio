@@ -396,12 +396,11 @@ html { overflow-x: clip; max-width: 100%; }
 .wc__caption { text-shadow: 0 2px 18px rgb(0 0 0 / 55%); }
 #selected-work .section-heading, #selected-work .wc { transition: opacity .8s cubic-bezier(.2, .7, .2, 1), transform .8s cubic-bezier(.2, .7, .2, 1); }
 
-/* Tab bar: pinned to the very top of the screen on its own row (independent of the hole); the brand / tools row sits just below it. Hole and bar share the content axis: the page keeps 150px free on the left for the side rail, so the axis sits 75px right of the screen centre */
-@media (min-width: 761px) { .site-header .nav { position: relative; top: 52px; } }
+/* Tab bar: fixed to the screen a little below the black hole's rim; the hole scrolls away with the page, the bar never moves. Hole and bar share the content axis: the page keeps 150px free on the left for the side rail, so the axis sits 75px right of the screen centre */
 @media (min-width: 1101px) { :root { --axis: 75px; } }
 .blackhole { left: calc(50% + var(--axis, 0px)); width: min(calc(100vw - var(--axis, 0px) * 2), 1300px); }
 @media (min-width: 761px) {
-  .nav-pill { position: fixed; left: calc(50% + var(--axis, 0px)); top: 14px; translate: -50% 0; margin-top: 0; grid-column: auto; z-index: 61; }
+  .nav-pill { position: fixed; left: calc(50% + var(--axis, 0px)); top: 176px; translate: -50% 0; margin-top: 0; grid-column: auto; z-index: 61; }
 }
 /* Opening a work: the black hole and the bar stay underneath the viewer and stop reacting */
 .blackhole, .nav-pill { transition: opacity .45s ease; }
