@@ -414,3 +414,9 @@ html.wc-open .blackhole, html.wc-open .nav-pill { opacity: 0; pointer-events: no
 @media (max-width: 760px) {
   .site-header { position: sticky; top: 0; z-index: 80; background: rgb(7 5 14 / 80%); }
 }
+
+/* Desktop: the logo and the Effects / quality / sound buttons stay on screen with the tab bar instead of scrolling away */
+@media (min-width: 761px) {
+  .site-header { position: sticky; top: 0; pointer-events: none; }
+  .site-header :is(.brand, .nav-tools, .nav-pill, .menu-toggle) { pointer-events: auto; }
+}
