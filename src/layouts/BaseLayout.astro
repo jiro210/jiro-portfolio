@@ -10,6 +10,7 @@ import '@fontsource-variable/inter';
 import '../styles/global.css';
 import '../styles/cinematic.css';
 import '../styles/orbit-chapters.css';
+import '../styles/lucian-ui.css';
 import { localizedPath } from '../lib/localized-path';
 import { SUPABASE_URL } from '../lib/supabase-public';
 const {
@@ -27,11 +28,11 @@ const localeHref = localizedPath(pagePath, locale === 'vi' ? 'en' : 'vi');
 const route = pagePath.replace(/^\/vi(?=\/|$)/, '').replace(/\/$/, '');
 const orbit = ['/skills', '/gallery', '/contact'].includes(route) ? route.slice(1) : route === '/hire' ? 'skills' : route === '/models' ? 'models' : 'hero';
 const navItems = [
-  { label: locale === 'vi' ? 'Tác phẩm' : 'Work', href: '/#selected-work' },
-  { label: locale === 'vi' ? 'Mô hình 3D' : 'Models', href: '/models' },
-  { label: locale === 'vi' ? 'Thư viện ảnh' : 'Gallery', href: '/gallery' },
-  { label: locale === 'vi' ? 'Về tôi' : 'About me', href: '/hire' },
-  { label: locale === 'vi' ? 'Liên hệ' : 'Contact', href: '/contact' },
+  { label: locale === 'vi' ? 'Tác phẩm' : 'Work', alt: locale === 'vi' ? 'Work' : 'Tác phẩm', href: '/#selected-work' },
+  { label: locale === 'vi' ? 'Mô hình 3D' : 'Models', alt: locale === 'vi' ? 'Models' : 'Mô hình 3D', href: '/models' },
+  { label: locale === 'vi' ? 'Thư viện ảnh' : 'Gallery', alt: locale === 'vi' ? 'Gallery' : 'Thư viện ảnh', href: '/gallery' },
+  { label: locale === 'vi' ? 'Về tôi' : 'About me', alt: locale === 'vi' ? 'About me' : 'Về tôi', href: '/hire' },
+  { label: locale === 'vi' ? 'Liên hệ' : 'Contact', alt: locale === 'vi' ? 'Contact' : 'Liên hệ', href: '/contact' },
 ];
 const dots = [{ label: locale === 'vi' ? 'Trang chủ' : 'Home', href: '/' }, ...navItems];
 ---
@@ -73,12 +74,24 @@ const dots = [{ label: locale === 'vi' ? 'Trang chủ' : 'Home', href: '/' }, ..
         </a>
         <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="primary-navigation"><span>{locale === 'vi' ? 'Điều hướng' : 'Menu'}</span><span aria-hidden="true">+</span></button>
         <div class="nav-links" id="primary-navigation">
-          <span class="nav-pill">{navItems.map((item) => <a href={localizedHref(item.href)} aria-current={route === item.href || (item.href === '/work' && route.startsWith('/work/')) ? 'page' : undefined}>{item.label}</a>)}</span>
+          <span class="nav-pill">{navItems.map((item) => <a href={localizedHref(item.href)} data-alt={item.alt} aria-current={route === item.href || (item.href === '/work' && route.startsWith('/work/')) ? 'page' : undefined}>{item.label}</a>)}</span>
           <span class="nav-tools">
             <button type="button" class="motion-toggle" data-cosmic-motion aria-pressed="false" title={locale === 'vi' ? 'Bật hoặc tắt chuyển động vũ trụ' : 'Toggle space animations'}>{locale === 'vi' ? 'Hiệu ứng' : 'Effects'}</button>
             <button type="button" class="motion-toggle quality-toggle" data-quality-toggle title={locale === 'vi' ? 'Chất lượng hiển thị: HD / Full HD / Full' : 'Display quality: HD / Full HD / Full'}>Full</button>
             <button type="button" class="music-toggle" data-music-toggle data-state="off" aria-pressed="false" aria-label={locale === 'vi' ? 'Nhạc nền' : 'Background music'} title={locale === 'vi' ? 'Bật hoặc tắt nhạc nền' : 'Turn background music on or off'}><span class="music-toggle__bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="music-toggle__label" data-music-label aria-hidden="true">{locale === 'vi' ? 'TẮT NHẠC' : 'SOUND OFF'}</span></button>
-          <a class="locale-switch" href={localeHref} aria-label={locale === 'vi' ? 'Switch to English' : 'Chuyển sang tiếng Việt'}>{locale === 'vi' ? 'VI / EN' : 'EN / VI'}</a>
+          <div class="lang ux u448" data-lang data-locale={locale}>
+            <button type="button" class="u448-b" aria-haspopup="listbox" aria-expanded="false" aria-label={locale === 'vi' ? 'Ngôn ngữ' : 'Language'}>
+              <span class="u448-g" aria-hidden="true"><svg viewBox="0 0 22 22"><defs><clipPath class="cp"><circle cx="11" cy="11" r="8.6"/></clipPath></defs><circle cx="11" cy="11" r="8.6"/><g class="clip"><g class="mer"><path d="M-13 2.4c-4.2 2.6-4.2 14.6 0 17.2M-13 2.4c4.2 2.6 4.2 14.6 0 17.2M-5 2.4c-4.2 2.6-4.2 14.6 0 17.2M-5 2.4c4.2 2.6 4.2 14.6 0 17.2M3 2.4c-4.2 2.6-4.2 14.6 0 17.2M3 2.4c4.2 2.6 4.2 14.6 0 17.2M11 2.4c-4.2 2.6-4.2 14.6 0 17.2M11 2.4c4.2 2.6 4.2 14.6 0 17.2M19 2.4c-4.2 2.6-4.2 14.6 0 17.2M19 2.4c4.2 2.6 4.2 14.6 0 17.2M27 2.4c-4.2 2.6-4.2 14.6 0 17.2M27 2.4c4.2 2.6 4.2 14.6 0 17.2"/></g><path d="M2.6 8.2h16.8M2.6 13.8h16.8"/></g></svg></span>
+              <span class="u448-lb"><span lang={locale}>{locale === 'vi' ? 'Tiếng Việt' : 'English'}</span></span>
+              <svg class="u448-cv" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.6 6 7.6l3-3"/></svg>
+            </button>
+            <ul class="u448-p" role="listbox" aria-label={locale === 'vi' ? 'Ngôn ngữ' : 'Language'} tabindex="-1">
+              <li class="u448-o" role="option" lang="en" data-locale="en" style="--i:0"><span>English</span><em>EN</em><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-6.5"/></svg></li>
+              <li class="u448-o" role="option" lang="vi" data-locale="vi" style="--i:1"><span>Tiếng Việt</span><em>VI</em><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-6.5"/></svg></li>
+            </ul>
+            <p class="u448-live" role="status"></p>
+            <a class="locale-switch" href={localeHref} tabindex="-1" hidden>{locale === 'vi' ? 'VI / EN' : 'EN / VI'}</a>
+          </div>
           <span class="nav-social">
             <a href="https://youtube.com/@Jiro04?sub_confirmation=1" target="_blank" rel="noreferrer" aria-label="YouTube"><svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="3.5"/><path d="M10 9.5v5l4.5-2.5z"/></svg></a>
             <a href="https://instagram.com/_jiro.miro/" target="_blank" rel="noreferrer" aria-label="Instagram"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r=".6"/></svg></a>
@@ -110,6 +123,7 @@ const dots = [{ label: locale === 'vi' ? 'Trang chủ' : 'Home', href: '/' }, ..
           <a href="https://www.linkedin.com/in/nguy%E1%BB%85n-c%E1%BA%A3nh-qu%E1%BA%BF-33aa103a3" target="_blank" rel="noreferrer">LinkedIn ↗</a>
         </div>
       </div>
+      <div class="footer-wm" aria-hidden="true">JIRO</div>
       <div class="footer-bottom"><span>{locale === 'vi' ? 'Nghệ sĩ 3D độc lập · Nhận yêu cầu liên quan đến 3D' : 'Independent 3D artist · Accepting 3D-related requests'}</span><span>© {new Date().getFullYear()} @jiro · <a href="mailto:akatsukijiro04@gmail.com">akatsukijiro04@gmail.com</a></span></div>
     </footer>
     <ChatBubbles locale={locale} />
@@ -125,6 +139,11 @@ const dots = [{ label: locale === 'vi' ? 'Trang chủ' : 'Home', href: '/' }, ..
       import '../scripts/site-settings';
       import '../scripts/site-audio';
       import '../scripts/contact-form';
+      import '../scripts/lucian-header';
+      import '../scripts/lucian-footer';
+      import '../scripts/lucian-lang';
+      import '../scripts/lucian-totop';
+      import '../scripts/lucian-brief';
       import '../scripts/cursor.ts';
       import { mountBlackHole } from '../scripts/blackhole';
       import { mountCosmos } from '../scripts/cosmos';

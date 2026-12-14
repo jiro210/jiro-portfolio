@@ -1,0 +1,132 @@
+/* Lucian UX/UI Prompt #212 · #215 · #233 · #236 · #267 · #448 · #450 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/
+   Motion values (durations, curves, delays) are the originals; colours are mapped onto the dark cosmic theme of this site. */
+:root {
+  --ux-surface: #15101f; --ux-surface-2: #1f1830; --ux-ink: #f1ecf5; --ux-ink-2: rgb(241 236 245 / 72%); --ux-ink-3: rgb(241 236 245 / 56%);
+  --ux-line: rgb(226 218 234 / 16%); --ux-line-2: rgb(226 218 234 / 30%); --ux-accent: #b9a3f5; --ux-mint: #7ee8c0;
+  --ux-shadow-strong: rgb(0 0 0 / 72%); --ux-grad: linear-gradient(120deg, #8f78ae, #5d4a78 60%, #3b2f6b);
+  --ux-ease: cubic-bezier(.2, .8, .2, 1); --ux-spring: cubic-bezier(.34, 1.45, .64, 1);
+}
+.ux, .ux *, .ux *::before, .ux *::after { box-sizing: border-box; }
+.ux :focus-visible { outline: 2px solid var(--ux-accent); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) {
+  .ux, .ux *, .ux *::before, .ux *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
+}
+
+/* ═════════ #212 Hide-on-scroll header ═════════ */
+html:not(.is-editing) .site-header { position: sticky; top: 0; pointer-events: none; transition: transform .38s cubic-bezier(.2, .8, .2, 1); }
+html:not(.is-editing) .site-header :is(a, button) { pointer-events: auto; }
+html.hd-hide:not(.is-editing) .site-header { transform: translateY(-110%); }
+.nav-pill { transition: background-color .3s, box-shadow .3s, border-color .3s; }
+html.hd-solid .nav-pill { background: linear-gradient(180deg, rgb(20 12 44 / 90%), rgb(10 6 24 / 94%)); box-shadow: 0 1px 0 var(--ux-line), 0 12px 28px -14px #000, 0 0 34px rgb(130 70 255 / 24%), inset 0 1px 0 rgb(255 255 255 / 9%); }
+.nav-pill::after { content: ''; position: absolute; left: 24px; bottom: -1px; height: 2px; width: calc((100% - 48px) * var(--hd-p, 0)); border-radius: 2px; background: var(--ux-accent); opacity: 0; pointer-events: none; transition: opacity .3s; }
+html.hd-solid .nav-pill::after { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { html:not(.is-editing) .site-header { transition: none; } }
+
+/* ═════════ #236 Curtain-reveal footer (the footer grows and brightens as it comes into view, the wordmark floats up) ═════════ */
+.site-footer { --r: 1; transform-origin: 50% 100%; transform: scale(calc(.94 + .06 * var(--r))); opacity: calc(.35 + .65 * var(--r)); }
+.footer-wm { position: relative; margin: clamp(10px, 3vh, 34px) 0 0; font: 400 clamp(84px, 21vw, 280px)/.84 var(--display, serif); letter-spacing: -.05em; text-align: center; user-select: none; pointer-events: none; background: linear-gradient(180deg, #f1ecf5, rgb(241 236 245 / 6%)); -webkit-background-clip: text; background-clip: text; color: transparent; transform: translateY(calc(26px * (1 - var(--r)))); }
+html.is-editing .site-footer { transform: none; opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .site-footer { transform: none; opacity: 1; } .footer-wm { transform: none; } }
+
+/* ═════════ #450 Back to top (progress ring) ═════════ */
+.chat__bubbles { align-items: center; }
+.u450-top { position: relative; width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: var(--ux-surface); color: var(--ux-ink); box-shadow: 0 0 0 1px var(--ux-line), 0 10px 22px -12px var(--ux-shadow-strong); overflow: hidden; cursor: pointer; transition: transform .5s var(--ux-spring), opacity .25s, visibility 0s; }
+.u450-top:hover { transform: translateY(-2px); }
+.u450-top:active { transform: scale(.92); }
+.u450-top > * { grid-area: 1 / 1; }
+.u450-top svg.rg { position: absolute; inset: 0; width: 44px; height: 44px; transform: rotate(-90deg); }
+.u450-top .rg circle { fill: none; stroke-width: 2.5; }
+.u450-top .rg .tr { stroke: var(--ux-line-2); }
+.u450-top .rg .pr { stroke: var(--ux-accent); stroke-linecap: round; stroke-dasharray: 122.5; stroke-dashoffset: calc(122.5 * (1 - var(--p, 0))); transition: stroke-dashoffset .15s linear; }
+.u450-top svg.ar { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.u450-top.is-fly svg.ar { animation: u450-fly .7s cubic-bezier(.5, 0, .3, 1); }
+@keyframes u450-fly { 45% { transform: translateY(-30px); opacity: 0; } 46% { transform: translateY(26px); opacity: 0; } }
+.u450-top.is-hide { transform: translateY(10px) scale(.6); opacity: 0; visibility: hidden; transition: transform .35s var(--ux-ease), opacity .25s, visibility 0s .35s; }
+.u450-top:focus-visible { outline: 2px solid var(--ux-accent); outline-offset: 2px; }
+
+/* ═════════ #215 Support chat that grows out of a launcher bubble ═════════ */
+.chat .u215-ln { position: relative; width: 54px; height: 54px; border: 0; border-radius: 50%; background: var(--ux-grad); color: #fff; display: grid; place-items: center; cursor: pointer; box-shadow: 0 14px 28px -10px #5d4a78, 0 0 30px rgb(146 124 159 / 28%); transition: transform .3s cubic-bezier(.3, 1.6, .5, 1); }
+.u215-ln svg { position: absolute; width: 24px; height: 24px; transition: transform .35s cubic-bezier(.3, 1.5, .5, 1), opacity .2s; }
+.u215-ln .x { transform: rotate(-90deg) scale(.5); opacity: 0; }
+.chat.is-open .u215-ln .c { transform: rotate(90deg) scale(.5); opacity: 0; }
+.chat.is-open .u215-ln .x { transform: none; opacity: 1; }
+.u215-ln:hover { transform: translateY(-3px) scale(1.05); }
+.u215-ln:active { transform: scale(.92); }
+.u215-ln:focus-visible { outline: 2px solid var(--ux-accent); outline-offset: 3px; }
+.chat .chat__panel { transform-origin: calc(100% - 27px) calc(100% + 41px); transform: scale(.1); opacity: 0; transition: transform .45s cubic-bezier(.3, 1.15, .4, 1), opacity .25s; }
+.chat .chat__panel.is-in { transform: none; opacity: 1; }
+.chat__head { background: var(--ux-grad); border-bottom: 0; color: #fff; }
+.chat__head small { display: flex; align-items: center; gap: 5px; margin-top: 2px; color: rgb(255 255 255 / 90%); font-size: 12px; font-weight: 600; }
+.chat__head small::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #4ade80; }
+.chat__close { color: #fff; }
+.chat__bubble { animation: u215-in .35s cubic-bezier(.3, 1.4, .5, 1) backwards; }
+@keyframes u215-in { from { opacity: 0; transform: translateY(8px) scale(.96); } }
+.chat__chips { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; padding: 4px 14px 8px; }
+.chat__chip { min-height: 30px; padding: 0 12px; border: 0; border-radius: 999px; background: transparent; box-shadow: inset 0 0 0 1.5px rgb(185 163 245 / 50%); color: var(--ux-accent); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; transition: background .2s, color .2s; }
+.chat__chip[aria-pressed="true"] { background: var(--ux-accent); color: #14111a; box-shadow: none; }
+.chat__chip:focus-visible { outline: 2px solid var(--ux-accent); outline-offset: 2px; }
+.chat__typing { align-self: flex-start; display: flex; gap: 3px; padding: 11px 13px; border-radius: 14px; border-bottom-left-radius: 5px; background: rgb(255 255 255 / 9%); animation: u215-in .35s backwards; }
+.chat__typing i { width: 6px; height: 6px; border-radius: 50%; background: var(--ux-ink-3); animation: u215-dt 1s ease-in-out infinite; }
+.chat__typing i:nth-child(2) { animation-delay: .15s; } .chat__typing i:nth-child(3) { animation-delay: .3s; }
+@keyframes u215-dt { 30% { transform: translateY(-4px); opacity: .6; } }
+@media (prefers-reduced-motion: reduce) { .chat .chat__panel, .u215-ln svg { transition: none; } .chat__bubble, .chat__typing { animation: none; } .chat__typing i { animation: none; } }
+
+/* ═════════ #448 Language picker · #267 text swap ═════════ */
+.lang { position: relative; display: inline-block; }
+.lang .locale-switch { display: none !important; }
+.u448-b { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px 0 10px; border: 0; border-radius: 20px; background: rgb(21 16 31 / 72%); color: var(--ux-ink); font-size: 14px; font-weight: 600; white-space: nowrap; box-shadow: inset 0 0 0 1px var(--ux-line-2), 0 6px 16px -10px #000; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); cursor: pointer; transition: box-shadow .2s, transform .4s var(--ux-spring); }
+.u448-b:hover { box-shadow: inset 0 0 0 1px var(--ux-ink-3), 0 8px 18px -10px #000; }
+.u448-b:active { transform: scale(.96); }
+.u448 .u448-b:focus-visible { outline: 2px solid var(--ux-accent); outline-offset: 3px; }
+.u448-g { width: 22px; height: 22px; flex: none; color: var(--ux-accent); }
+.u448-g svg { width: 22px; height: 22px; overflow: visible; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+.u448-g .mer { transform: translateX(0); }
+.u448-g.is-spin .mer { animation: u448-roll .9s cubic-bezier(.3, .7, .2, 1); }
+.u448-g.is-spin svg { animation: u448-tilt .9s var(--ux-spring); }
+@keyframes u448-roll { from { transform: translateX(-16px); } }
+@keyframes u448-tilt { 30% { transform: rotate(-24deg) scale(1.12); } }
+.u448-lb { display: grid; grid-template-columns: minmax(0, 1fr); overflow-x: clip; transition: width .45s var(--ux-spring); }
+.u448-lb span { grid-area: 1 / 1; justify-self: start; width: max-content; white-space: nowrap; transition: opacity .2s, transform .4s var(--ux-spring), filter .2s; }
+.u448-lb span.is-out { opacity: 0; transform: translateY(-10px); filter: blur(2px); }
+.u448-lb span.is-in { animation: u448-in .45s var(--ux-spring); }
+@keyframes u448-in { from { opacity: 0; transform: translateY(10px); filter: blur(2px); } }
+.u448-cv { width: 12px; height: 12px; flex: none; fill: none; stroke: var(--ux-ink-3); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transition: transform .4s var(--ux-spring); }
+.u448-b[aria-expanded="true"] .u448-cv { transform: rotate(180deg); }
+.u448-p { position: absolute; right: 0; top: calc(100% + 10px); z-index: 80; width: 200px; margin: 0; padding: 6px; list-style: none; border-radius: 16px; background: var(--ux-surface); box-shadow: inset 0 0 0 1px var(--ux-line), 0 22px 44px -18px #000, 0 4px 12px -6px rgb(0 0 0 / 50%); transform-origin: 85% -10px; transform: scale(.3) translateY(-8px); opacity: 0; visibility: hidden; outline: none; transition: transform .25s var(--ux-ease), opacity .18s, visibility 0s .25s; }
+.u448.is-open .u448-p { transform: none; opacity: 1; visibility: visible; transition: transform .55s var(--ux-spring), opacity .15s, visibility 0s; }
+.u448-o { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 10px; border-radius: 10px; font-size: 14px; color: var(--ux-ink); cursor: pointer; opacity: 0; transform: translateY(-6px); transition: background .15s, opacity .15s, transform .35s var(--ux-spring); }
+.u448.is-open .u448-o { opacity: 1; transform: none; transition-delay: 0s, calc(60ms + var(--i) * 30ms), calc(60ms + var(--i) * 30ms); }
+.u448-o:hover, .u448-o.is-act { background: var(--ux-surface-2); }
+.u448-o span { flex: 1; }
+.u448-o em { font-style: normal; font-size: 12px; font-weight: 600; letter-spacing: .04em; color: var(--ux-ink-3); }
+.u448-o svg { width: 16px; height: 16px; fill: none; stroke: var(--ux-accent); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; opacity: 0; transform: scale(.4); transition: opacity .2s, transform .35s var(--ux-spring); }
+.u448-o[aria-selected="true"] { font-weight: 600; }
+.u448-o[aria-selected="true"] svg { opacity: 1; transform: none; }
+.u448-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.u267-sw { display: inline-block; vertical-align: top; overflow: hidden; }
+.u267-sw > span { display: block; }
+.u267-sw.is-go > span { animation: u267-out .26s ease-in forwards; }
+.u267-sw.is-in > span { animation: u267-in .38s cubic-bezier(.2, .9, .3, 1.2); }
+@keyframes u267-out { to { transform: translateY(-100%); opacity: 0; } }
+@keyframes u267-in { from { transform: translateY(100%); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .u267-sw > span { animation: none !important; } }
+
+/* ═════════ #233 Brief box: examples type themselves, a glowing border circles the field ═════════ */
+@property --u233-a { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+@keyframes u233-spin { to { --u233-a: 360deg; } }
+.brief-box { position: relative; }
+.brief-box .u233-bx { position: relative; border-radius: 18px; padding: 1.5px; background: conic-gradient(from var(--u233-a, 0deg), var(--ux-accent), #22d3ee, #f472b6, var(--ux-accent)); animation: u233-spin 6s linear infinite; }
+.brief-box .u233-in { position: relative; border-radius: 16.5px; background: #120d1c; }
+.contact-form .brief-box textarea { display: block; width: 100%; min-height: 150px; padding: 14px 16px; border: 0 !important; border-radius: 16.5px !important; background: transparent !important; box-shadow: none !important; color: var(--ux-ink); font-size: 15px; line-height: 1.5; outline: none; resize: vertical; }
+.brief-box:has(textarea[aria-invalid="true"]) .u233-bx { box-shadow: 0 0 0 3px rgb(255 125 140 / 30%); }
+.u233-ph { position: absolute; left: 16px; right: 16px; top: 14px; font-size: 15px; line-height: 1.5; font-weight: 500; color: var(--ux-ink-3); pointer-events: none; }
+.u233-ph::after { content: ""; display: inline-block; width: 1.5px; height: 1.05em; margin-left: 1px; vertical-align: -2px; background: var(--ux-accent); animation: u233-cur 1s steps(2) infinite; }
+@keyframes u233-cur { 50% { opacity: 0; } }
+.u233-chs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.u233-ch { min-height: 34px; padding: 0 13px; border: 0; border-radius: 999px; background: var(--ux-surface-2); box-shadow: inset 0 0 0 1px var(--ux-line); color: var(--ux-ink-2); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; transition: background .2s, color .2s; }
+.u233-ch:hover { background: rgb(185 163 245 / 16%); color: var(--ux-ink); }
+.u233-ch:focus-visible { outline: 2px solid var(--ux-accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .brief-box .u233-bx, .u233-ph::after { animation: none; } }
+
+/* #212: once the header is back (solid), a soft dark fade keeps the page text from running into the brand and tools */
+html.hd-solid:not(.is-editing) .site-header::before { content: ''; position: absolute; z-index: -1; top: 0; left: 50%; width: 100vw; height: 100%; translate: -50% 0; pointer-events: none; background: linear-gradient(180deg, rgb(8 8 11 / 86%), rgb(8 8 11 / 0)); }
