@@ -985,3 +985,20 @@ html:not(.is-editing) .wc[data-works-sample] .wc__soon { display: block; }
 
 /* Contact: keep the form clear of the floating chat buttons. */
 @media (min-width: 900px) { .contact-form { margin-right: 72px; } }
+
+/* ═════════ Hero headline: words rise one by one, last word glows; buttons push their arrow forward on hover ═════════ */
+.hw { display: inline-block; overflow: hidden; padding: 0 .1em .12em; margin: 0 -.1em -.12em; vertical-align: top; }
+.hw > span { display: inline-block; transform: translateY(105%) rotate(4deg); transform-origin: 0 100%;
+  animation: hw-rise .9s cubic-bezier(.25, 1.35, .45, 1) forwards; animation-delay: calc(.15s + var(--i, 0) * 80ms); }
+@keyframes hw-rise { to { transform: none; } }
+.hw--glow > span { background: linear-gradient(100deg, #e6dfec, #b69a82 55%, #9a86d6); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 0 16px rgb(182 154 130 / 38%)); }
+.hero-cta .button, .chapter-exit .button { transition: transform .45s cubic-bezier(.34, 1.45, .64, 1), box-shadow .25s, background-color .2s, color .2s, border-color .2s; }
+.hero-cta .button:hover, .chapter-exit .button:hover { transform: translateY(-2px); }
+.hero-cta .button:active, .chapter-exit .button:active { transform: scale(.96); }
+.hero-cta .button .arrow, .chapter-exit .button [aria-hidden="true"] { display: inline-block; transition: transform .45s cubic-bezier(.3, 1.8, .5, 1); }
+.hero-cta .button:hover .arrow, .chapter-exit .button:hover [aria-hidden="true"] { transform: translateX(4px); }
+@media (prefers-reduced-motion: reduce) {
+  .hw > span { animation: none !important; transform: none !important; }
+  .hero-cta .button, .chapter-exit .button, .hero-cta .button .arrow, .chapter-exit .button [aria-hidden="true"] { transition: none !important; }
+}
