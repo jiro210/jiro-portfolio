@@ -46,7 +46,7 @@
       const q = new URLSearchParams(location.search);
       const lang = q.get('lang') === 'vi' ? 'vi' : 'en';
       const requested = q.get('page') ?? '/';
-      const page = ['/', '/skills', '/gallery', '/contact'].includes(requested) ? requested : '/';
+      const page = ['/', '/models', '/hire', '/skills', '/gallery', '/contact'].includes(requested) ? requested : '/';
       const preview = (lang === 'vi' ? '/vi' : '') + (page === '/' ? '/' : page + '/') + '?edit=1';
       const frame = document.getElementById('frame') as HTMLIFrameElement;
       const phone = document.getElementById('phone') as HTMLElement;

@@ -780,8 +780,11 @@ button.pricing-card { cursor: pointer; font: inherit; color: inherit; }
 }
 .char-layer__media[data-shape="none"] { -webkit-mask-image: none !important; mask-image: none !important; }
 @media (max-width: 899px) {
+  /* top, bottom AND sides fade out, so the picture's own dark background never shows as a hard-edged square */
   .char-layer__media { --soft-top: calc(var(--edge) * .5%);
-    -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 var(--soft-top), #000 89%, transparent 100%); mask-image: linear-gradient(180deg, transparent 0, #000 var(--soft-top), #000 89%, transparent 100%); }
+    -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 var(--soft-top), #000 89%, transparent 100%), linear-gradient(90deg, transparent 0, #000 16%, #000 84%, transparent 100%);
+    mask-image: linear-gradient(180deg, transparent 0, #000 var(--soft-top), #000 89%, transparent 100%), linear-gradient(90deg, transparent 0, #000 16%, #000 84%, transparent 100%);
+    -webkit-mask-composite: source-in; mask-composite: intersect; }
 }
 
 /* ═════════ Space-first header: Skills · Illustration · Contact me in the middle, under the black hole ═════════ */
