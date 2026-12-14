@@ -178,7 +178,7 @@ html:has(dialog.gallery-viewer[open]) .cursor { visibility: hidden; }
   }
   .scene-hero .hero-copy { text-shadow: 0 2px 15px #080510, 0 0 30px #080510; }
 }
-.blackhole { position: absolute; }   /* part of the page: it scrolls away with the content while the tab bar stays pinned */
+.blackhole { position: fixed; }
 .blackhole.is-fallback {
   --h: var(--horizon, 120px);
   background:
@@ -396,12 +396,6 @@ html { overflow-x: clip; max-width: 100%; }
 .wc__caption { text-shadow: 0 2px 18px rgb(0 0 0 / 55%); }
 #selected-work .section-heading, #selected-work .wc { transition: opacity .8s cubic-bezier(.2, .7, .2, 1), transform .8s cubic-bezier(.2, .7, .2, 1); }
 
-/* Tab bar: fixed to the screen a little below the black hole's rim; the hole scrolls away with the page, the bar never moves. Hole and bar share the content axis: the page keeps 150px free on the left for the side rail, so the axis sits 75px right of the screen centre */
-@media (min-width: 1101px) { :root { --axis: 75px; } }
-.blackhole { left: calc(50% + var(--axis, 0px)); width: min(calc(100vw - var(--axis, 0px) * 2), 1300px); }
-@media (min-width: 761px) {
-  .nav-pill { position: fixed; left: calc(50% + var(--axis, 0px)); top: 176px; translate: -50% 0; margin-top: 0; grid-column: auto; z-index: 61; }
-}
 /* Opening a work: the black hole and the bar stay underneath the viewer and stop reacting */
 .blackhole, .nav-pill { transition: opacity .45s ease; }
 html.wc-open .blackhole, html.wc-open .nav-pill { opacity: 0; pointer-events: none; }
@@ -409,20 +403,3 @@ html.wc-open .blackhole, html.wc-open .nav-pill { opacity: 0; pointer-events: no
 /* Home: "View 3D Models" sits right under the "A character waiting to be born?" title instead of a full screen below */
 #services.hire-teaser { min-height: 0; padding-bottom: 8px; }
 #services.hire-teaser + .chapter-exit { justify-content: center; padding-block: 8px 80px; }
-
-/* Phones: the header (logo + MENU / tab bar) stays pinned to the top of the screen while the page scrolls */
-@media (max-width: 760px) {
-  .site-header { position: sticky; top: 0; z-index: 80; background: rgb(7 5 14 / 80%); }
-}
-
-/* Desktop: the logo and the Effects / quality / sound buttons stay on screen with the tab bar instead of scrolling away */
-@media (min-width: 761px) {
-  .site-header { position: sticky; top: 0; pointer-events: none; }
-  .site-header :is(.brand, .nav-tools, .nav-pill, .menu-toggle) { pointer-events: auto; }
-}
-
-/* The pinned tab bar gets its own compositor layer and no backdrop-filter: a fixed element with a live blur can lag behind the scroll on some GPUs/browsers and look like it scrolls with the page */
-@media (min-width: 761px) {
-  .nav-pill { backdrop-filter: none; -webkit-backdrop-filter: none; background: linear-gradient(180deg, rgb(24 15 52 / 88%), rgb(12 7 28 / 92%)); will-change: transform; transform: translateZ(0); backface-visibility: hidden; }
-  .nav-tools, .brand { will-change: transform; }
-}
