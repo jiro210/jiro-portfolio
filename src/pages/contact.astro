@@ -8,7 +8,7 @@ const locale = Astro.url.pathname === '/vi' || Astro.url.pathname.startsWith('/v
 <BaseLayout title="Contact @jiro — 3D Project Requests" description="Contact @jiro about a 3D project request." currentPath="/contact">
   <section class="route-chapter section frame contact-layout" id="contact" data-motion-section="contact">
     <div class="contact-copy" data-reveal><span class="eyebrow">{locale === 'vi' ? 'Bắt đầu từ một ý tưởng' : 'The beginning of something'}</span><h1 class="display" data-edit="contact.title" data-edit-type="text" data-edit-label="Contact title">{locale === 'vi' ? <span class="fragment">Kể tôi nghe<br />điều bạn<br /><em style="color:var(--accent);font-weight:400">tưởng tượng.</em></span> : <span class="fragment">Tell me<br />what you<br /><em style="color:var(--accent);font-weight:400">imagine.</em></span>}</h1><p data-edit="contact.text" data-edit-type="text" data-edit-label="Contact introduction">{locale === 'vi' ? 'Chia sẻ ý tưởng, mục đích sử dụng và những gì bạn đã biết về phạm vi hoặc thời gian. @jiro sẽ xem brief rồi phản hồi báo giá phù hợp.' : 'Share the idea, intended use and anything you know about scope or timing. @jiro will review the brief and follow up with a tailored quote.'}</p><p><a href="mailto:akatsukijiro04@gmail.com">akatsukijiro04@gmail.com ↗</a></p></div>
-    <form class="contact-form" id="contact-form" action="mailto:akatsukijiro04@gmail.com" method="post" enctype="text/plain" data-locale={locale} data-reveal="scale">
+    <form class="contact-form" id="contact-form" novalidate action="mailto:akatsukijiro04@gmail.com" method="post" enctype="text/plain" data-locale={locale} data-reveal="scale">
       <div class="field"><label for="name">{locale === 'vi' ? 'Tên của bạn *' : 'Your name *'}</label><input id="name" name="name" autocomplete="name" required /></div>
       <div class="field"><label for="email">Email *</label><input id="email" name="email" type="email" autocomplete="email" required /></div>
       <div class="field field--full"><label for="service">{locale === 'vi' ? 'Bạn cần dịch vụ gì?' : 'What are you looking for?'}</label><select id="service" name="service"><option value="">{locale === 'vi' ? 'Chọn dịch vụ (không bắt buộc)' : 'Choose a service (optional)'}</option>{services.map((service) => <option value={service.slug} selected={selectedService === service.slug}>{locale === 'vi' ? service.nameVi : service.name}</option>)}</select></div>
@@ -18,7 +18,18 @@ const locale = Astro.url.pathname === '/vi' || Astro.url.pathname.startsWith('/v
       <div class="field field--full"><label for="references">{locale === 'vi' ? 'Liên kết tham khảo' : 'Reference links'}</label><input id="references" name="references" type="url" placeholder={locale === 'vi' ? 'Không bắt buộc · moodboard, folder hoặc hình tham khảo' : 'Optional link to a folder, moodboard or reference'} /></div>
       <p class="form-note"><strong>{locale === 'vi' ? 'Cách gửi:' : 'How it works:'}</strong> {locale === 'vi' ? 'Nút bên dưới sẽ mở ứng dụng email với brief đã điền sẵn. Website hiện chưa lưu hoặc gửi thông tin lên máy chủ.' : 'The button opens your email app with this brief filled in. The website does not store or send your details to a server.'}</p>
       <button class="button button--bright form-submit" type="submit">{locale === 'vi' ? 'Tạo email yêu cầu báo giá' : 'Prepare quote request'} <span class="arrow" aria-hidden="true">↗</span></button>
-      <p class="form-status" id="form-status" aria-live="polite"></p>
+      <p class="form-status" id="form-status" role="alert" aria-live="polite"></p>
+      <div class="cf-env" aria-hidden="true">
+        <svg class="cf-bk" viewBox="0 0 132 90" preserveAspectRatio="none"><path d="M0 0 60 48 0 90z" fill="#F7E6C8"/><path d="M132 0 72 48 132 90z" fill="#F7E6C8"/><path d="M0 90 66 42 132 90z" fill="#FBEDD5"/><path d="M0 90 66 42 132 90" fill="none" stroke="#E2C595" stroke-width="1"/></svg>
+        <div class="cf-flap"><svg viewBox="0 0 132 56" preserveAspectRatio="none"><path d="M0 0 66 54 132 0z" fill="#F1D9AE"/><path d="M0 0 66 54 132 0" fill="none" stroke="#DDBB84" stroke-width="1"/></svg></div>
+        <svg class="cf-seal" viewBox="0 0 20 20"><circle cx="10" cy="10" r="9" fill="#E5484D"/><path d="M10 14.2c-2.7-1.7-4-3-4-4.5 0-1 .8-1.8 1.8-1.8.9 0 1.7.5 2.2 1.3.5-.8 1.3-1.3 2.2-1.3 1 0 1.8.8 1.8 1.8 0 1.5-1.3 2.8-4 4.5z" fill="#fff"/></svg>
+      </div>
+      <div class="cf-ok" role="status">
+        <svg class="cf-ck" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="24"/><path d="m16.5 26.5 6.5 6.5 12.5-14"/></svg>
+        <b>{locale === 'vi' ? 'Đã mở email của bạn' : 'Your email app is open'}</b>
+        <p>{locale === 'vi' ? 'Kiểm tra lại brief rồi bấm Gửi trong ứng dụng email để hoàn tất.' : 'Review the brief, then press Send in your email app to finish.'}</p>
+        <button class="cf-again" type="button" tabindex="-1">{locale === 'vi' ? 'Viết brief khác' : 'Write another'}</button>
+      </div>
     </form>
   </section>
   <a class="to-first" href={localizedPath('/', locale)} aria-label={locale === 'vi' ? 'Về trang đầu' : 'Back to the first page'}><span aria-hidden="true">↑</span> {locale === 'vi' ? 'Về trang đầu' : 'Back to top'}</a>
