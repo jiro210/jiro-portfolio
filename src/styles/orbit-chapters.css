@@ -84,16 +84,15 @@ html[data-orbit="gallery"] body { display: flex; flex-direction: column; }
 }
 .gallery-filters { display: flex; flex: none; justify-content: safe center; overflow: auto; max-width: 100%; scrollbar-width: thin; gap: 7px; margin: 0 0 6px; }
 .gallery-filters button { flex: none; white-space: nowrap; }
-.gallery-filters button, .gallery-pagination button {
+.gallery-filters button {
   min-width: 39px; min-height: 39px; padding-inline: 8px; color: #d5c9e6; background: #110d1c;
   border: 1px solid #b6a2d34a; cursor: pointer;
 }
 .gallery-filters button { padding-inline: 15px; }
 .gallery-pagination { display: flex; justify-content: center; align-items: center; gap: clamp(3px, 1vw, 10px); padding: 0; }
-.gallery-pagination button[aria-current="page"], .gallery-filters button[aria-pressed="true"] {
+.gallery-filters button[aria-pressed="true"] {
   border-color: #d6c3f2; color: #0d0915; background: #d6c3f2;
 }
-.gallery-pagination button:disabled { opacity: .4; cursor: default; }
 .brand-signature {
   display: inline-flex; align-items: center; gap: .65em;
   font: 650 clamp(16px, 2.3vw, 26px)/1 "Inter Variable", Inter, sans-serif;

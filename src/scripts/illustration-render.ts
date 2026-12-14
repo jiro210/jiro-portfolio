@@ -1,3 +1,4 @@
+import { createPagination } from '../lib/pagination-bar';
 import { normalizeCrop, paintEdgeCrop } from '../lib/gallery-crop-math';
 import { GALLERY_COLLECTION_ID, type Layout, type WorkItem } from '../lib/layout';
 import { normalizeUrl } from '../lib/url';
@@ -118,6 +119,10 @@ export function renderIllustrations(works: WorkItem[] | null, layout: Layout['ga
     }));
   }
 
+  const bar = createPagination(pagination, {
+    pageLabel: (n) => `${vi ? 'Trang' : 'Page'} ${n}`, prevLabel: vi ? 'Trang trước' : 'Previous page', nextLabel: vi ? 'Trang sau' : 'Next page',
+    onChange: (n) => { page = n - 1; render(true); },
+  });
   function render(focus = false) {
     const items = category ? all.filter((item) => item.category === category) : all;
     const device: Device = mobile ? 'mobile' : 'desktop';
@@ -175,19 +180,7 @@ export function renderIllustrations(works: WorkItem[] | null, layout: Layout['ga
       paintGalleryFrame(slot, cellFrame(cell, device));
       return slot;
     }));
-    const jump = (next: number) => { page = next; render(true); };
-    const previous = button('‹', vi ? 'Trang trước' : 'Previous page', () => jump(page - 1));
-    const next = button('›', vi ? 'Trang sau' : 'Next page', () => jump(page + 1));
-    previous.disabled = page === 0;
-    next.disabled = page >= pageCount - 1;
-    const first = Math.min(Math.max(0, page - 2), Math.max(0, pageCount - 5));
-    const numbers = Array.from({ length: Math.min(pageCount, 5) }, (_, i) => {
-      const index = first + i;
-      const control = button(String(index + 1).padStart(2, '0'), `${vi ? 'Trang' : 'Page'} ${index + 1}`, () => jump(index));
-      if (index === page) control.setAttribute('aria-current', 'page');
-      return control;
-    });
-    pagination!.replaceChildren(previous, ...numbers, next);
+    bar.set(pageCount, page + 1);
     if (focus) {
       grid!.querySelector('button')?.focus({ preventScroll: true });
     }
