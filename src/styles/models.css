@@ -231,3 +231,39 @@
 @media (min-width: 901px) { .vm-stage:has(.vm-bones.is-open) .vm-pop { left: calc(min(270px, 74%) + 14px); } }
 @media (max-width: 900px) { .vm-stage:has(.vm-bones.is-open) .vm-modes { margin-left: 48px; } }
 @media (max-width: 900px) { .vm-stage:has(.vm-bones-tab:not([hidden])) .vm-modes, .vm-stage:has(.vm-bones.is-open) .vm-modes { margin-left: 0; } .vm-bones-tab { top: 62px; } .vm-bones { top: 56px; } }
+
+/* ── smoothness: while the viewer is open nothing behind it should be painted or blurred ── */
+html.vm-open .site-header, html.vm-open .scene-rail, html.vm-open .page-dots, html.vm-open .chat__bubbles, html.vm-open .blackhole,
+html.vm-open .character-stage, html.vm-open canvas:not(.vm-modal *) { visibility: hidden; }
+html.vm-open .vm-backdrop { backdrop-filter: none; background: rgb(5 5 8 / 94%); }
+html.vm-open .vm-modes, html.vm-open .vm-channel, html.vm-open .vm-tools button, html.vm-open .vm-pop, html.vm-open .vm-bones, html.vm-open .vm-bones-tab { backdrop-filter: none; }
+html[data-quality="hd"] .vm-panel, html[data-quality="hd"] .vm-panel * { animation: none !important; transition-duration: 0s !important; }
+
+/* ── outliner rows (Armature → collection folders → bones) ── */
+.vm-bones > .vm-tree { position: relative; overscroll-behavior: contain; }
+.vm-stage, .vm-panel { overflow: clip; }
+.vm-row { gap: 2px; }
+.vm-row--arm .vm-bname, .vm-row--col .vm-bname { font-weight: 600; }
+.vm-rico { display: inline-grid; place-items: center; width: 18px; flex: none; }
+.vm-rico svg, .vm-badge svg, .vm-eye svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.vm-row--bone .vm-rico { color: #5fd9a0; } .vm-row--col .vm-rico { color: #ffd166; } .vm-row--arm .vm-rico { color: #7fe7ff; }
+.vm-badge { display: inline-flex; align-items: center; gap: 2px; margin-left: auto; padding: 0 4px; color: #5fd9a0; font-size: 12px; }
+.vm-badge svg { width: 13px; height: 13px; } .vm-badge b { font-weight: 500; color: #cfc9d6; }
+.vm-tag { margin-left: 4px; padding: 0 5px; border-radius: 5px; color: #1c1002; background: #ffb36b; font-size: 11px; font-weight: 700; line-height: 17px; }
+.vm-eye { width: 28px; height: 28px; flex: none; display: grid; place-items: center; border: 0; color: #cfc9d6; background: none; cursor: pointer; }
+.vm-eye[aria-pressed="false"] { color: #6c6676; }
+.vm-bname { flex: 1 1 auto; }
+.vm-row .vm-badge ~ .vm-eye { margin-left: 0; }
+.vm-row--col .vm-badge { margin-left: auto; }
+.vm-row--col.is-dim .vm-bname, .vm-row.is-dim .vm-rico { opacity: .5; }
+
+/* ── view-mode bar: one small button that opens sideways to the right ── */
+.vm-modes { flex-wrap: nowrap; align-items: center; gap: 0; padding: 4px; width: max-content; }
+.vm-modes__lead { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 10px; border: 0; border-radius: 9px; color: #fff; background: rgb(127 231 255 / 16%); font-size: 13px; cursor: pointer; }
+.vm-modes__lead svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.vm-modes__lead .vm-chev { width: 14px; height: 14px; transition: transform .3s; }
+.vm-modes.is-open .vm-chev { transform: rotate(180deg); }
+.vm-modes__opts { display: flex; gap: 4px; max-width: 0; opacity: 0; overflow: hidden; white-space: nowrap; transition: max-width .38s cubic-bezier(.2, .8, .2, 1), opacity .25s, margin .3s; }
+.vm-modes.is-open .vm-modes__opts { max-width: min(560px, calc(100vw - 190px)); opacity: 1; margin-left: 6px; overflow-x: auto; scrollbar-width: none; }
+.vm-modes__opts button[aria-pressed="true"] { color: #04141a; background: #7fe7ff; }
+@media (prefers-reduced-motion: reduce) { .vm-modes__opts, .vm-modes__lead .vm-chev { transition: none; } }

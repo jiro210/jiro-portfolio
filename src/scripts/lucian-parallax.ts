@@ -5,7 +5,7 @@ const root = document.documentElement;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const hero = document.querySelector<HTMLElement>('#hero.hero');
 
-if (hero && !root.classList.contains('is-editing') && !reduced.matches) {
+if (hero && !root.classList.contains('is-editing') && !reduced.matches && root.dataset.quality !== 'hd') {
   const copy = hero.querySelector<HTMLElement>('.hero-copy');
   const caption = hero.querySelector<HTMLElement>('.hero-caption');
   const cue = hero.querySelector<HTMLElement>('.scroll-cue');

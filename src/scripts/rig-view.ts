@@ -96,6 +96,27 @@ export class RigView {
 
   get enabled() { return this.on; }
   names() { return this.bones.map((b) => b.name); }
+  private presetDone = false;
+  /** Keeps the rig's own IK set-up: when the file has IK bones for hands / feet (MetaHuman ik_hand_l, ik_foot_r; Auto-Rig Pro c_hand_ik.l …)
+   *  the matching arm / leg follows them. Nothing is created when the rig has no IK bones, and IK bones far from their limb are left alone. */
+  applyPresetIK(): number {
+    if (this.presetDone) return 0; this.presetDone = true;
+    this.v.scene.updateMatrixWorld(true);
+    const size = this.v.bounds(), h = Math.max(1e-6, size.max.y - size.min.y), a = new THREE.Vector3(), b = new THREE.Vector3();
+    const skip = /(^|[_.\s-])(ik|fk|pin|twist|roll|ctrl|ref|pole)([_.\s-]|$)|^c_/i;
+    let n = 0;
+    for (const ik of this.ikBones()) {
+      const limb = /hand|wrist/i.test(ik.name) ? 'hand' : /foot|ankle/i.test(ik.name) ? 'foot' : '';
+      const side = sideOf(clean(ik.name)); if (!limb || !side) continue;
+      const rx = new RegExp(`(^|[_.\\s-])${limb}([_.\\s-]|$)`, 'i');
+      const end = this.bones.filter((x) => x !== ik && rx.test(x.name) && !skip.test(x.name) && sideOf(clean(x.name)) === side).sort((p, q) => p.name.length - q.name.length)[0];
+      if (!end || this.constraints.some((k) => k.kind === 'ik' && k.bone === end)) continue;
+      ik.getWorldPosition(a); end.getWorldPosition(b);
+      if (a.distanceTo(b) > h * 0.08) continue;
+      if (this.addConstraint('ik', end.name, ik.name, 2, 1)) n++;
+    }
+    return n;
+  }
   boneByName(name: string) { return this.bones.find((b) => b.name === name) ?? null; }
   /** Bones in parent → child order (like Blender's outliner); roots are bones whose parent is not a bone. */
   tree(): { bone: THREE.Bone; depth: number; kids: number }[] {

@@ -6,6 +6,8 @@
 import { fetchModels, partsOf, type ModelEntry as Entry } from '../lib/models-store';
 import { GROUPS, type BoneGroup, type RigView } from './rig-view';
 import { LOOKS, LOOK_OFF, type Look, type ToneName } from './viewer-post';
+import type { Bone } from 'three';
+import { quality } from './quality';
 import type { Channel, ModelStats, ModelViewer, UVMesh, ViewMode } from './model-viewer';
 
 const root = document.querySelector<HTMLElement>('[data-models]');
@@ -37,106 +39,90 @@ function init(page: HTMLElement) {
   let token = 0;
   let rig: RigView | null = null;
   const rigBox = $('[data-vm-rig]'), fxBox = $('[data-vm-fx]');
-  const rigBone = $<HTMLSelectElement>('[data-vm-rig-bone]'), rigGroups = $('[data-vm-rig-groups]'), rigKind = $('[data-vm-rig-kind]'), rigNote = $('[data-vm-rig-note]');
+  const rigKind = $('[data-vm-rig-kind]'), rigNote = $('[data-vm-rig-note]');
   const fx = (k: string) => $<HTMLInputElement>(`[data-vm-fx-${k}]`);
   const fxPreset = $<HTMLSelectElement>('[data-vm-fx-preset]'), fxTone = $<HTMLSelectElement>('[data-vm-fx-tone]');
   const GROUP_NAME: Record<BoneGroup, [string, string]> = { spine: ['Spine', 'Cột sống'], head: ['Head', 'Đầu'], arms: ['Arms', 'Tay'], hands: ['Fingers', 'Ngón tay'], legs: ['Legs', 'Chân'], other: ['Other', 'Khác'] };
   const closePops = (except?: HTMLElement) => { for (const b of [rigBox, fxBox]) if (b !== except) b.hidden = true; setPressed('rig', !rigBox.hidden); setPressed('fx', !fxBox.hidden); };
 
-  // Blender-style bone outliner that slides out from the left: bones in parent → child order, click to select and show the gizmo
-  const boneAside = $('[data-vm-bones]'), boneTree = $('[data-vm-tree]'), boneQ = $<HTMLInputElement>('[data-vm-bones-q]');
-  const ikSec = $('[data-vm-bones-ik]'), ikList = $('[data-vm-bones-ik-list]'), boneTab = $<HTMLButtonElement>('[data-vm-bones-tab]');
+  // Blender-style outliner that slides out from the left: Armature → collection folders → bones as a parent / child tree.
+  // Click a bone to select it (the gizmo shows on the 3D view); the eye hides a collection; double-click a collection name to isolate it.
+  const boneAside = $('[data-vm-bones]'), boneTree = $('[data-vm-tree]'), boneQ = $<HTMLInputElement>('[data-vm-bones-q]'), boneTab = $<HTMLButtonElement>('[data-vm-bones-tab]');
   const folded = new Set<string>();
   const setBones = (open: boolean) => { boneAside.classList.toggle('is-open', open); boneTab.setAttribute('aria-expanded', String(open)); boneTab.classList.toggle('is-open', open); };
   boneTab.addEventListener('click', () => setBones(!boneAside.classList.contains('is-open')));
-  function boneRow(name: string, depth: number, kids: number, dim: boolean, flat: boolean) {
-    const li = document.createElement('li'); li.setAttribute('role', 'treeitem'); li.dataset.bone = name; li.style.setProperty('--d', String(flat ? 0 : depth));
-    li.setAttribute('aria-selected', String(rig?.selectedName() === name)); if (dim) li.classList.add('is-dim');
+  const svg = (d: string) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+  const I = {
+    bone: svg('<path d="M8 16 16 8"/><circle cx="6.5" cy="17.5" r="2.5"/><circle cx="17.5" cy="6.5" r="2.5"/>'),
+    folder: svg('<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'),
+    arm: svg('<circle cx="12" cy="5" r="2"/><path d="M12 7v6M7 10l5-1 5 1M9 21l3-8 3 8"/>'),
+    eye: svg('<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
+    eyeOff: svg('<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path d="M3 3l18 18"/>'),
+  };
+  type Row = { key: string; kind: 'arm' | 'col' | 'bone'; depth: number; label: string; badge?: number; open?: boolean | null; onOpen?: () => void; onClick: () => void; selected?: boolean; dim?: boolean; eye?: { on: boolean; toggle: () => void }; tag?: string; bone?: string; onDouble?: () => void };
+  function makeRow(o: Row) {
+    const li = document.createElement('li'); li.className = `vm-row vm-row--${o.kind}`; li.setAttribute('role', 'treeitem'); li.style.setProperty('--d', String(o.depth));
+    if (o.bone) li.dataset.bone = o.bone; li.setAttribute('aria-selected', String(!!o.selected)); if (o.dim) li.classList.add('is-dim');
     const caret = document.createElement('button'); caret.type = 'button'; caret.className = 'vm-caret'; caret.tabIndex = -1;
-    if (kids && !flat) { caret.textContent = folded.has(name) ? '▸' : '▾'; caret.setAttribute('aria-label', folded.has(name) ? t('Expand', 'Mở') : t('Collapse', 'Đóng')); caret.addEventListener('click', (e) => { e.stopPropagation(); folded.has(name) ? folded.delete(name) : folded.add(name); renderTree(); }); } else caret.disabled = true;
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'vm-bname'; b.textContent = name; b.title = name;
-    b.addEventListener('click', () => rig?.select(name));
-    li.append(caret, b); return li;
+    if (o.open !== null && o.open !== undefined) { caret.textContent = o.open ? '▾' : '▸'; caret.setAttribute('aria-label', o.open ? t('Collapse', 'Đóng') : t('Expand', 'Mở')); caret.addEventListener('click', (e) => { e.stopPropagation(); o.onOpen?.(); }); } else caret.disabled = true;
+    const ico = document.createElement('span'); ico.className = 'vm-rico'; ico.innerHTML = o.kind === 'arm' ? I.arm : o.kind === 'col' ? I.folder : I.bone;
+    const name = document.createElement('button'); name.type = 'button'; name.className = 'vm-bname'; name.textContent = o.label; name.title = o.label;
+    name.addEventListener('click', o.onClick); if (o.onDouble) name.addEventListener('dblclick', o.onDouble);
+    li.append(caret, ico, name);
+    if (o.tag) { const tg = document.createElement('span'); tg.className = 'vm-tag'; tg.textContent = o.tag; li.append(tg); }
+    if (o.badge) { const bd = document.createElement('span'); bd.className = 'vm-badge'; bd.innerHTML = `${I.bone}<b>${o.badge}</b>`; li.append(bd); }
+    if (o.eye) { const e = document.createElement('button'); e.type = 'button'; e.className = 'vm-eye'; e.innerHTML = o.eye.on ? I.eye : I.eyeOff; e.setAttribute('aria-pressed', String(o.eye.on)); e.setAttribute('aria-label', t('Show / hide', 'Ẩn / hiện')); e.addEventListener('click', (ev) => { ev.stopPropagation(); o.eye!.toggle(); }); li.append(e); }
+    return li;
   }
+  const IK_NAME = /(^|[_.\s-])ik([_.\s-]|$)/i;
   function renderTree() {
-    if (!rig) return; const r = rig; const q = boneQ.value.trim().toLowerCase(); const rows: HTMLElement[] = []; let skip = -1;
-    for (const n of r.tree()) {
-      if (q) { if (n.bone.name.toLowerCase().includes(q)) rows.push(boneRow(n.bone.name, 0, 0, !r.isVisibleCollection(r.collectionOf(n.bone)), true)); continue; }
-      if (skip >= 0) { if (n.depth > skip) continue; skip = -1; }
-      rows.push(boneRow(n.bone.name, n.depth, n.kids, !r.isVisibleCollection(r.collectionOf(n.bone)), false));
-      if (n.kids && folded.has(n.bone.name)) skip = n.depth;
+    if (!rig) return; const r = rig; const q = boneQ.value.trim().toLowerCase(); const rows: HTMLElement[] = []; const sel = r.selectedName();
+    const cols = r.collections();
+    if (q) {
+      for (const { bones } of cols) for (const b of bones) if (b.name.toLowerCase().includes(q)) rows.push(makeRow({ key: b.name, kind: 'bone', depth: 0, label: b.name, bone: b.name, selected: sel === b.name, onClick: () => r.select(b.name), tag: IK_NAME.test(b.name) ? 'IK' : undefined }));
+    } else {
+      const total = cols.reduce((n, c) => n + c.bones.length, 0);
+      rows.push(makeRow({ key: 'arm', kind: 'arm', depth: 0, label: `${t('Armature', 'Armature')} · ${rigKind.textContent ?? ''}`, badge: total, open: !folded.has('arm'), onOpen: () => { folded.has('arm') ? folded.delete('arm') : folded.add('arm'); renderTree(); }, onClick: () => { folded.has('arm') ? folded.delete('arm') : folded.add('arm'); renderTree(); } }));
+      if (!folded.has('arm')) for (const { id, bones } of cols) {
+        const key = `col:${id}`, vis = r.isVisibleCollection(id), set = new Set<object>(bones);
+        const toggle = () => { folded.has(key) ? folded.delete(key) : folded.add(key); renderTree(); };
+        rows.push(makeRow({ key, kind: 'col', depth: 1, label: collName(id), badge: bones.length, open: !folded.has(key), onOpen: toggle, onClick: toggle, dim: !vis, onDouble: () => { r.solo(id); renderTree(); }, eye: { on: vis, toggle: () => { r.setCollectionVisible(id, !vis); renderTree(); } } }));
+        if (folded.has(key)) continue;
+        const kidsOf = (b: Bone) => b.children.filter((c) => set.has(c)) as Bone[];
+        const count = (b: Bone): number => kidsOf(b).reduce((n, c) => n + 1 + count(c), 0);
+        const walk = (b: Bone, depth: number) => {
+          const kids = kidsOf(b), isOpen = !folded.has(b.name);
+          rows.push(makeRow({ key: b.name, kind: 'bone', depth, label: b.name, bone: b.name, selected: sel === b.name, dim: !vis, badge: kids.length && !isOpen ? count(b) : undefined, open: kids.length ? isOpen : null,
+            onOpen: () => { folded.has(b.name) ? folded.delete(b.name) : folded.add(b.name); renderTree(); }, onClick: () => r.select(b.name), tag: IK_NAME.test(b.name) ? 'IK' : undefined }));
+          if (isOpen) kids.forEach((k) => walk(k, depth + 1));
+        };
+        bones.filter((b) => !b.parent || !set.has(b.parent)).forEach((b) => walk(b, 2));
+      }
     }
     boneTree.replaceChildren(...rows);
-    const iks = r.ikBones();
-    ikSec.hidden = !iks.length;                    // only when the rig really has IK bones for arms / legs
-    ikList.replaceChildren(...iks.map((b) => boneRow(b.name, 0, 0, false, true)));
-    boneTree.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
+    const cur = boneTree.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (cur) {                                                // scroll only the list itself (scrollIntoView would also scroll the dialog)
+      const top = cur.offsetTop, bottom = top + cur.offsetHeight;
+      if (top < boneTree.scrollTop) boneTree.scrollTop = Math.max(0, top - 6); else if (bottom > boneTree.scrollTop + boneTree.clientHeight) boneTree.scrollTop = bottom - boneTree.clientHeight + 6;
+    }
   }
   function revealBone(name: string | null) {
     if (!rig) return;
-    if (name) { let o = rig.boneByName(name)?.parent; while (o) { folded.delete(o.name); o = o.parent; } }
+    if (name) {
+      const b = rig.boneByName(name);
+      if (b) { folded.delete('arm'); folded.delete(`col:${rig.collectionOf(b)}`); let o = b.parent; while (o) { folded.delete(o.name); o = o.parent; } }
+    }
     renderTree();
   }
   boneQ.addEventListener('input', renderTree);
+
 
   const collName = (id: string) => {
     if (id.startsWith('custom:')) return id.slice(7);
     const [g, side] = id.split(':'); const n = GROUP_NAME[g as BoneGroup];
     return `${n ? t(...n) : g}${side ? ' ' + side.toUpperCase() : ''}`;
   };
-  function renderCollections() {
-    if (!rig) return;
-    const r = rig; const cols = r.collections();
-    $('[data-vm-colls-n]').textContent = String(cols.length);
-    rigGroups.replaceChildren(...cols.map(({ id, bones }) => {
-      const b = document.createElement('button'); b.type = 'button'; b.className = 'vm-chip'; b.setAttribute('aria-pressed', String(r.isVisibleCollection(id))); b.dataset.collection = id;
-      b.textContent = `${collName(id)} ${bones.length}`;
-      let timer = 0;
-      b.addEventListener('click', () => {
-        if (timer) { clearTimeout(timer); timer = 0; r.solo(id); renderCollections(); return; } // double tap = isolate
-        timer = window.setTimeout(() => { timer = 0; r.setCollectionVisible(id, !r.isVisibleCollection(id)); b.setAttribute('aria-pressed', String(r.isVisibleCollection(id))); renderTree(); }, 230);
-      });
-      return b;
-    }));
-    const sel = r.selectedName();
-    const groups = cols.map(({ id, bones }) => {
-      const og = document.createElement('optgroup'); og.label = collName(id);
-      for (const bn of bones) og.append(new Option(bn.name, bn.name));
-      return og;
-    });
-    const hn = r.handleNames();
-    if (hn.length) { const og = document.createElement('optgroup'); og.label = 'IK handles'; for (const n of hn) og.append(new Option(n, n)); groups.push(og); }
-    rigBone.replaceChildren(new Option('—', ''), ...groups);
-    conTarget.replaceChildren(...groups.map((g) => g.cloneNode(true)));
-    renderCons();
-    rigBone.value = sel ?? '';
-    renderTree();
-  }
-  const conKind = $<HTMLSelectElement>('[data-vm-con-kind]'), conTarget = $<HTMLSelectElement>('[data-vm-con-target]'), conChain = $<HTMLInputElement>('[data-vm-con-chain]');
-  const conInfl = $<HTMLInputElement>('[data-vm-con-infl]'), conList = $('[data-vm-con-list]');
-  const CON_NAME: Record<string, string> = { ik: 'IK', copyLocation: 'Copy Location', copyRotation: 'Copy Rotation', stretchTo: 'Stretch To' };
-  function renderCons() {
-    if (!rig) return; const r = rig;
-    conList.replaceChildren(...r.constraintList().map((k) => {
-      const li = document.createElement('li'); const on = document.createElement('input'); on.type = 'checkbox'; on.checked = k.enabled; on.setAttribute('aria-label', 'on');
-      on.addEventListener('change', () => r.toggleConstraint(k.id, on.checked));
-      const tx = document.createElement('span'); tx.textContent = `${CON_NAME[k.kind]} · ${k.bone.name} → ${k.target.name}${k.kind === 'ik' ? ` (×${k.chain})` : ''}`;
-      const x = document.createElement('button'); x.type = 'button'; x.className = 'vm-btn-sm'; x.textContent = '×'; x.setAttribute('aria-label', 'remove');
-      x.addEventListener('click', () => { r.removeConstraint(k.id); renderCons(); });
-      li.append(on, tx, x); return li;
-    }));
-  }
-  conKind.addEventListener('change', () => { ($('[data-vm-con-chainbox]') as HTMLElement).hidden = conKind.value !== 'ik'; });
-  $('[data-vm-con-add]').addEventListener('click', () => {
-    const bone = rig?.selectedName(); if (!rig || !bone || !conTarget.value) { rigReport.textContent = t('Select a bone and a target first.', 'Chọn bone và đích trước.'); return; }
-    rig.addConstraint(conKind.value as 'ik', bone, conTarget.value, Number(conChain.value) || 2, Number(conInfl.value)); renderCons();
-  });
-  $('[data-vm-rig-autoik]').addEventListener('click', () => {
-    if (!rig) return; const n = rig.autoIK();
-    renderCollections();
-    rigReport.textContent = n ? t(`Created IK for ${n} limbs. Drag the orange IK handles.`, `Đã tạo IK cho ${n} chi. Kéo các điểm IK màu cam.`) : t('No arms/legs recognised in these bone names.', 'Không nhận ra tay/chân từ tên bone.');
-  });
-  $('[data-vm-rig-clearcons]').addEventListener('click', () => { rig?.clearConstraints(); renderCons(); });
+  const renderCollections = renderTree;
   const rigModes = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-vm-rig-mode]'));
   rigModes.forEach((b) => b.addEventListener('click', () => {
     rig?.setMode(b.dataset.vmRigMode === 'translate' ? 'translate' : 'rotate');
@@ -145,17 +131,6 @@ function init(page: HTMLElement) {
   const rigSpace = $<HTMLButtonElement>('[data-vm-rig-space]');
   rigSpace.addEventListener('click', () => { const on = rigSpace.getAttribute('aria-pressed') !== 'true'; rigSpace.setAttribute('aria-pressed', String(on)); rig?.setSpace(on ? 'world' : 'local'); });
   $('[data-vm-rig-collect]').addEventListener('click', () => { if (rig?.collectFromSelected()) renderCollections(); });
-  const rigReport = $('[data-vm-rig-report]');
-  $('[data-vm-rig-check]').addEventListener('click', () => {
-    if (!rig) return; const r = rig.check();
-    const parts = [
-      r.skinnedMeshes ? t(`${r.skeletons} skeleton · ${r.bones} bones · ${r.skinnedMeshes} skinned mesh`, `${r.skeletons} skeleton · ${r.bones} bone · ${r.skinnedMeshes} mesh skin`) : t('No skinned mesh (reference rig).', 'Không có mesh skin (rig mẫu).'),
-      r.skinnedMeshes ? (r.bindMismatch ? t(`⚠ ${r.bindMismatch} bones differ from the bind pose (max error ${r.maxBindError.toFixed(3)}) — re-export with "Apply pose as rest" / bind pose.`, `⚠ ${r.bindMismatch} bone lệch bind pose (sai số tối đa ${r.maxBindError.toFixed(3)}) — export lại ở bind/rest pose.`) : t('✓ Rest pose matches the bind pose.', '✓ Rest pose khớp bind pose.')) : '',
-      r.posed ? t(`${r.posed} bones are posed now (Reset pose returns them to the exported rest).`, `${r.posed} bone đang bị chỉnh (Về tư thế gốc để trả về rig lúc export).`) : t('✓ Pose = exported rest.', '✓ Tư thế = rig lúc export.'),
-      r.nonUniformScale ? t(`⚠ ${r.nonUniformScale} bones have non-uniform scale (rotation will shear the mesh; apply scale in Blender).`, `⚠ ${r.nonUniformScale} bone có scale không đều (xoay sẽ làm méo mesh; hãy Apply Scale trong Blender).`) : '',
-    ].filter(Boolean);
-    rigReport.textContent = parts.join(' ');
-  });
   // every pop-up and side section gets a minimise button so it doesn't cover the model
   document.querySelectorAll<HTMLElement>('.vm-pop > h4, .vm-side > section > h3').forEach((h) => {
     const box = h.parentElement as HTMLElement; const b = document.createElement('button');
@@ -173,14 +148,13 @@ function init(page: HTMLElement) {
     rigNote.textContent = rig.kind === 'reference'
       ? t('This model has no skeleton, so a MetaHuman reference skeleton is shown at its height. It is not bound to the mesh.', 'Mô hình này chưa có xương, nên hiện bộ xương MetaHuman mẫu theo chiều cao. Nó không gắn vào mesh.')
       : t(`${rig.names().length} bones from this model.`, `${rig.names().length} bone của mô hình này.`);
-    renderCollections();
-    rig.onSelect = (name) => { rigBone.value = name ?? ''; revealBone(name); };
+    modal.dataset.ik = String(rig.applyPresetIK());   // keep the rig's own IK (MetaHuman / Auto-Rig Pro) when the file has it
+    rig.onSelect = (name) => { revealBone(name); };
     // outliner: start with the deep branches (fingers, twists) folded, like a tidy Blender outliner
-    folded.clear(); for (const n of rig.tree()) if (n.kids && n.depth >= 3) folded.add(n.bone.name);
+    folded.clear(); for (const c of rig.collections()) { if (c.bones.length > 30) folded.add(`col:${c.id}`); for (const b of c.bones) if (b.children.some((k) => (k as Bone).isBone) && b.parent && (b.parent as Bone).isBone) folded.add(b.name); }
     boneQ.value = ''; renderTree(); boneTab.hidden = false; setBones(innerWidth >= 900);
     rigBox.hidden = false; setPressed('rig', true);
   }
-  rigBone.addEventListener('change', () => rig?.select(rigBone.value || null));
   $('[data-vm-rig-reset]').addEventListener('click', () => rig?.resetPose());
 
   function readLook(): Look {
@@ -270,7 +244,8 @@ function init(page: HTMLElement) {
       const mod = await import('./model-viewer');
       if (my !== token) return;
       viewer?.dispose(); host.replaceChildren();
-      viewer = new mod.ModelViewer(host);
+      const qm = quality().model;
+      viewer = new mod.ModelViewer(host, qm.fx ? {} : { dpr: qm.dpr, antialias: qm.antialias, shadows: qm.shadows });
       { const bg = savedBg(); if (bg) { viewer.setBackground(bg); bgInput.value = bg; } }
       stats = await viewer.load(source, (f) => { bar.style.width = `${Math.round(f * 100)}%`; if (f >= 1) loadingText.textContent = t('Preparing…', 'Đang xử lý…'); });
       if (my !== token) return;
@@ -282,6 +257,7 @@ function init(page: HTMLElement) {
         } catch { say(t('Some textures could not be loaded.', 'Một số texture không tải được.'), true); }
         if (my !== token) return;
       }
+      viewer.limitTextures(quality().model.texture);
       uvData = viewer.uvMeshes();
       renderStats(stats); renderTextures(stats); renderUV();
       animBtn.hidden = !viewer.hasAnimation();
@@ -369,12 +345,16 @@ function init(page: HTMLElement) {
   /* ───── controls ───── */
   function setPressed(tool: string, on: boolean) { document.querySelector<HTMLElement>(`[data-tool="${tool}"]`)?.setAttribute('aria-pressed', String(on)); }
   function setMode(m: ViewMode, silent = false) {
-    modal.querySelectorAll<HTMLElement>('[data-mode]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === m)));
+    modal.querySelectorAll<HTMLElement>('[data-mode]').forEach((b) => { const on = b.dataset.mode === m; b.setAttribute('aria-pressed', String(on)); if (on) $('[data-vm-modes-label]').textContent = b.textContent; });
     channelBox.hidden = m !== 'texture'; checkerBox.hidden = m !== 'uv';
     if (!silent) viewer?.setMode(m);
   }
-  modal.querySelectorAll<HTMLElement>('[data-mode]').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode as ViewMode)));
+  const modesBox = $('[data-vm-modes]'), modesLead = $<HTMLButtonElement>('[data-vm-modes-lead]');
+  const openModes = (on: boolean) => { modesBox.classList.toggle('is-open', on); modesLead.setAttribute('aria-expanded', String(on)); };
+  modesLead.addEventListener('click', () => openModes(!modesBox.classList.contains('is-open')));
+  modal.querySelectorAll<HTMLElement>('[data-mode]').forEach((b) => b.addEventListener('click', () => { setMode(b.dataset.mode as ViewMode); openModes(false); }));
   channelSel.addEventListener('change', () => viewer?.setChannel(channelSel.value as Channel));
+  if (!quality().model.fx) $('[data-tool="fx"]').hidden = true;   // HD: no post-processing look
   modal.querySelectorAll<HTMLElement>('[data-tool]').forEach((b) => b.addEventListener('click', () => {
     if (!viewer) return; const tool = b.dataset.tool, on = b.getAttribute('aria-pressed') !== 'true';
     if (tool === 'rig') { void toggleRig(on); return; }

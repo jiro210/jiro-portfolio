@@ -116,9 +116,13 @@ export class ModelViewer {
   private bgColor: string | null = null;
   private floor: THREE.Mesh | null = null;
 
-  constructor(private host: HTMLElement) {
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+  private shadowsOk = true;
+  /** `opts` comes from the page's HD / Full quality: HD = fewer pixels, no antialias, no shadows (the editor passes nothing and gets the full viewer). */
+  constructor(private host: HTMLElement, opts: { dpr?: number; antialias?: boolean; shadows?: boolean } = {}) {
+    const lite = opts.dpr !== undefined;
+    this.shadowsOk = opts.shadows ?? true;
+    this.renderer = new THREE.WebGLRenderer({ antialias: opts.antialias ?? true, alpha: true, preserveDrawingBuffer: !lite, powerPreference: lite ? 'default' : 'high-performance' });
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, opts.dpr ?? 2));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 0.9;
@@ -131,7 +135,7 @@ export class ModelViewer {
     this.key.position.set(3, 5, 4); this.scene.add(this.key);
     this.rim.position.set(-4, 2, -3); this.scene.add(this.rim);
     this.scene.add(this.bounce);
-    this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.enabled = this.shadowsOk; this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = true; this.controls.dampingFactor = 0.08; this.controls.zoomToCursor = true;
@@ -159,6 +163,25 @@ export class ModelViewer {
     if (this.post?.active) this.post.render(); else this.renderer.render(this.scene, this.camera);
   }
   invalidate() { this.dirty = true; }
+
+  /** HD: scales every texture down to at most `max` px on its longest side (less GPU memory, faster sampling). */
+  limitTextures(max: number) {
+    if (!max) return;
+    const seen = new Set<THREE.Texture>();
+    for (const m of this.meshes) for (const mat of ([] as THREE.Material[]).concat(m.material)) {
+      for (const val of Object.values(mat)) {
+        const tex = val as THREE.Texture;
+        if (!tex || !(tex as THREE.Texture).isTexture || seen.has(tex)) continue; seen.add(tex);
+        const img = tex.image as (CanvasImageSource & { width: number; height: number }) | undefined;
+        if (!img || !img.width || Math.max(img.width, img.height) <= max) continue;
+        const k = max / Math.max(img.width, img.height), c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
+        c.getContext('2d')?.drawImage(img, 0, 0, c.width, c.height);
+        tex.image = c; tex.needsUpdate = true;
+      }
+    }
+    this.dirty = true;
+  }
 
   /** All bones of the loaded model (empty when it is not rigged). */
   bones(): THREE.Bone[] {
@@ -188,8 +211,8 @@ export class ModelViewer {
     // Lumen-style: soft sky/ground bounce light, stronger image-based light and soft shadows from the key light
     this.bounce.intensity = look.lumen ? 0.7 : 0;
     this.scene.environmentIntensity = look.lumen ? 0.85 : 0.5;
-    this.key.castShadow = look.lumen;
-    if (look.lumen) this.fitShadow(mobile ? 1024 : 2048); else this.floor && (this.floor.visible = false);
+    this.key.castShadow = look.lumen && this.shadowsOk;
+    if (look.lumen && this.shadowsOk) this.fitShadow(mobile ? 1024 : 2048); else this.floor && (this.floor.visible = false);
     this.applyBackground();
   }
 

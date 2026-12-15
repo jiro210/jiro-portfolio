@@ -12,7 +12,7 @@ if (btn && !document.documentElement.classList.contains('is-editing')) {
   if (anchor) anchor.after(cv); else document.body.prepend(cv);
   const cx = cv.getContext('2d')!;
 
-  const N = innerWidth < 700 ? 160 : 260;
+  const N = document.documentElement.dataset.quality === 'hd' ? 90 : innerWidth < 700 ? 160 : 260;
   const CRUISE = 0.22, WARP = 3.2;
   type Star = { x: number; y: number; z: number; pz: number; c: number };
   const spawn = (s: Partial<Star>, far: boolean) => Object.assign(s, { x: (Math.random() - 0.5) * 2, y: (Math.random() - 0.5) * 2, z: far ? 1 : 0.05 + Math.random() * 0.95, pz: 1, c: Math.random() }) as Star;

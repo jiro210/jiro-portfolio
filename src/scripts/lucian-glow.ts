@@ -4,7 +4,7 @@
 const CARDS = '.pricing-card, .skill-card, .vm-card, .gallery__item, .wc-card, [data-wc-card]';
 const root = document.documentElement;
 
-if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
+if (matchMedia('(hover: hover) and (pointer: fine)').matches && document.documentElement.dataset.quality !== 'hd') {
   const rm = matchMedia('(prefers-reduced-motion: reduce)');
   let px = -999, py = -999, o = 0, oT = 0, raf = 0, last = 0;
 

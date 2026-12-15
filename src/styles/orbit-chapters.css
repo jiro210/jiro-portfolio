@@ -208,7 +208,7 @@ html:has(dialog.gallery-viewer[open]) .cursor { visibility: hidden; }
   :is([data-orbit="gallery"], [data-orbit="work"]) .nav-pill { margin-top: 44px; }
 }
 
-/* display quality (HD / Full HD / Full) */
+/* display quality (HD = lightest / Full) */
 .quality-toggle { min-width: 52px; font-variant-numeric: tabular-nums; }
 html[data-quality="hd"] .char-layer__media { filter: none; }
 html[data-quality="hd"] :is(.nav-pill, .motion-toggle, .music-toggle) { backdrop-filter: none; }

@@ -41,13 +41,16 @@ const t = (en: string, vi: string) => (locale === 'vi' ? vi : en);
           <div class="vm-loading" data-vm-loading><span data-vm-loading-text>{t('Loading model…', 'Đang tải mô hình…')}</span><i><b data-vm-bar></b></i></div>
           <p class="vm-error" data-vm-error hidden></p>
 
-          <div class="vm-modes" role="group" aria-label={t('View mode', 'Chế độ xem')}>
-            <button type="button" data-mode="shaded" aria-pressed="true">{t('Lit', 'Lit (đủ sáng)')}</button>
-            <button type="button" data-mode="texture" aria-pressed="false">{t('Unlit', 'Unlit (texture)')}</button>
-            <button type="button" data-mode="clay" aria-pressed="false">{t('Lighting only', 'Chỉ ánh sáng')}</button>
-            <button type="button" data-mode="wire" aria-pressed="false">{t('Wireframe', 'Lưới')}</button>
-            <button type="button" data-mode="uv" aria-pressed="false">{t('UV check', 'Kiểm UV')}</button>
-            <button type="button" data-mode="normals" aria-pressed="false">{t('Normals', 'Normals')}</button>
+          <div class="vm-modes" data-vm-modes role="group" aria-label={t('View mode', 'Chế độ xem')}>
+            <button type="button" class="vm-modes__lead" data-vm-modes-lead aria-expanded="false" aria-label={t('View mode', 'Chế độ xem')} title={t('View mode', 'Chế độ xem')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg><span data-vm-modes-label>Lit</span><svg class="vm-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+            <div class="vm-modes__opts">
+              <button type="button" data-mode="shaded" aria-pressed="true">{t('Lit', 'Lit (đủ sáng)')}</button>
+              <button type="button" data-mode="texture" aria-pressed="false">{t('Unlit', 'Unlit (texture)')}</button>
+              <button type="button" data-mode="clay" aria-pressed="false">{t('Lighting only', 'Chỉ ánh sáng')}</button>
+              <button type="button" data-mode="wire" aria-pressed="false">{t('Wireframe', 'Lưới')}</button>
+              <button type="button" data-mode="uv" aria-pressed="false">{t('UV check', 'Kiểm UV')}</button>
+              <button type="button" data-mode="normals" aria-pressed="false">{t('Normals', 'Normals')}</button>
+            </div>
           </div>
           <div class="vm-channel" data-vm-channel hidden>
             <label>{t('Map', 'Map')}
@@ -77,49 +80,20 @@ const t = (en: string, vi: string) => (locale === 'vi' ? vi : en);
           </div>
           <aside class="vm-bones" data-vm-bones aria-label={t('Bones', 'Bone')}>
             <header><b>{t('Bones', 'Bone')}</b><input type="search" data-vm-bones-q placeholder={t('Find…', 'Tìm…')} aria-label={t('Find bone', 'Tìm bone')} /></header>
-            <section data-vm-bones-ik hidden><h5>IK</h5><ul class="vm-tree" data-vm-bones-ik-list></ul></section>
             <ul class="vm-tree" role="tree" data-vm-tree></ul>
           </aside>
           <button type="button" class="vm-bones-tab" data-vm-bones-tab hidden aria-expanded="false" aria-label={t('Bones panel', 'Bảng bone')} title={t('Bones panel', 'Bảng bone')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h6M8 12h6M12 19h8M4 5v7h4M8 12v7h4"/></svg></button>
           <div class="vm-pop vm-rig" data-vm-rig hidden>
             <h4>{t('Skeleton', 'Xương')} <small data-vm-rig-kind></small></h4>
             <p class="vm-note" data-vm-rig-note></p>
-            <details class="vm-fold" open data-vm-colls>
-              <summary>{t('Collections', 'Collection')} <small data-vm-colls-n></small></summary>
-              <div class="vm-chips" role="group" aria-label={t('Bone collections', 'Bone collection')} data-vm-rig-groups></div>
-            </details>
-            <label hidden>{t('Bone', 'Bone')} <select data-vm-rig-bone></select></label>
             <div class="vm-chips" role="group" aria-label={t('Transform', 'Biến đổi')}>
               <button type="button" class="vm-ico" data-vm-rig-mode="rotate" aria-pressed="true" aria-label={t('Rotate', 'Xoay')} title={t('Rotate', 'Xoay')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5h-5"/></svg></button>
               <button type="button" class="vm-ico" data-vm-rig-mode="translate" aria-pressed="false" aria-label={t('Move', 'Di chuyển')} title={t('Move', 'Di chuyển')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/></svg></button>
               <button type="button" class="vm-ico" data-vm-rig-space aria-pressed="false" aria-label={t('Global axes', 'Trục thế giới')} title={t('Global axes', 'Trục thế giới')}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg></button>
-            </div>
-            <p class="vm-note">{t('Tap a joint, then drag the gizmo. Use the collection chips to show/hide, double-tap a chip to isolate it.', 'Bấm vào khớp rồi kéo gizmo. Chip collection để ẩn/hiện, bấm đúp để chỉ hiện collection đó.')}</p>
-            <div class="vm-chips">
               <button type="button" class="vm-ico" data-vm-rig-reset aria-label={t('Reset pose', 'Về tư thế gốc')} title={t('Reset pose', 'Về tư thế gốc')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>
               <button type="button" class="vm-ico" data-vm-rig-collect aria-label={t('New collection from bone', 'Collection từ bone chọn')} title={t('New collection from bone', 'Collection từ bone chọn')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 10v6M9 13h6"/></svg></button>
-              <button type="button" class="vm-btn-sm" data-vm-rig-check>{t('Check rig', 'Kiểm tra rig')}</button>
             </div>
-            <p class="vm-note" data-vm-rig-report aria-live="polite"></p>
-            <details class="vm-cons" data-vm-cons>
-              <summary>{t('Constraints & IK (like Blender)', 'Constraint & IK (như Blender)')}</summary>
-              <div class="vm-chips">
-                <button type="button" class="vm-btn-sm" data-vm-rig-autoik>{t('Auto IK arms + legs', 'Tự tạo IK tay + chân')}</button>
-                <button type="button" class="vm-btn-sm" data-vm-rig-clearcons>{t('Clear all', 'Xoá hết')}</button>
-              </div>
-              <label>{t('Type', 'Loại')}
-                <select data-vm-con-kind>
-                  <option value="ik">IK</option><option value="copyLocation">Copy Location</option>
-                  <option value="copyRotation">Copy Rotation</option><option value="stretchTo">Stretch To</option>
-                </select>
-              </label>
-              <label>{t('Target', 'Đích')} <select data-vm-con-target></select></label>
-              <label data-vm-con-chainbox>{t('Chain length', 'Số bone trong chuỗi')} <input type="number" min="1" max="6" value="2" data-vm-con-chain /></label>
-              <label>{t('Influence', 'Độ ảnh hưởng')} <input type="range" min="0" max="1" step="0.05" value="1" data-vm-con-infl /></label>
-              <button type="button" class="vm-btn-sm" data-vm-con-add>{t('Add to selected bone', 'Thêm vào bone đang chọn')}</button>
-              <ul class="vm-conlist" data-vm-con-list></ul>
-              <p class="vm-note">{t('IK: the selected bone (e.g. hand) is pulled to the target; drag the orange IK handle. Tests only — not exported to the model.', 'IK: bone đang chọn (vd bàn tay) bị kéo theo đích; kéo điểm IK màu cam. Chỉ để thử, không ghi vào model.')}</p>
-            </details>
+            <p class="vm-note">{t('Open the bone list on the left, tap a bone, then drag the gizmo. The eye hides a collection; double-tap a collection name to isolate it.', 'Mở danh sách bone bên trái, bấm một bone rồi kéo gizmo. Con mắt để ẩn collection; bấm đúp tên collection để chỉ hiện collection đó.')}</p>
           </div>
           <div class="vm-pop vm-fx" data-vm-fx hidden>
             <h4>{t('Render', 'Render')} <small>UE5-style</small></h4>
