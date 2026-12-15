@@ -79,6 +79,7 @@ export function mountBlackHole(canvas: HTMLCanvasElement) {
   trails.className = 'blackhole blackhole__particles';
   trails.setAttribute('aria-hidden', 'true');
   canvas.after(trails);
+  dispatchEvent(new Event('portfolio:hole'));
   const ctx = trails.getContext('2d');
   const gl = canvas.getContext('webgl', { alpha: true, antialias: false, powerPreference: 'low-power' });
   watchContext(canvas, true);

@@ -16,6 +16,7 @@ import { startGalleryResize } from './gallery-resize';
 import { edgeAt, markEdge, resetCrop, startEdgeCrop } from './gallery-crop';
 import { breakdownPanel, pickPrice, pickSkill, pickWork, pricingPanel, skillsPanel, spacePanel, worksPanel } from './panel-content';
 import { mountInbox } from './inbox';
+import { alignTargets, union, type AlignOp, type Box } from './align';
 import { readinessCard, readinessItems } from './panel-ready';
 import { readPricingFromDom } from '../scripts/pricing-render';
 import { readWorksFromDom } from '../scripts/works-render';
@@ -50,6 +51,9 @@ export async function startEditor(rt: LayoutRuntime) {
   const undo: string[] = []; const redo: string[] = [];
   let lastKey = ''; let lastAt = 0;
   let sel: Target | null = null;
+  type GeoTarget = Extract<Target, { kind: 'el' } | { kind: 'char' }>;
+  let group: GeoTarget[] = [];      // two or more elements picked with Shift+click: they move and align together
+  let alignScreen = false;          // align to the screen instead of to the selection
 
   /* ── chrome ── */
   const statusEl = el('span', { class: 'ed-status', role: 'status' });
@@ -100,7 +104,8 @@ export async function startEditor(rt: LayoutRuntime) {
   const setCollapsed = (on: boolean) => { document.documentElement.classList.toggle('ed-collapsed', on); toggle.textContent = on ? '‹' : '›'; toggle.setAttribute('aria-label', on ? 'Show editor panel' : 'Hide editor panel'); try { localStorage.setItem('jiro-editor-collapsed', on ? '1' : '0'); } catch { /* storage blocked */ } };
   toggle.addEventListener('click', () => setCollapsed(!document.documentElement.classList.contains('ed-collapsed')));
   let startCollapsed = false; try { startCollapsed = localStorage.getItem('jiro-editor-collapsed') === '1'; } catch { /* storage blocked */ }
-  document.body.append(bar, side, box, toggle);
+  const alignBar = el('div', { class: 'ed-ui ed-align', role: 'toolbar', hidden: true, 'aria-label': locale() === 'vi' ? 'Căn hàng' : 'Align' });
+  document.body.append(bar, side, box, toggle, alignBar);
   setCollapsed(route === '/gallery' || route === '/work' || route.startsWith('/work/') ? false : startCollapsed);
 
   /* ── state helpers ── */
@@ -144,17 +149,26 @@ export async function startEditor(rt: LayoutRuntime) {
   /* ── selection ── */
   const charEl = (): HTMLElement | null => currentBody();
   const rectOf = (t: Target) => (t.kind === 'el' ? t.el : t.kind === 'char' ? charEl() : null)?.getBoundingClientRect() ?? null;
-  const cur = (): ElOverride | Placement | null => {
-    if (sel?.kind === 'el') return geoOf(layout).elements[sel.id] ??= {};
-    if (sel?.kind === 'char') return geoOf(layout).character[scene()] ??= {};
-    return null;
-  };
+  const isGeo = (t: Target | null): t is GeoTarget => t?.kind === 'el' || t?.kind === 'char';
+  const keyOf = (t: GeoTarget) => (t.kind === 'el' ? t.id : '#char');
+  const refOf = (t: GeoTarget): ElOverride | Placement => (t.kind === 'el' ? (geoOf(layout).elements[t.id] ??= {}) : (geoOf(layout).character[scene()] ??= {}));
+  const members = (): GeoTarget[] => (group.length > 1 ? group : isGeo(sel) ? [sel] : []);
+  const cur = (): ElOverride | Placement | null => (isGeo(sel) ? refOf(sel) : null);
+  const markSelected = () => { document.querySelectorAll('.ed-selected').forEach((n) => n.classList.remove('ed-selected')); members().forEach((m) => { if (m.kind === 'el') m.el.classList.add('ed-selected'); }); };
+  /** Shift+click: add or remove one element from the group */
+  function toggleGroup(t: GeoTarget) {
+    const list = group.length > 1 ? [...group] : isGeo(sel) ? [sel] : [];
+    const at = list.findIndex((m) => keyOf(m) === keyOf(t));
+    if (at >= 0) list.splice(at, 1); else list.push(t);
+    if (list.length < 2) { select(list[0] ?? null); return; }
+    sel = t; group = list; markSelected(); renderSide(); positionBox(); renderAlign();
+  }
   function select(t: Target | null) {
-    sel = t; box.hidden = t?.kind !== 'el' && t?.kind !== 'char'; document.querySelectorAll('.ed-selected').forEach((n) => n.classList.remove('ed-selected'));
+    sel = t; group = []; box.hidden = t?.kind !== 'el' && t?.kind !== 'char'; document.querySelectorAll('.ed-selected').forEach((n) => n.classList.remove('ed-selected'));
     if (t?.kind === 'el') t.el.classList.add('ed-selected');
     if (t?.kind === 'work') pickWork(t.index);
     if (t?.kind === 'price') pickPrice(t.index);
-    renderSide(); positionBox();
+    renderSide(); positionBox(); renderAlign();
   }
   const cardOf = (t: Target): HTMLElement | null => (t.kind === 'work' ? document.querySelector<HTMLElement>(`[data-wc-card][data-index="${t.index}"]`)
     : t.kind === 'price' ? document.querySelectorAll<HTMLElement>('.pricing-card')[t.index]
@@ -163,10 +177,13 @@ export async function startEditor(rt: LayoutRuntime) {
     if (!sel) return;
     if (sel.kind === 'work' || sel.kind === 'price' || sel.kind === 'gallery') { document.querySelectorAll('.ed-selected').forEach((n) => n.classList.remove('ed-selected')); cardOf(sel)?.classList.add('ed-selected'); box.hidden = true; return; }
     if (sel.kind === 'space' || sel.kind === 'skills' || sel.kind === 'breakdown' || sel.kind === 'audio') { box.hidden = true; return; }
-    const r = rectOf(sel); if (!r || (!r.width && !r.height)) { box.hidden = true; return; }
-    box.hidden = false;
+    const ms = members();
+    const rs = ms.map((m) => rectOf(m)).filter((r): r is DOMRect => !!r && (!!r.width || !!r.height));
+    if (!rs.length) { box.hidden = true; return; }
+    const r = ms.length > 1 ? union(rs as Box[]) : rs[0];
+    box.hidden = false; box.classList.toggle('is-multi', ms.length > 1);
     Object.assign(box.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
-    (box.querySelector('.ed-box__tag') as HTMLElement).textContent = sel.kind === 'el' ? (sel.el.dataset.editLabel ?? sel.id) : 'Character';
+    (box.querySelector('.ed-box__tag') as HTMLElement).textContent = ms.length > 1 ? `${ms.length} ${locale() === 'vi' ? 'phần tử' : 'selected'}` : sel.kind === 'el' ? (sel.el.dataset.editLabel ?? sel.id) : 'Character';
   }
   let positionFrame = 0;
   const scheduleBox = () => {
@@ -186,6 +203,13 @@ export async function startEditor(rt: LayoutRuntime) {
     if (pc) return { kind: 'price', index: [...document.querySelectorAll('.pricing-card')].indexOf(pc) };
     const skill = (target as HTMLElement | null)?.closest?.<HTMLElement>('[data-skill-index]');
     if (skill) { pickSkill(Number(skill.dataset.skillIndex)); return { kind: 'skills' }; }
+    // the black hole has pointer-events: none, so it is picked by where its glowing disc is (only when nothing more specific is under the pointer)
+    const hole = document.querySelector<HTMLElement>('[data-edit="site.hole"]');
+    if (hole && (!e || (e.dataset.editAuto && e.dataset.edit!.startsWith('auto.') && e.getBoundingClientRect().height > innerHeight * 0.5))) {
+      const hr = hole.getBoundingClientRect();
+      const nx = (x - (hr.left + hr.width / 2)) / (hr.width * 0.22), ny = (y - (hr.top + hr.height * 0.14)) / (hr.height * 0.34);
+      if (hr.width && nx * nx + ny * ny <= 1) return { kind: 'el', id: 'site.hole', el: hole };
+    }
     const c = charEl()?.getBoundingClientRect();
     const onChar = !!c && x >= c.left + c.width * 0.18 && x <= c.right - c.width * 0.18 && y >= c.top && y <= c.bottom;
     // auto-tagged sections cover the whole page: the character wins where they overlap, hand-tagged text still wins over the character
@@ -269,7 +293,9 @@ export async function startEditor(rt: LayoutRuntime) {
     }
     if (tile && !(e.target as Element).closest('[data-gallery-lock]')) startTileDrag(tile, e);
     e.stopPropagation();
-    select(hit(e.clientX, e.clientY, e.target));
+    const picked = hit(e.clientX, e.clientY, e.target);
+    if (e.shiftKey && isGeo(picked)) { toggleGroup(picked); return; }
+    select(picked);
   }, true);
   document.addEventListener('dblclick', (e) => { const tile = galleryTile(e.target); if (tile && !inUi(e.target) && !edgeAt(tile, e.clientX, e.clientY)) resetCrop(ctx, tile); });
   let hovered: HTMLElement | null = null;
@@ -285,28 +311,45 @@ export async function startEditor(rt: LayoutRuntime) {
     if (!sel) return;
     e.preventDefault(); e.stopPropagation();
     const mode = (e.target as HTMLElement).dataset.h ?? 'move';
+    const ms = members();
+    if (ms.length > 1 && mode !== 'move') return;
     const r = rectOf(sel)!; const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
     const c0 = { x: 0, y: 0, scale: 1, rot: 0, ...(cur() as any) };
+    const starts = ms.map((m) => ({ m, c0: { x: 0, y: 0, ...(refOf(m) as any) } }));
     const d0 = Math.hypot(e.clientX - cx, e.clientY - cy) || 1; const a0 = Math.atan2(e.clientY - cy, e.clientX - cx);
     const startX = e.clientX, startY = e.clientY;
     ctx.commit(() => {}, { geo: true });   // one undo step for the whole gesture
     box.setPointerCapture(e.pointerId);
     const move = (m: PointerEvent) => {
-      const o: any = cur(); if (!o) return;
+      if (!cur()) return;
       if (mode === 'move') {
         let dx = m.clientX - startX, dy = m.clientY - startY;
         if (m.shiftKey) { if (Math.abs(dx) > Math.abs(dy)) dy = 0; else dx = 0; }
-        o.x = Math.round(c0.x + dx); o.y = Math.round(c0.y + dy);
+        for (const s of starts) { const o: any = refOf(s.m); o.x = Math.round(s.c0.x + dx); o.y = Math.round(s.c0.y + dy); }
       } else if (mode === 'rot') {
+        const o: any = cur();
         let deg = c0.rot + ((Math.atan2(m.clientY - cy, m.clientX - cx) - a0) * 180) / Math.PI;
         if (m.shiftKey) deg = Math.round(deg / 15) * 15;
         o.rot = Math.round(deg * 10) / 10;
       } else {
+        const o: any = cur();
         o.scale = Math.round(clamp(c0.scale * (Math.hypot(m.clientX - cx, m.clientY - cy) / d0), 0.1, 5) * 100) / 100;
       }
       rt.layout = layout; applyLayout(layout, rt.legacyWorks); refreshBar(); syncGeoFields();
     };
-    const up = () => { box.removeEventListener('pointermove', move); box.removeEventListener('pointerup', up); renderSide(); };
+    const up = (u: PointerEvent) => {
+      box.removeEventListener('pointermove', move); box.removeEventListener('pointerup', up); renderSide();
+      // a click (no drag) on the box picks whatever is underneath it: that is how a block inside a big selected block is chosen
+      if (mode === 'move' && Math.hypot(u.clientX - startX, u.clientY - startY) < 4) {
+        box.style.pointerEvents = 'none';
+        const under = document.elementFromPoint(u.clientX, u.clientY);
+        box.style.pointerEvents = '';
+        const t = under && !inUi(under) ? hit(u.clientX, u.clientY, under) : null;
+        if (!t) return;
+        if (isGeo(t) && u.shiftKey) toggleGroup(t);
+        else if (!isGeo(t) || ms.length > 1 || keyOf(t) !== keyOf(ms[0])) select(t);
+      }
+    };
     box.addEventListener('pointermove', move); box.addEventListener('pointerup', up);
   });
   addEventListener('keydown', (e) => {
@@ -317,9 +360,9 @@ export async function startEditor(rt: LayoutRuntime) {
     if (typing || !sel) return;
     if (e.key === 'Escape') select(null);
     const d = e.shiftKey ? 10 : 1; const dir = { ArrowLeft: [-d, 0], ArrowRight: [d, 0], ArrowUp: [0, -d], ArrowDown: [0, d] }[e.key];
-    if (dir && (sel?.kind === 'el' || sel?.kind === 'char')) {
+    if (dir && members().length) {
       e.preventDefault();
-      ctx.commit(() => { const o = cur(); if (o) { o.x = (o.x ?? 0) + dir[0]; o.y = (o.y ?? 0) + dir[1]; } }, { geo: true, coalesce: 'nudge' });
+      ctx.commit(() => { for (const m of members()) { const o = refOf(m); o.x = (o.x ?? 0) + dir[0]; o.y = (o.y ?? 0) + dir[1]; } }, { geo: true, coalesce: 'nudge' });
       syncGeoFields();
     }
   });
@@ -336,7 +379,7 @@ export async function startEditor(rt: LayoutRuntime) {
     const set = (k: string) => (v: number) => ctx.commit(() => { (cur() as any)[k] = v; }, { geo: true, coalesce: `geo-${k}` });
     const rows = [numField('X', o.x ?? 0, set('x'), { unit: 'px' }), numField('Y', o.y ?? 0, set('y'), { unit: 'px' }), numField('Scale', o.scale ?? 1, set('scale'), { step: 0.05, min: 0.1, max: 5 }), numField('Rotate', o.rot ?? 0, set('rot'), { unit: '°' })];
     geoInputs = Object.fromEntries(['x', 'y', 'scale', 'rot'].map((k, i) => [k, rows[i].querySelector('input')!]));
-    return section('Move · scale · rotate', hint('Drag the box on the page: body = move, corners = scale, top dot = rotate. Arrow keys nudge. ' + (isDesktop() ? 'This is the desktop layout — phones have their own (open “📱 Mobile” in the top bar).' : 'This is the phone layout — the desktop layout is not affected.')), ...rows,
+    return section('Move · scale · rotate', hint('Drag the box on the page: body = move, corners = scale, top dot = rotate. Arrow keys nudge. Shift+click adds more elements, then use the Align bar. ' + (isDesktop() ? 'This is the desktop layout — phones have their own (open “📱 Mobile” in the top bar).' : 'This is the phone layout — the desktop layout is not affected.')), ...rows,
       button('Reset', () => { ctx.commit(() => { if (sel?.kind === 'el') delete geoOf(layout).elements[sel.id]; }, { geo: true }); renderSide(); }));
   }
   function textInspector(t: Extract<Target, { kind: 'el' }>) {
@@ -410,6 +453,70 @@ export async function startEditor(rt: LayoutRuntime) {
         renderSide();
       }) : null);
   }
+  /* ── several elements at once ── */
+  function groupPanel() {
+    const nameOf = (m: GeoTarget) => (m.kind === 'el' ? (m.el.dataset.editLabel ?? m.id) : 'Character');
+    return el('div', { class: 'ed-panel' },
+      el('div', { class: 'ed-side__head' }, el('b', { text: `${group.length} ${vi ? 'phần tử đã chọn' : 'selected'}` }), button('✕', () => select(null), 'ed-mini')),
+      section(vi ? 'Nhóm' : 'Group',
+        hint(vi ? 'Shift+click để thêm hoặc bớt. Kéo khung để di chuyển cả nhóm, phím mũi tên để nhích. Thanh Align ở phía trên để căn hàng.' : 'Shift+click adds or removes one. Drag the box to move them all, arrow keys nudge. Use the Align bar at the top to line them up.'),
+        el('div', { class: 'ed-list' }, ...group.map((m) => el('button', { type: 'button', class: 'ed-btn', text: '✕  ' + nameOf(m), title: vi ? 'Bỏ khỏi nhóm' : 'Remove from group', onClick: () => toggleGroup(m) }))),
+        button(vi ? 'Đặt lại vị trí cả nhóm' : 'Reset all positions', () => {
+          ctx.commit(() => { for (const m of group) { if (m.kind === 'el') delete geoOf(layout).elements[m.id]; else { const o: any = refOf(m); delete o.x; delete o.y; delete o.scale; delete o.rot; } } }, { geo: true });
+          renderSide();
+        })));
+  }
+  const ALIGN: { op: AlignOp; vi: string; en: string; art: number[][] }[] = [
+    { op: 'l', en: 'Align left', vi: 'Căn trái', art: [[2, 1, 1.4, 14], [5, 3, 9, 3.4], [5, 9, 6, 3.4]] },
+    { op: 'cx', en: 'Centre horizontally', vi: 'Căn giữa ngang', art: [[7.3, 1, 1.4, 14], [3, 3, 10, 3.4], [5, 9, 6, 3.4]] },
+    { op: 'r', en: 'Align right', vi: 'Căn phải', art: [[12.6, 1, 1.4, 14], [2, 3, 9, 3.4], [5, 9, 6, 3.4]] },
+    { op: 't', en: 'Align top', vi: 'Căn trên', art: [[1, 2, 14, 1.4], [3, 5, 3.4, 9], [9, 5, 3.4, 6]] },
+    { op: 'cy', en: 'Centre vertically', vi: 'Căn giữa dọc', art: [[1, 7.3, 14, 1.4], [3, 3, 3.4, 10], [9, 5, 3.4, 6]] },
+    { op: 'b', en: 'Align bottom', vi: 'Căn dưới', art: [[1, 12.6, 14, 1.4], [3, 2, 3.4, 9], [9, 5, 3.4, 6]] },
+    { op: 'dh', en: 'Distribute horizontally (3+)', vi: 'Chia đều ngang (từ 3)', art: [[1.5, 1, 1.4, 14], [12.6, 1, 1.4, 14], [6, 4, 4, 8]] },
+    { op: 'dv', en: 'Distribute vertically (3+)', vi: 'Chia đều dọc (từ 3)', art: [[1, 1.5, 14, 1.4], [1, 12.6, 14, 1.4], [4, 6, 8, 4]] },
+  ];
+  function alignIcon(art: number[][]) {
+    const ns = 'http://www.w3.org/2000/svg'; const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 16 16'); svg.setAttribute('width', '16'); svg.setAttribute('height', '16'); svg.setAttribute('aria-hidden', 'true');
+    for (const [x, y, w, h] of art) { const r = document.createElementNS(ns, 'rect'); Object.entries({ x, y, width: w, height: h, rx: 0.6, fill: 'currentColor' }).forEach(([k, v]) => r.setAttribute(k, String(v))); svg.append(r); }
+    return svg;
+  }
+  const alignButtons = ALIGN.map((a) => {
+    const b = el('button', { type: 'button', class: 'ed-align__btn', title: vi ? a.vi : a.en, 'aria-label': vi ? a.vi : a.en, 'data-op': a.op, onClick: () => doAlign(a.op) });
+    b.append(alignIcon(a.art)); return b;
+  });
+  const alignMode = el('button', { type: 'button', class: 'ed-align__mode', onClick: () => { alignScreen = !alignScreen; renderAlign(); } });
+  alignBar.append(el('b', { class: 'ed-align__label', text: vi ? 'Căn hàng' : 'Align' }), ...alignButtons.slice(0, 6), el('i', { class: 'ed-align__sep' }), ...alignButtons.slice(6), el('i', { class: 'ed-align__sep' }), alignMode);
+  function renderAlign() {
+    const n = members().length;
+    alignBar.hidden = n < 1;
+    const toScreen = alignScreen || n === 1;
+    alignButtons.forEach((b) => { b.disabled = b.dataset.op === 'dh' || b.dataset.op === 'dv' ? n < 3 : n < 1; });
+    alignMode.textContent = toScreen ? (vi ? 'Theo: màn hình' : 'To: screen') : (vi ? 'Theo: nhóm chọn' : 'To: selection');
+    alignMode.disabled = n < 2; alignMode.setAttribute('aria-pressed', String(toScreen));
+  }
+  /** Moves every selected element so its on-screen box meets the target; two correction passes absorb parents that scale or rotate. */
+  function doAlign(op: AlignOp) {
+    const ms = members(); if (!ms.length) return;
+    const rects = ms.map((m) => rectOf(m));
+    if (rects.some((r) => !r || (!r.width && !r.height))) { status(vi ? 'Có phần tử đang bị ẩn nên không căn được.' : 'One of the elements is hidden, so it cannot be aligned.', true); return; }
+    const boxes = rects as Box[];
+    const toScreen = alignScreen || ms.length === 1;
+    const ref: Box = toScreen ? { left: 0, top: 0, width: innerWidth, height: innerHeight } : union(boxes);
+    const goal = alignTargets(op, boxes, ref);
+    const key = 'align-' + Date.now();
+    let want = goal.map((g, i) => ({ dx: g.left - boxes[i].left, dy: g.top - boxes[i].top }));
+    for (let pass = 0; pass < 3; pass++) {
+      if (want.every((w) => Math.abs(w.dx) < 0.6 && Math.abs(w.dy) < 0.6)) break;
+      const delta = want;
+      ctx.commit(() => { ms.forEach((m, i) => { const o = refOf(m); o.x = Math.round((o.x ?? 0) + delta[i].dx); o.y = Math.round((o.y ?? 0) + delta[i].dy); }); }, { geo: true, coalesce: key });
+      want = ms.map((m, i) => { const r = rectOf(m)!; return { dx: goal[i].left - r.left, dy: goal[i].top - r.top }; });
+    }
+    syncGeoFields(); renderSide();
+    status(vi ? `Đã căn ${ms.length} phần tử` : `Aligned ${ms.length} element${ms.length > 1 ? 's' : ''}`);
+  }
+
   function renderSide() {
     const keep = side.scrollTop;
     side.replaceChildren();
@@ -442,6 +549,8 @@ export async function startEditor(rt: LayoutRuntime) {
         route === '/models' ? button('3D Models', () => select({ kind: 'models' })) : el('a', { class: 'ed-btn', href: editPage('/models'), text: '3D Models' }),
         ...(route === '/' ? [button('Process slider', () => { goTo('/', 'process'); select({ kind: 'breakdown' }); })] : []),
       ], true);
+      group(vi ? 'Thành phần trang (nav, lỗ đen, footer…)' : 'Site elements (nav, black hole, footer…)', all.filter((node) => node.dataset.edit?.startsWith('site.')).map((node) =>
+        button(node.dataset.editLabel ?? node.dataset.edit!, () => { node.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' }); select({ kind: 'el', id: node.dataset.edit!, el: node }); })), true);
       group('Settings', [
         button('Space background', () => select({ kind: 'space' })),
         button('Background music', () => { setCollapsed(false); select({ kind: 'audio' }); }),
@@ -458,6 +567,8 @@ export async function startEditor(rt: LayoutRuntime) {
           })));
       }
       side.append(index);
+    } else if (group.length > 1) {
+      side.append(groupPanel());
     } else {
       const title = sel.kind === 'el' ? (sel.el.dataset.editLabel ?? sel.id) : { char: 'Character', work: 'Works', gallery: 'Gallery', price: 'Services & pricing', space: 'Space background', skills: 'Skills', breakdown: locale() === 'vi' ? 'Quá trình' : 'Process slider', audio: locale() === 'vi' ? 'Nhạc nền' : 'Music', models: locale() === 'vi' ? 'Mô hình 3D' : '3D Models' }[sel.kind];
       side.append(el('div', { class: 'ed-side__head' }, el('b', { text: title }), button('✕', () => select(null), 'ed-mini')));
