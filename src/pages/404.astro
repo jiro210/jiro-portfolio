@@ -2,10 +2,16 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 ---
 <BaseLayout title="Not found · Jiro" currentPath="/404">
-  <section class="route-chapter section frame not-found" aria-labelledby="nf-h">
-    <p class="not-found__code">404</p>
-    <h1 id="nf-h">Lost in the dark.</h1>
-    <p class="not-found__text">This page drifted past the event horizon. Head back to the work.</p>
+  <section class="route-chapter section frame not-found" aria-labelledby="nf-h" data-nf>
+    <div class="nf-url" aria-hidden="true"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.2"/><path d="M8 4v4l2.6 1.6"/></svg><span>jiro.id.vn<b data-nf-path>/</b><i class="nf-caret"></i></span></div>
+    <p class="not-found__code nf-num" data-nf-num role="img" aria-label="404 error">
+      <span class="nf-col" data-nf-col style="--v:4"><em>0</em><em>1</em><em>2</em><em>3</em><em>4</em></span>
+      <span class="nf-compass" data-nf-compass><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="29" class="nf-ring"/><g class="nf-ticks"><path d="M32 5v6M32 53v6M5 32h6M53 32h6"/></g><g class="nf-needle" data-nf-needle><path d="M32 10 38 32H26Z" class="nf-n"/><path d="M32 54 26 32h12Z" class="nf-s"/></g><circle cx="32" cy="32" r="3" class="nf-pin"/></svg></span>
+      <span class="nf-col" data-nf-col2 style="--v:4"><em>0</em><em>1</em><em>2</em><em>3</em><em>4</em></span>
+    </p>
+    <h1 id="nf-h" data-nf-title>Lost in the dark.</h1>
+    <p class="not-found__text" data-nf-sub>This page drifted past the event horizon. Pick the closest address, or head back to the work.</p>
+    <ul class="nf-sug" data-nf-sug aria-label="Similar addresses"></ul>
     <div class="not-found__actions">
       <a class="button" href="/">Home <span aria-hidden="true">→</span></a>
       <a class="button" href="/models">Models</a>
@@ -13,10 +19,119 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     </div>
   </section>
 </BaseLayout>
-<style>
-  .not-found { min-height: 70vh; display: grid; align-content: center; gap: 14px; }
-  .not-found__code { margin: 0; font: 500 14px/1 var(--mono, ui-monospace, monospace); letter-spacing: .3em; color: #b69a82; }
+<script>
+  /* 404 that fixes the typo after Lucian UX/UI Prompt #089 (MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#089):
+     the middle 0 is a compass whose needle springs after the cursor; pick a similar address and the typo is erased and retyped,
+     the digits roll to 200 and the needle spins once before the page opens. */
+  const root = document.querySelector<HTMLElement>('[data-nf]');
+  if (root) {
+    const rm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const $ = <T extends Element>(s: string) => root.querySelector<T>(s)!;
+    const pathEl = $<HTMLElement>('[data-nf-path]'), col1 = $<HTMLElement>('[data-nf-col]'), col2 = $<HTMLElement>('[data-nf-col2]');
+    const compass = $<HTMLElement>('[data-nf-compass]'), needle = $<SVGElement>('[data-nf-needle]');
+    const title = $<HTMLElement>('[data-nf-title]'), sub = $<HTMLElement>('[data-nf-sub]'), sug = $<HTMLElement>('[data-nf-sug]'), num = $<HTMLElement>('[data-nf-num]');
+
+    const ROUTES: [string, string][] = [['/', 'Home'], ['/models', '3D Models'], ['/gallery', 'Gallery'], ['/hire', 'About me'], ['/skills', 'Skills'], ['/contact', 'Contact'], ['/pricing', 'Pricing'], ['/services', 'Services'], ['/portfolio', 'Portfolio'], ['/privacy', 'Privacy'], ['/terms', 'Terms']];
+    const vi = location.pathname.startsWith('/vi/') || location.pathname === '/vi';
+    const typed = (location.pathname.replace(/^\/vi(?=\/|$)/, '').replace(/\/+$/, '') || '/').slice(0, 26);
+    pathEl.textContent = typed;
+
+    const lev = (a: string, b: string) => {
+      const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+      for (let j = 1; j <= b.length; j++) d[0][j] = j;
+      for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      return d[a.length][b.length];
+    };
+    const ranked = ROUTES.filter(([p]) => p !== '/').map(([p, n]) => ({ p, n, m: 1 - lev(typed.toLowerCase(), p) / Math.max(typed.length, p.length) })).sort((x, y) => y.m - x.m).slice(0, 3);
+    const href = (p: string) => (vi ? '/vi' : '') + p;
+
+    const rows = ranked.map((r) => {
+      const li = document.createElement('li');
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'nf-row';
+      b.innerHTML = `<code></code><small></small><span class="nf-m" aria-hidden="true"><i></i></span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg>`;
+      b.querySelector('code')!.textContent = r.p; b.querySelector('small')!.textContent = r.n;
+      (b.querySelector('.nf-m i') as HTMLElement).style.setProperty('--m', String(Math.max(.12, r.m)));
+      b.setAttribute('aria-label', `Go to ${r.p} ${r.n}, ${Math.round(r.m * 100)}% match`);
+      li.append(b); sug.append(li);
+      return { b, r };
+    });
+
+    // compass needle: a spring that chases the cursor
+    let a = 0, v = 0, tgt = 0, raf = 0, last = 0, busy = false;
+    const step = (now: number) => {
+      raf = 0;
+      const dt = Math.min(0.032, (now - last) / 1000); last = now;
+      if (rm) { a = tgt; v = 0; } else { v += (220 * (tgt - a) - 17 * v) * dt; a += v * dt; }
+      needle.style.transform = `rotate(${a.toFixed(2)}deg)`;
+      if (Math.abs(v) > 0.05 || Math.abs(tgt - a) > 0.05) raf = requestAnimationFrame(step);
+    };
+    const kick = () => { if (!raf) { last = performance.now(); raf = requestAnimationFrame(step); } };
+    const aim = (deg: number) => { tgt = a + ((((deg - a) % 360) + 540) % 360) - 180; kick(); };
+    const toward = (x: number, y: number) => {
+      const r = compass.getBoundingClientRect(), dx = x - (r.left + r.width / 2), dy = y - (r.top + r.height / 2);
+      aim(Math.atan2(dx, -dy) * 180 / Math.PI);
+      num.style.setProperty('--r', String(Math.max(-1, Math.min(1, dx / (innerWidth / 2)))));
+    };
+    addEventListener('pointermove', (e) => { if (!busy) toward(e.clientX, e.clientY); }, { passive: true });
+    rows.forEach(({ b }) => b.addEventListener('focus', () => { if (busy) return; const r = b.getBoundingClientRect(); toward(r.left + r.width / 2, r.top + r.height / 2); }));
+
+    // pick an address: erase the typo, type the right path, digits roll to 200, needle spins, then go
+    rows.forEach(({ b, r }) => b.addEventListener('click', () => {
+      if (busy) return;
+      busy = true; rows.forEach((x) => { x.b.disabled = x.b !== b; });
+      b.classList.add('on'); root.classList.add('fixing');
+      const later = (fn: () => void, ms: number) => setTimeout(fn, rm ? 0 : ms);
+      let k = pathEl.textContent!.length;
+      const del = () => {
+        if (k > 1) { pathEl.textContent = pathEl.textContent!.slice(0, --k); later(del, 34); return; }
+        let j = 1;
+        const type = () => {
+          pathEl.textContent = r.p.slice(0, ++j);
+          if (j < r.p.length) { later(type, 55); return; }
+          root.classList.remove('fixing'); root.classList.add('found');
+          col1.style.setProperty('--v', '2'); col2.style.setProperty('--v', '0'); num.setAttribute('aria-label', '200 OK');
+          tgt = a - (((a % 360) + 360) % 360) + 720; kick();
+          title.textContent = 'Found it'; sub.textContent = `Opening ‘${r.n}’…`;
+          later(() => { location.href = href(r.p); }, 900);
+        };
+        type();
+      };
+      del();
+    }));
+  }
+</script>
+<style is:global>
+  .not-found { min-height: 70vh; display: grid; align-content: center; justify-items: start; gap: 14px; }
+  .nf-url { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; border: 1px solid rgb(190 160 255 / 24%); background: rgb(12 8 24 / 70%); font: 500 14px/1 var(--mono, ui-monospace, monospace); color: #c9c4cf; }
+  .nf-url svg { width: 16px; height: 16px; fill: none; stroke: #9a86d6; stroke-width: 1.4; stroke-linecap: round; }
+  .nf-url b { color: #fff; font-weight: 500; }
+  .nf-caret { width: 1.5px; height: 14px; margin-left: 2px; background: #b69af7; animation: nf-blink 1s steps(1) infinite; }
+  .not-found.fixing .nf-caret { animation: none; }
+  @keyframes nf-blink { 50% { opacity: 0; } }
+  .not-found__code { margin: 0; display: flex; align-items: center; gap: clamp(2px, 1vw, 10px); font: 400 clamp(72px, 14vw, 150px)/1 var(--display, serif); letter-spacing: 0; color: #f1ecf7; --r: 0; }
+  .nf-col { display: inline-block; height: 1em; overflow: hidden; width: .62em; translate: calc(var(--r) * 6px) 0; transition: translate .4s ease; }
+  .nf-col em { display: block; height: 1em; font-style: normal; text-align: center; transition: none; }
+  .nf-col { --v: 4; }
+  .nf-col em:first-child { margin-top: calc(var(--v) * -1em); transition: margin-top .9s cubic-bezier(.2, .8, .2, 1); }
+  .nf-compass { display: inline-grid; width: .78em; height: .78em; }
+  .nf-compass svg { width: 100%; height: 100%; overflow: visible; }
+  .nf-ring { fill: rgb(14 10 28 / 70%); stroke: rgb(182 154 247 / 60%); stroke-width: 2; }
+  .nf-ticks path { stroke: rgb(255 255 255 / 40%); stroke-width: 2; stroke-linecap: round; }
+  .nf-needle { transform-origin: 32px 32px; }
+  .nf-n { fill: #b69af7; } .nf-s { fill: rgb(255 255 255 / 40%); } .nf-pin { fill: #0d0915; stroke: #b69af7; stroke-width: 1.5; }
+  .not-found.found .nf-n { fill: #7ee8b0; }
   .not-found h1 { margin: 0; font-family: var(--display); font-size: clamp(44px, 8vw, 96px); font-weight: 400; line-height: 1; }
   .not-found__text { margin: 0; max-width: 480px; color: #c9c4cf; font-size: 17px; line-height: 1.6; }
+  .nf-sug { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 8px; width: min(100%, 460px); }
+  .nf-row { display: grid; grid-template-columns: auto 1fr 56px 16px; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 0 14px; border: 1px solid rgb(190 160 255 / 22%); border-radius: 14px; background: rgb(12 8 24 / 68%); color: #e6dff3; text-align: left; cursor: pointer; transition: background .2s, border-color .2s, transform .35s cubic-bezier(.34, 1.45, .64, 1); }
+  .nf-row:hover:not(:disabled), .nf-row:focus-visible { background: rgb(40 26 78 / 70%); border-color: rgb(190 160 255 / 55%); transform: translateX(3px); }
+  .nf-row:disabled:not(.on) { opacity: .35; cursor: default; }
+  .nf-row code { font: 600 14px/1 var(--mono, ui-monospace, monospace); color: #fff; }
+  .nf-row small { font-size: 13px; color: #aaa2af; }
+  .nf-m { height: 4px; border-radius: 4px; background: rgb(255 255 255 / 12%); overflow: hidden; }
+  .nf-m i { display: block; height: 100%; width: calc(var(--m) * 100%); border-radius: inherit; background: linear-gradient(90deg, #7c5cff, #b69af7); }
+  .nf-row svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   .not-found__actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px; }
+  @media (prefers-reduced-motion: reduce) { .nf-caret { animation: none; } .nf-col em:first-child { transition: none; } }
 </style>

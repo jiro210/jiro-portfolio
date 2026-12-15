@@ -33,22 +33,43 @@ function button(text: string, label: string, action: () => void) {
   return control;
 }
 
+/* Thumbnail-to-lightbox zoom after Lucian UX/UI Prompt #061 (MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#061):
+   the picture grows out of its thumbnail and shrinks back into it, double-click zooms (drag to pan), swipe sideways to change picture, drag down to close. */
 function lightbox(items: WorkItem[], initial: number, trigger: HTMLElement) {
   let index = initial;
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const dialog = document.createElement('dialog');
   dialog.className = 'gallery-viewer';
   dialog.setAttribute('aria-label', vi ? 'Xem ảnh' : 'Artwork viewer');
   const img = document.createElement('img');
+  img.draggable = false;
+  img.style.touchAction = 'none';
   const caption = document.createElement('p');
   caption.setAttribute('aria-live', 'polite');
+  let zoom = 1, tx = 0, ty = 0, closing = false;
+  const paint = () => { img.style.transform = zoom === 1 && !tx && !ty ? '' : `translate(${tx}px, ${ty}px) scale(${zoom})`; };
+  const settle = (ms = 300) => { img.style.transition = `transform ${ms}ms cubic-bezier(.2, .8, .2, 1), opacity ${ms}ms`; };
   const show = () => {
     const item = items[index];
     img.src = item.image;
     img.alt = item.title;
     caption.textContent = [item.title, item.description].filter(Boolean).join(' · ');
+    zoom = 1; tx = ty = 0; img.style.transition = 'none'; img.style.opacity = ''; paint();
   };
   const go = (step: number) => { index = (index + step + items.length) % items.length; show(); };
-  const close = button('×', vi ? 'Đóng' : 'Close', () => dialog.close());
+  const thumbRect = () => { const t = trigger.isConnected ? (trigger.querySelector('img') ?? trigger) : null; const r = t?.getBoundingClientRect(); return r && r.width > 0 ? r : null; };
+  function dismiss() {
+    if (closing) return;
+    closing = true;
+    const from = img.getBoundingClientRect(), to = thumbRect();
+    if (reduced || !to || index !== initial || !from.width) { dialog.close(); return; }
+    dialog.classList.add('is-leaving');
+    const dx = to.left + to.width / 2 - (from.left + from.width / 2), dy = to.top + to.height / 2 - (from.top + from.height / 2);
+    const done = () => dialog.close();
+    img.style.transition = 'none';
+    img.animate([{ transform: `translate(${dx}px, ${dy}px) scale(${to.width / from.width}, ${to.height / from.height})` }], { duration: 340, easing: 'cubic-bezier(.3, .7, .2, 1)', fill: 'forwards' }).finished.then(done, done);
+  }
+  const close = button('×', vi ? 'Đóng' : 'Close', dismiss);
   const previous = button('‹', vi ? 'Ảnh trước' : 'Previous image', () => go(-1));
   const next = button('›', vi ? 'Ảnh tiếp' : 'Next image', () => go(1));
   previous.disabled = next.disabled = items.length < 2;
@@ -57,17 +78,67 @@ function lightbox(items: WorkItem[], initial: number, trigger: HTMLElement) {
   controls.append(previous, caption, next, close);
   dialog.append(img, controls);
   dialog.addEventListener('close', () => { dialog.remove(); if (trigger.isConnected) trigger.focus(); });
-  dialog.addEventListener('click', (event) => { if (event.target === dialog) dialog.close(); });
+  dialog.addEventListener('cancel', (event) => { event.preventDefault(); dismiss(); });
+  dialog.addEventListener('click', (event) => { if (event.target === dialog) dismiss(); });
   dialog.addEventListener('keydown', (event) => {
     if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
       event.preventDefault();
       go(event.key === 'ArrowLeft' ? -1 : 1);
     }
   });
+
+  // gestures on the picture
+  let drag = false, sx = 0, sy = 0, bx = 0, by = 0, axis: '' | 'x' | 'y' = '';
+  img.addEventListener('pointerdown', (e) => {
+    if (e.button || closing) return;
+    drag = true; axis = ''; sx = e.clientX; sy = e.clientY; bx = tx; by = ty;
+    img.style.transition = 'none';
+    try { img.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+  });
+  img.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const dx = e.clientX - sx, dy = e.clientY - sy;
+    if (zoom > 1) { tx = bx + dx; ty = by + dy; paint(); return; }
+    if (!axis && Math.abs(dx) + Math.abs(dy) > 6) axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+    if (axis === 'x') { tx = dx; ty = 0; } else if (axis === 'y') { tx = 0; ty = Math.max(0, dy); img.style.opacity = String(Math.max(.35, 1 - ty / 500)); }
+    paint();
+  });
+  const release = () => {
+    if (!drag) return;
+    drag = false;
+    if (zoom > 1) return;
+    if (axis === 'y' && ty > 110) { dismiss(); return; }
+    if (axis === 'x' && Math.abs(tx) > 70 && items.length > 1) {
+      const dir = tx < 0 ? 1 : -1;
+      settle(180); tx = -dir * innerWidth * .6; img.style.opacity = '0'; paint();
+      setTimeout(() => { go(dir); img.style.transition = 'none'; tx = dir * 80; img.style.opacity = '0'; paint(); void img.offsetWidth; settle(260); tx = 0; img.style.opacity = '1'; paint(); }, 190);
+      return;
+    }
+    settle(); tx = ty = 0; img.style.opacity = '1'; paint();
+  };
+  img.addEventListener('pointerup', release);
+  img.addEventListener('pointercancel', release);
+  img.addEventListener('dblclick', (e) => {
+    const r = img.getBoundingClientRect();
+    settle();
+    if (zoom > 1) { zoom = 1; tx = ty = 0; }
+    else { const cx = r.left + r.width / 2, cy = r.top + r.height / 2; zoom = 2.4; tx = (cx - e.clientX) * (zoom - 1); ty = (cy - e.clientY) * (zoom - 1); }
+    paint();
+  });
+
   document.body.append(dialog);
   show();
   dialog.showModal();
   close.focus();
+
+  // open: the picture grows out of its thumbnail
+  const grow = () => {
+    const to = img.getBoundingClientRect(), from = thumbRect();
+    if (reduced || !from || !to.width) return;
+    const dx = from.left + from.width / 2 - (to.left + to.width / 2), dy = from.top + from.height / 2 - (to.top + to.height / 2);
+    img.animate([{ transform: `translate(${dx}px, ${dy}px) scale(${from.width / to.width}, ${from.height / to.height})` }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.2, .8, .2, 1)' });
+  };
+  if (img.complete && img.naturalWidth) grow(); else img.addEventListener('load', grow, { once: true });
 }
 
 export function paintGalleryFrame(slot: HTMLElement, frame: TileFrame) {

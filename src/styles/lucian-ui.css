@@ -150,3 +150,31 @@ html.is-warping .hero-copy > :not(.hero-cta) { transition: translate .5s ease, o
   background: radial-gradient(190px circle at var(--gx) var(--gy), rgb(132 94 247 / calc(var(--go) * 1)), rgb(77 171 247 / calc(var(--go) * .5)) 40%, transparent 70%);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
 .glow-edge::after { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 0; background: radial-gradient(260px circle at var(--gx) var(--gy), rgb(132 94 247 / calc(var(--go) * .12)), transparent 60%); -webkit-mask: none; mask: none; }
+
+/* ═════════ Nav bar: always centred on the page and never shifts when the language (label width) changes ═════════ */
+@media (min-width: 761px) {
+  .nav { grid-template-columns: minmax(0, 1fr); }
+  .nav .brand { grid-area: 1 / 1; justify-self: start; }
+  .nav-tools { grid-area: 1 / 1; justify-self: end; }
+  .nav-pill { grid-area: 1 / 1; justify-self: center; }
+  .nav-pill { min-width: min(540px, 64vw); justify-content: center; }
+  .nav-pill a { white-space: nowrap; }
+}
+
+/* ═════════ Gallery lightbox zoom (#061) ═════════ */
+dialog.gallery-viewer[open]::backdrop { animation: gv-fade .3s ease both; }
+dialog.gallery-viewer.is-leaving::backdrop { opacity: 0; transition: opacity .3s ease; }
+dialog.gallery-viewer.is-leaving { background: transparent; border-color: transparent; box-shadow: none; transition: background .3s, border-color .3s; }
+dialog.gallery-viewer.is-leaving .gallery-viewer__controls { opacity: 0; transition: opacity .2s; }
+dialog.gallery-viewer { overflow: hidden; }
+.gallery-viewer img { cursor: zoom-in; will-change: transform; user-select: none; -webkit-user-drag: none; }
+@keyframes gv-fade { from { opacity: 0; } }
+
+/* ═════════ Hover-scrub video previews (#366) ═════════ */
+.wc__media { position: relative; }
+.scrub-v { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .25s; pointer-events: none; border-radius: inherit; }
+.wc__card.is-scrub .scrub-v { opacity: 1; }
+.scrub-bar { position: absolute; left: 10px; right: 10px; bottom: 8px; height: 3px; border-radius: 3px; background: rgb(255 255 255 / 22%); opacity: 0; transition: opacity .2s; pointer-events: none; }
+.scrub-bar i { display: block; height: 100%; width: 0; border-radius: inherit; background: #b69af7; }
+.scrub-tip { position: absolute; bottom: 18px; translate: -50% 0; padding: 3px 7px; border-radius: 6px; background: rgb(8 6 16 / 82%); color: #fff; font: 600 12px/1.2 ui-monospace, monospace; opacity: 0; transition: opacity .2s; pointer-events: none; }
+.wc__card.is-scrub :is(.scrub-bar, .scrub-tip) { opacity: 1; }
