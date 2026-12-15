@@ -72,7 +72,9 @@ export function createPagination(host: HTMLElement, opts: PaginationOptions) {
       o.className = 'is-out'; b.append(s);
       setTimeout(() => { if (o.isConnected) o.remove(); }, 320);
     });
-    pill.style.setProperty('--x', win.indexOf(cur) * STEP + 'px');
+    const place = () => { const t = slots[win.indexOf(cur)]; pill.style.setProperty('--x', (t ? t.offsetLeft : win.indexOf(cur) * STEP) + 'px'); pill.style.width = pill.style.height = ''; };
+    place();
+    if (!row.dataset.rs) { row.dataset.rs = '1'; addEventListener('resize', () => { const t = row.querySelector('[aria-current]') as HTMLElement | null; if (t) pill.style.setProperty('--x', t.offsetLeft + 'px'); }); }
     if (changed && !reduced()) { pill.classList.remove('is-sq'); void pill.offsetWidth; pill.classList.add('is-sq'); }
     prev.disabled = cur === 1; next.disabled = cur === total;
     if (changed) live.textContent = opts.pageLabel(cur);

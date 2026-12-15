@@ -130,3 +130,23 @@ html.is-editing .site-footer { transform: none; opacity: 1; }
 
 /* #212: once the header is back (solid), a soft dark fade keeps the page text from running into the brand and tools */
 html.hd-solid:not(.is-editing) .site-header::before { content: ''; position: absolute; z-index: -1; top: 0; left: 50%; width: 100vw; height: 100%; translate: -50% 0; pointer-events: none; background: linear-gradient(180deg, rgb(8 8 11 / 86%), rgb(8 8 11 / 0)); }
+
+/* ═════════ Big headings: words rise when the heading is in view (heading-words.ts) ═════════ */
+[data-hw-heading] .hw > span { animation: none; }
+[data-hw-heading].hw-in .hw > span { animation: hw-rise .9s cubic-bezier(.25, 1.35, .45, 1) forwards; animation-delay: calc(.05s + var(--i, 0) * 70ms); }
+@media (prefers-reduced-motion: reduce) { [data-hw-heading] .hw > span { animation: none; transform: none; } }
+
+/* ═════════ Hold-to-warp starfield (#330) ═════════ */
+.warp-cv { position: fixed; inset: 0; z-index: 0; width: 100%; height: 100%; pointer-events: none; opacity: 0; mix-blend-mode: screen; }
+.hero-cta .warp-btn { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; gap: 8px; transition: background-color .2s, transform .2s, border-color .2s, color .2s; }
+.hero-cta .warp-btn::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: currentColor; box-shadow: 0 0 0 0 rgb(77 171 247 / 0%); }
+.hero-cta .warp-btn.is-warp { background: rgb(77 171 247 / 32%); border-color: rgb(120 190 255 / 70%); color: #fff; transform: scale(.96); }
+.hero-cta .warp-btn.is-warp::before { background: #4DABF7; box-shadow: 0 0 14px 3px rgb(77 171 247 / 60%); }
+html.is-warping .hero-copy > :not(.hero-cta) { transition: translate .5s ease, opacity .5s ease; opacity: .55; }
+@media (max-width: 600px) { .hero-cta .warp-btn { flex: 1 1 100%; } }
+
+/* ═════════ Cursor-lit glowing card borders (#228) ═════════ */
+.glow-edge { position: absolute; inset: 0; z-index: 3; border-radius: inherit; padding: 1.5px; pointer-events: none; --gx: -500px; --gy: -500px; --go: 0;
+  background: radial-gradient(190px circle at var(--gx) var(--gy), rgb(132 94 247 / calc(var(--go) * 1)), rgb(77 171 247 / calc(var(--go) * .5)) 40%, transparent 70%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+.glow-edge::after { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 0; background: radial-gradient(260px circle at var(--gx) var(--gy), rgb(132 94 247 / calc(var(--go) * .12)), transparent 60%); -webkit-mask: none; mask: none; }
