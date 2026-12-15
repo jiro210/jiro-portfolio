@@ -43,6 +43,42 @@ function init(page: HTMLElement) {
   const GROUP_NAME: Record<BoneGroup, [string, string]> = { spine: ['Spine', 'Cột sống'], head: ['Head', 'Đầu'], arms: ['Arms', 'Tay'], hands: ['Fingers', 'Ngón tay'], legs: ['Legs', 'Chân'], other: ['Other', 'Khác'] };
   const closePops = (except?: HTMLElement) => { for (const b of [rigBox, fxBox]) if (b !== except) b.hidden = true; setPressed('rig', !rigBox.hidden); setPressed('fx', !fxBox.hidden); };
 
+  // Blender-style bone outliner that slides out from the left: bones in parent → child order, click to select and show the gizmo
+  const boneAside = $('[data-vm-bones]'), boneTree = $('[data-vm-tree]'), boneQ = $<HTMLInputElement>('[data-vm-bones-q]');
+  const ikSec = $('[data-vm-bones-ik]'), ikList = $('[data-vm-bones-ik-list]'), boneTab = $<HTMLButtonElement>('[data-vm-bones-tab]');
+  const folded = new Set<string>();
+  const setBones = (open: boolean) => { boneAside.classList.toggle('is-open', open); boneTab.setAttribute('aria-expanded', String(open)); boneTab.classList.toggle('is-open', open); };
+  boneTab.addEventListener('click', () => setBones(!boneAside.classList.contains('is-open')));
+  function boneRow(name: string, depth: number, kids: number, dim: boolean, flat: boolean) {
+    const li = document.createElement('li'); li.setAttribute('role', 'treeitem'); li.dataset.bone = name; li.style.setProperty('--d', String(flat ? 0 : depth));
+    li.setAttribute('aria-selected', String(rig?.selectedName() === name)); if (dim) li.classList.add('is-dim');
+    const caret = document.createElement('button'); caret.type = 'button'; caret.className = 'vm-caret'; caret.tabIndex = -1;
+    if (kids && !flat) { caret.textContent = folded.has(name) ? '▸' : '▾'; caret.setAttribute('aria-label', folded.has(name) ? t('Expand', 'Mở') : t('Collapse', 'Đóng')); caret.addEventListener('click', (e) => { e.stopPropagation(); folded.has(name) ? folded.delete(name) : folded.add(name); renderTree(); }); } else caret.disabled = true;
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'vm-bname'; b.textContent = name; b.title = name;
+    b.addEventListener('click', () => rig?.select(name));
+    li.append(caret, b); return li;
+  }
+  function renderTree() {
+    if (!rig) return; const r = rig; const q = boneQ.value.trim().toLowerCase(); const rows: HTMLElement[] = []; let skip = -1;
+    for (const n of r.tree()) {
+      if (q) { if (n.bone.name.toLowerCase().includes(q)) rows.push(boneRow(n.bone.name, 0, 0, !r.isVisibleCollection(r.collectionOf(n.bone)), true)); continue; }
+      if (skip >= 0) { if (n.depth > skip) continue; skip = -1; }
+      rows.push(boneRow(n.bone.name, n.depth, n.kids, !r.isVisibleCollection(r.collectionOf(n.bone)), false));
+      if (n.kids && folded.has(n.bone.name)) skip = n.depth;
+    }
+    boneTree.replaceChildren(...rows);
+    const iks = r.ikBones();
+    ikSec.hidden = !iks.length;                    // only when the rig really has IK bones for arms / legs
+    ikList.replaceChildren(...iks.map((b) => boneRow(b.name, 0, 0, false, true)));
+    boneTree.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
+  }
+  function revealBone(name: string | null) {
+    if (!rig) return;
+    if (name) { let o = rig.boneByName(name)?.parent; while (o) { folded.delete(o.name); o = o.parent; } }
+    renderTree();
+  }
+  boneQ.addEventListener('input', renderTree);
+
   const collName = (id: string) => {
     if (id.startsWith('custom:')) return id.slice(7);
     const [g, side] = id.split(':'); const n = GROUP_NAME[g as BoneGroup];
@@ -51,13 +87,14 @@ function init(page: HTMLElement) {
   function renderCollections() {
     if (!rig) return;
     const r = rig; const cols = r.collections();
+    $('[data-vm-colls-n]').textContent = String(cols.length);
     rigGroups.replaceChildren(...cols.map(({ id, bones }) => {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'vm-chip'; b.setAttribute('aria-pressed', String(r.isVisibleCollection(id))); b.dataset.collection = id;
       b.textContent = `${collName(id)} ${bones.length}`;
       let timer = 0;
       b.addEventListener('click', () => {
         if (timer) { clearTimeout(timer); timer = 0; r.solo(id); renderCollections(); return; } // double tap = isolate
-        timer = window.setTimeout(() => { timer = 0; r.setCollectionVisible(id, !r.isVisibleCollection(id)); b.setAttribute('aria-pressed', String(r.isVisibleCollection(id))); }, 230);
+        timer = window.setTimeout(() => { timer = 0; r.setCollectionVisible(id, !r.isVisibleCollection(id)); b.setAttribute('aria-pressed', String(r.isVisibleCollection(id))); renderTree(); }, 230);
       });
       return b;
     }));
@@ -73,6 +110,7 @@ function init(page: HTMLElement) {
     conTarget.replaceChildren(...groups.map((g) => g.cloneNode(true)));
     renderCons();
     rigBone.value = sel ?? '';
+    renderTree();
   }
   const conKind = $<HTMLSelectElement>('[data-vm-con-kind]'), conTarget = $<HTMLSelectElement>('[data-vm-con-target]'), conChain = $<HTMLInputElement>('[data-vm-con-chain]');
   const conInfl = $<HTMLInputElement>('[data-vm-con-infl]'), conList = $('[data-vm-con-list]');
@@ -127,7 +165,7 @@ function init(page: HTMLElement) {
   });
   async function toggleRig(on: boolean) {
     if (!viewer) return;
-    if (!on) { rig?.disable(); rigBox.hidden = true; setPressed('rig', false); return; }
+    if (!on) { rig?.disable(); rigBox.hidden = true; setPressed('rig', false); setBones(false); boneTab.hidden = true; return; }
     closePops(rigBox);
     const { RigView } = await import('./rig-view');
     rig ??= new RigView(viewer); rig.enable();
@@ -136,7 +174,10 @@ function init(page: HTMLElement) {
       ? t('This model has no skeleton, so a MetaHuman reference skeleton is shown at its height. It is not bound to the mesh.', 'Mô hình này chưa có xương, nên hiện bộ xương MetaHuman mẫu theo chiều cao. Nó không gắn vào mesh.')
       : t(`${rig.names().length} bones from this model.`, `${rig.names().length} bone của mô hình này.`);
     renderCollections();
-    rig.onSelect = (name) => { rigBone.value = name ?? ''; };
+    rig.onSelect = (name) => { rigBone.value = name ?? ''; revealBone(name); };
+    // outliner: start with the deep branches (fingers, twists) folded, like a tidy Blender outliner
+    folded.clear(); for (const n of rig.tree()) if (n.kids && n.depth >= 3) folded.add(n.bone.name);
+    boneQ.value = ''; renderTree(); boneTab.hidden = false; setBones(innerWidth >= 900);
     rigBox.hidden = false; setPressed('rig', true);
   }
   rigBone.addEventListener('change', () => rig?.select(rigBone.value || null));

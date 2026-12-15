@@ -96,6 +96,22 @@ export class RigView {
 
   get enabled() { return this.on; }
   names() { return this.bones.map((b) => b.name); }
+  boneByName(name: string) { return this.bones.find((b) => b.name === name) ?? null; }
+  /** Bones in parent → child order (like Blender's outliner); roots are bones whose parent is not a bone. */
+  tree(): { bone: THREE.Bone; depth: number; kids: number }[] {
+    const set = new Set<THREE.Object3D>(this.bones), out: { bone: THREE.Bone; depth: number; kids: number }[] = [];
+    const walk = (b: THREE.Bone, depth: number) => {
+      const kids = b.children.filter((c) => set.has(c)) as THREE.Bone[];
+      out.push({ bone: b, depth, kids: kids.length }); kids.forEach((k) => walk(k, depth + 1));
+    };
+    this.bones.filter((b) => !b.parent || !set.has(b.parent)).forEach((r) => walk(r, 0));
+    return out;
+  }
+  /** IK bones for arms and legs that the rig itself contains (MetaHuman ik_hand_l / ik_foot_r, Rigify hand_ik.L …). Nothing is invented. */
+  ikBones(): THREE.Bone[] {
+    const ik = /(^|[_.\s-])ik([_.\s-]|$)/i, limb = /(hand|foot|arm|leg|elbow|knee|wrist|ankle|thigh|calf|shin|clavicle)/i;
+    return this.bones.filter((b) => ik.test(b.name) && limb.test(b.name));
+  }
   group(name: string) { return groupOf(name); }
   selectedName() { return this.selected?.name ?? null; }
   handleNames() { return [...this.handles.keys()]; }

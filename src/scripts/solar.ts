@@ -259,7 +259,7 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
       visitor.arc = planFlyby(destination, aspect, path.radius * 2, path.direction, path.lane);
     }
   }
-  const interactives: Partial<Record<string, BodyId>> = { skills: 'moon', gallery: 'earth', contact: 'moon' };
+  const interactives: Partial<Record<string, BodyId>> = { skills: 'moon', gallery: 'earth', models: 'jupiter', contact: 'earth' };
   let interactive: BodyId | undefined;
   const setScene = (name: string) => {
     interactive = interactives[name];

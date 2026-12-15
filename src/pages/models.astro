@@ -75,20 +75,29 @@ const t = (en: string, vi: string) => (locale === 'vi' ? vi : en);
             <button type="button" data-tool="fx" aria-pressed="false" title={t('Render: post process, Lit, Lumen-style', 'Render: post process, Lit, Lumen-style')}>✨</button>
             <button type="button" data-tool="anim" aria-pressed="false" title={t('Play animation', 'Chạy animation')} hidden>▶</button>
           </div>
+          <aside class="vm-bones" data-vm-bones aria-label={t('Bones', 'Bone')}>
+            <header><b>{t('Bones', 'Bone')}</b><input type="search" data-vm-bones-q placeholder={t('Find…', 'Tìm…')} aria-label={t('Find bone', 'Tìm bone')} /></header>
+            <section data-vm-bones-ik hidden><h5>IK</h5><ul class="vm-tree" data-vm-bones-ik-list></ul></section>
+            <ul class="vm-tree" role="tree" data-vm-tree></ul>
+          </aside>
+          <button type="button" class="vm-bones-tab" data-vm-bones-tab hidden aria-expanded="false" aria-label={t('Bones panel', 'Bảng bone')} title={t('Bones panel', 'Bảng bone')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h6M8 12h6M12 19h8M4 5v7h4M8 12v7h4"/></svg></button>
           <div class="vm-pop vm-rig" data-vm-rig hidden>
             <h4>{t('Skeleton', 'Xương')} <small data-vm-rig-kind></small></h4>
             <p class="vm-note" data-vm-rig-note></p>
-            <div class="vm-chips" role="group" aria-label={t('Bone collections', 'Bone collection')} data-vm-rig-groups></div>
-            <label>{t('Bone', 'Bone')} <select data-vm-rig-bone></select></label>
+            <details class="vm-fold" open data-vm-colls>
+              <summary>{t('Collections', 'Collection')} <small data-vm-colls-n></small></summary>
+              <div class="vm-chips" role="group" aria-label={t('Bone collections', 'Bone collection')} data-vm-rig-groups></div>
+            </details>
+            <label hidden>{t('Bone', 'Bone')} <select data-vm-rig-bone></select></label>
             <div class="vm-chips" role="group" aria-label={t('Transform', 'Biến đổi')}>
-              <button type="button" class="vm-chip" data-vm-rig-mode="rotate" aria-pressed="true">{t('Rotate', 'Xoay')}</button>
-              <button type="button" class="vm-chip" data-vm-rig-mode="translate" aria-pressed="false">{t('Move', 'Di chuyển')}</button>
-              <button type="button" class="vm-chip" data-vm-rig-space aria-pressed="false">{t('Global axes', 'Trục thế giới')}</button>
+              <button type="button" class="vm-ico" data-vm-rig-mode="rotate" aria-pressed="true" aria-label={t('Rotate', 'Xoay')} title={t('Rotate', 'Xoay')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5h-5"/></svg></button>
+              <button type="button" class="vm-ico" data-vm-rig-mode="translate" aria-pressed="false" aria-label={t('Move', 'Di chuyển')} title={t('Move', 'Di chuyển')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/></svg></button>
+              <button type="button" class="vm-ico" data-vm-rig-space aria-pressed="false" aria-label={t('Global axes', 'Trục thế giới')} title={t('Global axes', 'Trục thế giới')}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg></button>
             </div>
             <p class="vm-note">{t('Tap a joint, then drag the gizmo. Use the collection chips to show/hide, double-tap a chip to isolate it.', 'Bấm vào khớp rồi kéo gizmo. Chip collection để ẩn/hiện, bấm đúp để chỉ hiện collection đó.')}</p>
             <div class="vm-chips">
-              <button type="button" class="vm-btn-sm" data-vm-rig-reset>{t('Reset pose', 'Về tư thế gốc')}</button>
-              <button type="button" class="vm-btn-sm" data-vm-rig-collect>{t('New collection from bone', 'Collection từ bone chọn')}</button>
+              <button type="button" class="vm-ico" data-vm-rig-reset aria-label={t('Reset pose', 'Về tư thế gốc')} title={t('Reset pose', 'Về tư thế gốc')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>
+              <button type="button" class="vm-ico" data-vm-rig-collect aria-label={t('New collection from bone', 'Collection từ bone chọn')} title={t('New collection from bone', 'Collection từ bone chọn')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 10v6M9 13h6"/></svg></button>
               <button type="button" class="vm-btn-sm" data-vm-rig-check>{t('Check rig', 'Kiểm tra rig')}</button>
             </div>
             <p class="vm-note" data-vm-rig-report aria-live="polite"></p>
