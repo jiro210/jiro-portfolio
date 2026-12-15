@@ -47,7 +47,9 @@ function init(page: HTMLElement) {
 
   // Blender-style outliner that slides out from the left: Armature → collection folders → bones as a parent / child tree.
   // Click a bone to select it (the gizmo shows on the 3D view); the eye hides a collection; double-click a collection name to isolate it.
-  const boneAside = $('[data-vm-bones]'), boneTree = $('[data-vm-tree]'), boneQ = $<HTMLInputElement>('[data-vm-bones-q]'), boneTab = $<HTMLButtonElement>('[data-vm-bones-tab]');
+  const boneAside = $('[data-vm-bones]'), boneTree = $('[data-vm-tree]'), boneQ = $<HTMLInputElement>('[data-vm-bones-q]'), boneTab = $<HTMLButtonElement>('[data-vm-bones-tab]'), nonDef = $<HTMLButtonElement>('[data-vm-nondef]');
+  function syncNonDef() { const n = rig?.nonDeformCount() ?? 0; nonDef.hidden = !n; nonDef.setAttribute('aria-pressed', String(!!rig?.nonDeformShown())); nonDef.dataset.n = String(n); }
+  nonDef.addEventListener('click', () => { if (!rig) return; rig.setNonDeformVisible(!rig.nonDeformShown()); syncNonDef(); renderTree(); });
   const folded = new Set<string>();
   const setBones = (open: boolean) => { boneAside.classList.toggle('is-open', open); boneTab.setAttribute('aria-expanded', String(open)); boneTab.classList.toggle('is-open', open); };
   boneTab.addEventListener('click', () => setBones(!boneAside.classList.contains('is-open')));
@@ -75,11 +77,13 @@ function init(page: HTMLElement) {
     return li;
   }
   const IK_NAME = /(^|[_.\s-])ik([_.\s-]|$)/i;
+  /** Clicking a hidden bone in the list shows it first, so the gizmo has something to sit on. */
+  function pick(b: Bone) { if (rig && !rig.isBoneVisible(b)) rig.setBoneVisible(b, true); if (rig && !rig.isVisibleCollection(rig.collectionOf(b))) rig.setCollectionVisible(rig.collectionOf(b), true); rig?.select(b.name); renderTree(); }
   function renderTree() {
     if (!rig) return; const r = rig; const q = boneQ.value.trim().toLowerCase(); const rows: HTMLElement[] = []; const sel = r.selectedName();
     const cols = r.collections();
     if (q) {
-      for (const { bones } of cols) for (const b of bones) if (b.name.toLowerCase().includes(q)) rows.push(makeRow({ key: b.name, kind: 'bone', depth: 0, label: b.name, bone: b.name, selected: sel === b.name, onClick: () => r.select(b.name), tag: IK_NAME.test(b.name) ? 'IK' : undefined }));
+      for (const { bones } of cols) for (const b of bones) if (b.name.toLowerCase().includes(q)) rows.push(makeRow({ key: b.name, kind: 'bone', depth: 0, label: b.name, bone: b.name, selected: sel === b.name, onClick: () => pick(b), dim: !r.isBoneVisible(b), eye: { on: r.isBoneVisible(b), toggle: () => { r.setBoneVisible(b, !r.isBoneVisible(b)); renderTree(); } }, tag: IK_NAME.test(b.name) ? 'IK' : undefined }));
     } else {
       const total = cols.reduce((n, c) => n + c.bones.length, 0);
       rows.push(makeRow({ key: 'arm', kind: 'arm', depth: 0, label: `${t('Armature', 'Armature')} · ${rigKind.textContent ?? ''}`, badge: total, open: !folded.has('arm'), onOpen: () => { folded.has('arm') ? folded.delete('arm') : folded.add('arm'); renderTree(); }, onClick: () => { folded.has('arm') ? folded.delete('arm') : folded.add('arm'); renderTree(); } }));
@@ -92,8 +96,8 @@ function init(page: HTMLElement) {
         const count = (b: Bone): number => kidsOf(b).reduce((n, c) => n + 1 + count(c), 0);
         const walk = (b: Bone, depth: number) => {
           const kids = kidsOf(b), isOpen = !folded.has(b.name);
-          rows.push(makeRow({ key: b.name, kind: 'bone', depth, label: b.name, bone: b.name, selected: sel === b.name, dim: !vis, badge: kids.length && !isOpen ? count(b) : undefined, open: kids.length ? isOpen : null,
-            onOpen: () => { folded.has(b.name) ? folded.delete(b.name) : folded.add(b.name); renderTree(); }, onClick: () => r.select(b.name), tag: IK_NAME.test(b.name) ? 'IK' : undefined }));
+          rows.push(makeRow({ key: b.name, kind: 'bone', depth, label: b.name, bone: b.name, selected: sel === b.name, dim: !vis || !r.isBoneVisible(b), eye: { on: r.isBoneVisible(b), toggle: () => { r.setBoneVisible(b, !r.isBoneVisible(b)); renderTree(); } }, badge: kids.length && !isOpen ? count(b) : undefined, open: kids.length ? isOpen : null,
+            onOpen: () => { folded.has(b.name) ? folded.delete(b.name) : folded.add(b.name); renderTree(); }, onClick: () => pick(b), tag: IK_NAME.test(b.name) ? 'IK' : undefined }));
           if (isOpen) kids.forEach((k) => walk(k, depth + 1));
         };
         bones.filter((b) => !b.parent || !set.has(b.parent)).forEach((b) => walk(b, 2));
@@ -152,7 +156,7 @@ function init(page: HTMLElement) {
     rig.onSelect = (name) => { revealBone(name); };
     // outliner: start with the deep branches (fingers, twists) folded, like a tidy Blender outliner
     folded.clear(); for (const c of rig.collections()) { if (c.bones.length > 30) folded.add(`col:${c.id}`); for (const b of c.bones) if (b.children.some((k) => (k as Bone).isBone) && b.parent && (b.parent as Bone).isBone) folded.add(b.name); }
-    boneQ.value = ''; renderTree(); boneTab.hidden = false; setBones(innerWidth >= 900);
+    boneQ.value = ''; syncNonDef(); renderTree(); boneTab.hidden = false; setBones(innerWidth >= 900);
     rigBox.hidden = false; setPressed('rig', true);
   }
   $('[data-vm-rig-reset]').addEventListener('click', () => rig?.resetPose());

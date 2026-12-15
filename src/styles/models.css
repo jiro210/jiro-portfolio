@@ -267,3 +267,8 @@ html[data-quality="hd"] .vm-panel, html[data-quality="hd"] .vm-panel * { animati
 .vm-modes.is-open .vm-modes__opts { max-width: min(560px, calc(100vw - 190px)); opacity: 1; margin-left: 6px; overflow-x: auto; scrollbar-width: none; }
 .vm-modes__opts button[aria-pressed="true"] { color: #04141a; background: #7fe7ff; }
 @media (prefers-reduced-motion: reduce) { .vm-modes__opts, .vm-modes__lead .vm-chev { transition: none; } }
+
+/* Non-deform bones toggle (header of the bone list) */
+.vm-nondef { width: 32px; height: 32px; flex: none; }
+.vm-nondef[hidden] { display: none; }
+.vm-nondef[aria-pressed="true"] { color: #08121a; background: var(--ux-accent, #7de8ff); }

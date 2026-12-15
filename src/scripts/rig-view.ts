@@ -81,6 +81,8 @@ export class RigView {
   private constraints: Constraint[] = [];
   private nextId = 1;
   private hidden = new Set<string>();
+  private hiddenBones = new Set<THREE.Bone>();
+  private deform: Set<THREE.Bone> | null = null;
   private custom = new Map<string, Set<THREE.Bone>>();
   private mode: 'rotate' | 'translate' = 'rotate';
   private on = false;
@@ -147,6 +149,8 @@ export class RigView {
     // (not the current animation frame), so what you see here is exactly the rig that was exported.
     if (this.kind === 'reference') for (const b of this.bones) this.rest.set(b, { p: b.position.clone(), q: b.quaternion.clone(), s: b.scale.clone() });
     else { this.v.applyRestPose(); for (const [b, r] of this.v.restPose()) this.rest.set(b, r); }
+    this.deform = this.kind === 'reference' ? null : this.findDeform(); this.hiddenBones.clear();
+    if (this.deform) for (const b of this.bones) if (!this.deform.has(b)) this.hiddenBones.add(b);   // helpers/controls/IK are hidden by default
     const size = this.v.bounds().getSize(new THREE.Vector3()); const extent = Math.max(size.x, size.y, size.z) || 1;
 
     const lineGeo = new THREE.BufferGeometry(); const pointGeo = new THREE.BufferGeometry();
@@ -200,7 +204,23 @@ export class RigView {
     const order = (id: string) => { const [g, s] = id.split(':'); const gi = GROUPS.indexOf(g as BoneGroup); return gi < 0 ? 100 : gi * 3 + (s === 'l' ? 1 : s === 'r' ? 2 : 0); };
     return [...map].map(([id, bones]) => ({ id, bones })).sort((a, b) => order(a.id) - order(b.id));
   }
-  private selectedHidden() { const s = this.selected as THREE.Bone | null; return !!s && !!s.isBone && this.hidden.has(this.collectionOf(s)); }
+  private selectedHidden() { const s = this.selected as THREE.Bone | null; return !!s && !!s.isBone && !this.visible(s); }
+  /** Bones that actually carry skin weights (Blender "Deform"); null when the rig has no skinned mesh (reference rig). */
+  private findDeform(): Set<THREE.Bone> | null {
+    const out = new Set<THREE.Bone>();
+    for (const m of this.v.skinned()) {
+      const g = m.geometry, si = g.getAttribute('skinIndex'), sw = g.getAttribute('skinWeight'), bs = m.skeleton?.bones; if (!si || !sw || !bs) continue;
+      for (let i = 0; i < si.count; i++) for (let k = 0; k < 4; k++) if (sw.getComponent(i, k) > 0.001) { const b = bs[si.getComponent(i, k)]; if (b) out.add(b); }
+    }
+    return out.size >= 3 && out.size < this.bones.length ? out : null;
+  }
+  isDeform(b: THREE.Bone) { return !this.deform || this.deform.has(b); }
+  nonDeformCount() { return this.deform ? this.bones.length - this.deform.size : 0; }
+  isBoneVisible(b: THREE.Bone) { return !this.hiddenBones.has(b); }
+  setBoneVisible(b: THREE.Bone, on: boolean) { if (on) this.hiddenBones.delete(b); else this.hiddenBones.add(b); if (this.selectedHidden()) this.select(null); this.v.invalidate(); }
+  /** Show / hide every bone that is not a deform bone (helpers, controls, IK, pole targets…). */
+  setNonDeformVisible(on: boolean) { for (const b of this.bones) if (!this.isDeform(b)) { if (on) this.hiddenBones.delete(b); else this.hiddenBones.add(b); } if (this.selectedHidden()) this.select(null); this.v.invalidate(); }
+  nonDeformShown() { return this.bones.some((b) => !this.isDeform(b) && !this.hiddenBones.has(b)); }
   setCollectionVisible(id: string, visible: boolean) {
     if (visible) this.hidden.delete(id); else this.hidden.add(id);
     if (this.selectedHidden()) this.select(null);
@@ -314,7 +334,7 @@ export class RigView {
     this.bones = [...byName.values()];
   }
 
-  private visible(b: THREE.Bone) { return !this.hidden.has(this.collectionOf(b)); }
+  private visible(b: THREE.Bone) { return !this.hiddenBones.has(b) && !this.hidden.has(this.collectionOf(b)); }
 
   /** Rebuilds the bone buffers from the current pose (cheap: a couple of hundred bones). */
   private refresh() {

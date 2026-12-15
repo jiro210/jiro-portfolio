@@ -79,7 +79,7 @@ const t = (en: string, vi: string) => (locale === 'vi' ? vi : en);
             <button type="button" data-tool="anim" aria-pressed="false" title={t('Play animation', 'Chạy animation')} hidden>▶</button>
           </div>
           <aside class="vm-bones" data-vm-bones aria-label={t('Bones', 'Bone')}>
-            <header><b>{t('Bones', 'Bone')}</b><input type="search" data-vm-bones-q placeholder={t('Find…', 'Tìm…')} aria-label={t('Find bone', 'Tìm bone')} /></header>
+            <header><b>{t('Bones', 'Bone')}</b><button type="button" class="vm-ico vm-nondef" data-vm-nondef hidden aria-pressed="false" aria-label={t('Show non-deform bones', 'Hiện bone không deform')} title={t('Show non-deform bones (controls, IK, helpers)', 'Hiện bone không deform (control, IK, phụ trợ)')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/><circle cx="12" cy="12" r="3"/></svg></button><input type="search" data-vm-bones-q placeholder={t('Find…', 'Tìm…')} aria-label={t('Find bone', 'Tìm bone')} /></header>
             <ul class="vm-tree" role="tree" data-vm-tree></ul>
           </aside>
           <button type="button" class="vm-bones-tab" data-vm-bones-tab hidden aria-expanded="false" aria-label={t('Bones panel', 'Bảng bone')} title={t('Bones panel', 'Bảng bone')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h6M8 12h6M12 19h8M4 5v7h4M8 12v7h4"/></svg></button>
