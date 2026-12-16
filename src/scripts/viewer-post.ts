@@ -20,7 +20,7 @@ export const LOOK_OFF: Look = { on: false, tone: 'aces', exposure: 1, bloom: 0, 
 export const LOOKS: Record<string, Look> = {
   off: LOOK_OFF,
   cinematic: { on: true, tone: 'aces', exposure: 1, bloom: 0.35, vignette: 0.35, aberration: 0.15, grain: 0.05, ao: false, lumen: false },
-  lumen: { on: true, tone: 'aces', exposure: 1.05, bloom: 0.3, vignette: 0.3, aberration: 0.1, grain: 0.04, ao: false, lumen: true },
+  lumen: { on: true, tone: 'aces', exposure: 0.95, bloom: 0.15, vignette: 0.3, aberration: 0.1, grain: 0.04, ao: false, lumen: true },
 };
 
 const TONE: Record<ToneName, THREE.ToneMapping> = {
@@ -58,7 +58,7 @@ export class ViewerPost {
     this.composer.addPass(new RenderPass(scene, camera));
     this.ao = new GTAOPass(scene, camera, w, h); this.ao.enabled = false;
     this.composer.addPass(this.ao);
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0, 0.6, 0.85);
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0, 0.4, 1.1);
     this.composer.addPass(this.bloom);
     this.output = new OutputPass();
     this.composer.addPass(this.output);

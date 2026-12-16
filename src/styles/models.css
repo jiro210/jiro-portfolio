@@ -284,6 +284,7 @@ html[data-quality="hd"] .vm-panel, html[data-quality="hd"] .vm-panel * { animati
 /* PC: the shading modes are listed straight away, wrapping if the stage is narrow */
 @media (min-width: 901px) {
   .vm-modes { max-width: calc(100% - 90px); }
+  .vm-pop.vm-fx { max-height: 48%; }
   .vm-modes__lead { flex: none; white-space: nowrap; }
   .vm-stage:has(.vm-bones.is-open) .vm-modes { max-width: calc(100% - min(270px, 74%) - 130px); }
   .vm-modes.is-open .vm-modes__opts { flex-wrap: wrap; min-width: 0; }

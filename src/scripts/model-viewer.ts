@@ -209,8 +209,8 @@ export class ModelViewer {
     this.post.apply({ ...look, ao: look.ao && !mobile });
     if (!this.post.active) { this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.renderer.toneMappingExposure = 0.9; }
     // Lumen-style: soft sky/ground bounce light, stronger image-based light and soft shadows from the key light
-    this.bounce.intensity = look.lumen ? 0.7 : 0;
-    this.scene.environmentIntensity = look.lumen ? 0.85 : 0.5;
+    this.bounce.intensity = look.lumen ? 0.45 : 0;
+    this.scene.environmentIntensity = look.lumen ? 0.6 : 0.5;
     this.key.castShadow = look.lumen && this.shadowsOk;
     if (look.lumen && this.shadowsOk) this.fitShadow(mobile ? 1024 : 2048); else this.floor && (this.floor.visible = false);
     this.applyBackground();

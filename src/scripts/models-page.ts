@@ -250,7 +250,7 @@ function init(page: HTMLElement) {
       if (my !== token) return;
       viewer?.dispose(); host.replaceChildren();
       const qm = quality().model;
-      viewer = new mod.ModelViewer(host, qm.fx ? {} : { dpr: qm.dpr, antialias: qm.antialias, shadows: qm.shadows });
+      viewer = new mod.ModelViewer(host, qm.fx ? {} : { dpr: qm.dpr, antialias: qm.antialias, shadows: qm.shadows || wide.matches });   // shadows only render once Lumen-style is switched on
       { const bg = savedBg(); if (bg) { viewer.setBackground(bg); bgInput.value = bg; } }
       stats = await viewer.load(source, (f) => { bar.style.width = `${Math.round(f * 100)}%`; if (f >= 1) loadingText.textContent = t('Preparing…', 'Đang xử lý…'); });
       if (my !== token) return;
@@ -360,7 +360,7 @@ function init(page: HTMLElement) {
   modesLead.addEventListener('click', () => openModes(!modesBox.classList.contains('is-open')));
   modal.querySelectorAll<HTMLElement>('[data-mode]').forEach((b) => b.addEventListener('click', () => { setMode(b.dataset.mode as ViewMode); openModes(wide.matches); }));
   channelSel.addEventListener('change', () => viewer?.setChannel(channelSel.value as Channel));
-  if (!quality().model.fx) $('[data-tool="fx"]').hidden = true;   // HD: no post-processing look
+  if (!quality().model.fx && !wide.matches) $('[data-tool="fx"]').hidden = true;   // HD on phones: no post-processing; a PC keeps the Render panel
   modal.querySelectorAll<HTMLElement>('[data-tool]').forEach((b) => b.addEventListener('click', () => {
     if (!viewer) return; const tool = b.dataset.tool, on = b.getAttribute('aria-pressed') !== 'true';
     if (tool === 'rig') { void toggleRig(on); return; }
