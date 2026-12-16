@@ -32,9 +32,11 @@ export function cycleQuality() {
   try { localStorage.setItem(KEY, current); } catch { /* optional */ }
   location.reload();
 }
+// The button always reads "Full": lit like the Effects button = Full quality, dim = HD (lightest).
 document.querySelectorAll<HTMLButtonElement>('[data-quality-toggle]').forEach((b) => {
-  const label = PROFILES[current].label;
-  b.textContent = label; b.dataset.mode = current;
-  b.setAttribute('aria-label', `Display quality: ${label}. Click to switch HD / Full.`);
+  const full = current === 'full';
+  b.textContent = 'Full'; b.dataset.mode = current;
+  b.setAttribute('aria-pressed', String(full));
+  b.setAttribute('aria-label', full ? 'Full quality is on. Click to switch to HD (lightest).' : 'HD (lightest) is on. Click to switch to Full quality.');
   b.addEventListener('click', cycleQuality);
 });

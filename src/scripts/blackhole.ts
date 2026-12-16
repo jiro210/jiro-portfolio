@@ -205,7 +205,7 @@ export function mountBlackHole(canvas: HTMLCanvasElement) {
     }
     if (!particlesOff) drawParticles(dt, pulse);
     if (reduced) clock.sleep();   // one still frame is enough
-  }, () => (perfLevel() >= 1 ? 50 : 30), false);
+  }, () => (perfLevel() >= 1 || quality().id === 'hd' ? 66 : 30), false);
   const kick = () => { if (visible && !document.hidden) { lastFrame = 0; clock.wake(); } };
   const resize = () => {
     const bounds = canvas.getBoundingClientRect();
