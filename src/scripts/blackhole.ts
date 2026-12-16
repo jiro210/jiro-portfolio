@@ -4,6 +4,7 @@ import { flareGravityWell, gravityFlare, setGravityWell } from './gravity-well';
 import { isCosmicMotionReduced, onCosmicMotionChange } from './cosmic-motion';
 import { quality } from './quality';
 import { subscribe } from './clock';
+import { warpLevel } from './warp-state';
 
 const VERT = 'attribute vec2 a; void main(){ gl_Position = vec4(a, 0.0, 1.0); }';
 const FRAG = /* glsl */ `
@@ -12,7 +13,7 @@ precision highp float;
 #else
 precision mediump float;
 #endif
-uniform vec2 uRes; uniform vec2 uHC; uniform vec2 uMouse; uniform float uR0; uniform float uTime; uniform float uHover; uniform float uPulse; uniform float uIris;
+uniform vec2 uRes; uniform vec2 uHC; uniform vec2 uMouse; uniform float uR0; uniform float uTime; uniform float uHover; uniform float uPulse; uniform float uIris; uniform float uWarp;
 float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 4093.472); }
 float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
@@ -66,6 +67,10 @@ void main(){
   float veil = smoothstep(1.0, 1.18, r) * exp(-max(r - 1.15, 0.0) * 0.88);
   col += mix(ind, mag, 0.42) * veil * strands * (0.10 + 0.40 * sw);
   col *= 1.0 + 0.32 * uHover;
+  // Hold to warp: a hotter horizon and thicker streams being dragged inward.
+  float inflow = pow(0.5 + 0.5 * sin(ang * 9.0 - 22.0 * log(max(r, 0.5)) - uTime * 3.0 + sw * 3.0), 3.0);
+  col += uWarp * (mix(ind, mag, 0.6) * veil * inflow * 0.75 + mix(mag, white, 0.55) * exp(-abs(r - 1.06) * 7.0) * 0.45);
+  col *= 1.0 + 0.3 * uWarp;
   col += mix(mag, white, 0.45) * exp(-abs(r - 1.12) * 6.2) * uPulse * 0.58;
   vec2 uv = gl_FragCoord.xy / uRes;
   col *= smoothstep(0.0, 0.18, uv.x) * (1.0 - smoothstep(0.82, 1.0, uv.x)) * smoothstep(0.0, 0.30, uv.y);
@@ -111,6 +116,7 @@ export function mountBlackHole(canvas: HTMLCanvasElement) {
   const resolution = uniform('uRes'), center = uniform('uHC'), pointer = uniform('uMouse');
   const irisUniform = uniform('uIris');
   const radiusUniform = uniform('uR0'), timeUniform = uniform('uTime'), hoverUniform = uniform('uHover'), pulseUniform = uniform('uPulse');
+  const warpUniform = uniform('uWarp');
   let dpr = 1, width = 1, height = 1, radius = 100;
   let left = 0, top = 0;
   let mouseX = -1000, mouseY = -1000, hover = 0, overChrome = false;
@@ -119,7 +125,7 @@ export function mountBlackHole(canvas: HTMLCanvasElement) {
   let home = onHome();
   const viewing = () => document.documentElement.classList.contains('wc-open');
   let touchUntil = 0;
-  let visible = true, elapsed = 0, lastFrame = 0;
+  let visible = true, elapsed = 0, lastFrame = 0, warpK = 0;
   const colors = ['#b9eaff', '#ba96ff', '#f9c2ff', '#ffdaca'];
   const glows = colors.map((color) => {
     const sprite = document.createElement('canvas');
@@ -153,15 +159,15 @@ export function mountBlackHole(canvas: HTMLCanvasElement) {
     if (isCosmicMotionReduced()) return;
     ctx.lineCap = 'round';
     for (const p of particles) {
-      p.phase = (p.phase + dt * p.speed * (1 + hover * .8 + pulse * .65)) % 1;
+      p.phase = (p.phase + dt * p.speed * (1 + hover * .8 + pulse * .65 + warpK * 4)) % 1;
       const life = p.phase;
       const fade = Math.min(1, life * 4.7, (1 - life) * 9);
       const opacity = fade * p.brightness;
-      const [x, y] = point(p, life), [px, py] = point(p, Math.max(0, life - .01 - life * .023));
+      const [x, y] = point(p, life), [px, py] = point(p, Math.max(0, life - (.01 + life * .023) * (1 + warpK * 3)));
       if (y < -15 || x < -15 || x > width + 15 || y > height + 15) continue;
       ctx.strokeStyle = colors[p.tone];
       ctx.globalAlpha = opacity * .55;
-      ctx.lineWidth = p.size * (2.8 - life);
+      ctx.lineWidth = p.size * (2.8 - life) * (1 + warpK * .5);
       ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(x, y); ctx.stroke();
       ctx.globalAlpha = opacity * .88;
       const glow = 1.2 + p.size * (2.1 + life);
@@ -174,7 +180,8 @@ export function mountBlackHole(canvas: HTMLCanvasElement) {
     if (!visible || document.hidden) { clock.sleep(); return; }
     const reduced = isCosmicMotionReduced();
     const dt = lastFrame ? Math.min(.05, (now - lastFrame) / 1000) : 0;
-    elapsed += dt;
+    warpK = reduced ? 0 : warpLevel();
+    elapsed += dt * (1 + warpK * 3);   // the whole disk turns faster while warping
     lastFrame = now;
     if (touchUntil && now >= touchUntil) {
       mouseX = mouseY = -1000;
@@ -192,6 +199,7 @@ export function mountBlackHole(canvas: HTMLCanvasElement) {
       gl.uniform1f(irisUniform, new URLSearchParams(window.location.search).get('stage') === '1' ? 1 : 0);
       gl.uniform1f(hoverUniform, hover);
       gl.uniform1f(pulseUniform, pulse);
+      gl.uniform1f(warpUniform, warpK);
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }

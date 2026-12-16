@@ -1,5 +1,6 @@
 import type * as Three from 'three';
 import { gravityFlare, readGravityWell } from './gravity-well';
+import { warpLevel } from './warp-state';
 
 /** Screen-space lens on the starfield only. The interface and native hit areas stay fixed. */
 export function createGravityLens(THREE: typeof Three) {
@@ -60,7 +61,7 @@ export function createGravityLens(THREE: typeof Three) {
       uniforms.center.value.set(well.x, uniforms.viewport.value.y - well.y);
       uniforms.radius.value = well.radius;
       uniforms.time.value = time;
-      uniforms.pulse.value = gravityFlare(now);
+      uniforms.pulse.value = gravityFlare(now) + warpLevel() * 1.8;   // warping bends the sky harder
       renderer.setRenderTarget(buffer);
       return true;
     },

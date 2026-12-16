@@ -5,6 +5,7 @@
  * from one page to the next feels like the camera swinging toward another world.
  */
 import type * as T from 'three';
+import { warpLevel } from './warp-state';
 import { bodyIds, limitPlanetRadii, planFlyby, planPlanetArcs, type BodyId, type Layout } from './planet-paths';
 
 /** x, y in screen units (-1..1, y up), r = radius as a fraction of the viewport height. */
@@ -213,6 +214,7 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
   bodies.earth.group.renderOrder = 0;
   bodies.earth.rot = earthStart;
   let cloudDrift = .015;
+  let warpSpin = 0;   // extra turns of the Earth while warping; it finishes the last turn so the same face comes back
 
   // Distant worlds cross the edge of the frame independently of chapter navigation.
   const passages = weak ? [
@@ -286,6 +288,12 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
     }
     limitPlanetRadii(layout);
     currentPositions = layout;
+    const warp = reduced ? 0 : warpLevel();
+    if (warp > .03) warpSpin += dt * warp * .14;
+    else if (warpSpin) {
+      const rest = Math.ceil(warpSpin) - warpSpin;
+      warpSpin = reduced || rest < .002 ? 0 : warpSpin + rest * (1 - Math.exp(-dt * 1.6));
+    }
     for (const id of bodyIds) {
       const b = bodies[id], s = layout[id];
       if (b.momentum) {
@@ -294,7 +302,7 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
         if (Math.abs(b.momentum) < .015) b.momentum = 0;
       }
       b.rot = wrapTurn(b.rot + (reduced ? 0 : dt * b.speed));
-      b.mat.uniforms.uRot.value = b.rot;
+      b.mat.uniforms.uRot.value = id === 'earth' ? wrapTurn(b.rot + warpSpin) : b.rot;
       const exposure = THREE.MathUtils.lerp(1.06, .22, s.depth);
       for (const mesh of b.group.children as T.Mesh<T.BufferGeometry, T.ShaderMaterial>[]) {
         mesh.material.uniforms.uExposure.value = exposure;
@@ -303,7 +311,7 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
       b.group.scale.setScalar(Math.max(.0001, s.radius));
       b.group.visible = s.radius > .004;
     }
-    earthMat.uniforms.uCloudRot.value = wrapTurn(bodies.earth.rot + cloudDrift);
+    earthMat.uniforms.uCloudRot.value = wrapTurn(bodies.earth.rot + warpSpin + cloudDrift);
     for (const { path, material, mesh, arc } of visitors) {
       const age = t - path.start - (transfer ? duration : 0);
       const phase = (age % path.period) / path.duration;

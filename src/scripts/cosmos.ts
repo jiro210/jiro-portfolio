@@ -18,6 +18,7 @@ import { createGravityLens } from './gravity-lens';
 import { isCosmicMotionReduced } from './cosmic-motion';
 import { quality } from './quality';
 import { subscribe } from './clock';
+import { warpLevel } from './warp-state';
 
 export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void> {
   let reduced = isCosmicMotionReduced();
@@ -444,7 +445,7 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
     ? bindPlanetDrag(solar) : undefined;
 
   /* ── 4b. Far-away rocks drifting across the sky at random (slow, dim, tumbling) ── */
-  type Rock = { mesh: import('three').Mesh; on: boolean; t: number; dur: number; from: import('three').Vector3; to: import('three').Vector3; axis: import('three').Vector3; spin: number };
+  type Rock = { mesh: import('three').Mesh; on: boolean; t: number; dur: number; from: import('three').Vector3; to: import('three').Vector3; axis: import('three').Vector3; spin: number; rush?: number };
   const rocks: Rock[] = [];
   let rockWait = 1.2;
   {
@@ -511,6 +512,7 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
     r.spin = rnd(0.06, 0.3);
     r.dur = rnd(19, 33);
     r.t = 0;
+    r.rush = 0;
     r.mesh.scale.setScalar(rnd(.8, 2.5) * (d / 90));
     r.mesh.position.copy(r.from);
     r.mesh.visible = true;
@@ -530,9 +532,41 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
       const k = r.t / r.dur;
       if (k >= 1) { r.on = false; r.mesh.visible = false; continue; }
       r.mesh.position.lerpVectors(r.from, r.to, k);
+      // while warping, the drifting rocks are swept back toward the viewer too
+      r.rush = (r.rush ?? 0) + dt * warpLevel() * 45;
+      r.mesh.position.z += r.rush;
+      if (r.mesh.position.z > 9) { r.on = false; r.mesh.visible = false; continue; }
       r.mesh.rotateOnAxis(r.axis, dt * r.spin);
     }
   };
+  /* ── 4c. Warp meteors: they come out of the far distance and rush past the viewer, so it feels like flying forward ── */
+  const warpRockMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, emissive: '#2a2438', transparent: true, opacity: 0 });
+  const warpRocks = Array.from({ length: weak || Q.particles < .5 ? 14 : 34 }, (_, i) => {
+    const mesh = new THREE.Mesh(rocks[i % rocks.length].mesh.geometry, warpRockMat);
+    mesh.visible = false;
+    scene.add(mesh);
+    return { mesh, pace: rnd(.7, 1.4), size: rnd(.25, .95), spin: rnd(.6, 2.4), live: false };
+  });
+  const placeWarpRock = (r: (typeof warpRocks)[number], z: number) => {
+    // a ring around the line of flight: nothing comes straight at the face, perspective sweeps each one outward
+    const a = rnd(0, Math.PI * 2), d = rnd(3, 14);
+    r.mesh.position.set(Math.cos(a) * d * Math.max(1, camera.aspect), Math.sin(a) * d, z);
+    r.live = true;
+  };
+  const stepWarpRocks = (dt: number, warp: number) => {
+    warpRockMat.opacity = Math.min(1, warp * 1.6);
+    for (const r of warpRocks) {
+      if (warp < .02) { r.mesh.visible = r.live = false; continue; }
+      if (!r.live) placeWarpRock(r, rnd(-90, -10));
+      r.mesh.position.z += dt * (8 + 52 * warp) * r.pace;
+      if (r.mesh.position.z > 9) placeWarpRock(r, rnd(-95, -70));
+      r.mesh.visible = true;
+      r.mesh.scale.setScalar(r.size * Math.min(1, (r.mesh.position.z + 96) / 30));   // grows in, never pops
+      r.mesh.rotation.x += dt * r.spin;
+      r.mesh.rotation.y += dt * r.spin * .6;
+    }
+  };
+
   /* ── 5. Comets: a bright head that flies in from outside the frame, slows toward the middle, dims and vanishes.
         The tail is a real particle trail: dust is shed from the head, keeps a little of its momentum, drifts,
         spreads into a haze and fades — so it keeps moving after the head slows down. All timings come from the
@@ -727,7 +761,7 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
   let activeTime = 0;
   let acc = 0;
   // Paced by the shared clock (the same one that drives the black hole), so sky and hole always share a frame.
-  const interval = () => isCosmicMotionReduced() ? 128 : perfLevel() >= 2 ? 56 : weak ? 39 : 32;
+  const interval = () => isCosmicMotionReduced() ? 128 : perfLevel() >= 2 ? 56 : warpLevel() > .02 && perfLevel() === 0 ? 16 : weak ? 39 : 32;   // smoother while rushing
   const frame = (now: number, since: number) => {
     const dt = Math.min(since / 1000, .05);
     const oldReduction = reduced;
@@ -746,7 +780,8 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
     const mag = Math.abs(energy);
     pull += (mag - pull) * Math.min(1, dt * 3);
     // Resting: no travel at all (particles only wander). Scrolling: they are pulled away into the distance.
-    flow += reduced ? 0 : dt * energy * 9;
+    const warp = reduced ? 0 : warpLevel();
+    flow += reduced ? 0 : dt * (energy * 9 - warp * 42);   // negative flow: the stars come toward the viewer
     const speed = reduced ? 0 : 0.35 + mag * 3.2;
 
     for (const m of mats) {
@@ -757,6 +792,7 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
 
     stepComets(dt, t);
     stepRocks(dt);
+    stepWarpRocks(dt, warp);
 
     for (const p of planets) {
       const base = p.holder.userData.base as [number, number] | undefined;

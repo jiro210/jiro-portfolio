@@ -1,6 +1,8 @@
 /* Hold-to-warp starfield after Lucian UX/UI Prompt #330 (MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#330).
    Hold the "Hold to warp" button (or Space/Enter on it): stars fly out of the centre, speed builds, they stretch into blue streaks.
    Let go and they ease back and fade. The cursor steers while warping. Draws only while active, so it costs nothing at rest. */
+import { setWarpLevel } from './warp-state';
+
 const btn = document.querySelector<HTMLButtonElement>('[data-warp]');
 const rm = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -11,13 +13,17 @@ if (btn && !document.documentElement.classList.contains('is-editing')) {
   const anchor = document.querySelector('[data-cosmos]');
   if (anchor) anchor.after(cv); else document.body.prepend(cv);
   const cx = cv.getContext('2d')!;
+  const edge = document.createElement('div');   // darkens the rim of the screen while warping
+  edge.className = 'warp-vignette';
+  edge.setAttribute('aria-hidden', 'true');
+  cv.after(edge);
 
   const N = document.documentElement.dataset.quality === 'hd' ? 90 : innerWidth < 700 ? 160 : 260;
   const CRUISE = 0.22, WARP = 3.2;
   type Star = { x: number; y: number; z: number; pz: number; c: number };
   const spawn = (s: Partial<Star>, far: boolean) => Object.assign(s, { x: (Math.random() - 0.5) * 2, y: (Math.random() - 0.5) * 2, z: far ? 1 : 0.05 + Math.random() * 0.95, pz: 1, c: Math.random() }) as Star;
   const stars: Star[] = Array.from({ length: N }, () => spawn({}, false));
-  let W = 0, H = 0, v = CRUISE, target = CRUISE, warp = false, raf = 0, last = 0, fade = 0;
+  let W = 0, H = 0, v = CRUISE, target = CRUISE, warp = false, raf = 0, last = 0, fade = 0, level = 0;
   let aim = { x: 0, y: 0 }, steer = { x: 0, y: 0 };
 
   function size() {
@@ -52,6 +58,9 @@ if (btn && !document.documentElement.classList.contains('is-editing')) {
     }
   }
 
+  // The sky, planets and black hole follow this level; the rim shade follows it too.
+  const apply = (k: number) => { setWarpLevel(k); edge.style.opacity = k.toFixed(3); };
+
   function frame(now: number) {
     raf = 0;
     const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now;
@@ -59,10 +68,12 @@ if (btn && !document.documentElement.classList.contains('is-editing')) {
     steer.x += (aim.x - steer.x) * (1 - Math.pow(0.05, dt));
     steer.y += (aim.y - steer.y) * (1 - Math.pow(0.05, dt));
     fade += ((warp ? 1 : 0) - fade) * (1 - Math.pow(warp ? 0.02 : 0.03, dt));
+    level += ((warp ? 1 : 0) - level) * (1 - Math.pow(warp ? 0.12 : 0.08, dt));
     cv.style.opacity = fade.toFixed(3);
+    apply(level);
     draw(dt);
-    if (warp || fade > 0.01 || v > CRUISE + 0.02) raf = requestAnimationFrame(frame);
-    else { cx.clearRect(0, 0, W, H); cv.style.opacity = '0'; }
+    if (warp || fade > 0.01 || level > 0.01 || v > CRUISE + 0.02) raf = requestAnimationFrame(frame);
+    else { cx.clearRect(0, 0, W, H); cv.style.opacity = '0'; level = 0; apply(0); }
   }
   const kick = () => { if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); } };
 
@@ -72,7 +83,7 @@ if (btn && !document.documentElement.classList.contains('is-editing')) {
     btn!.classList.toggle('is-warp', on);
     btn!.setAttribute('aria-pressed', String(on));
     document.documentElement.classList.toggle('is-warping', on);
-    if (rm.matches) { cv.style.opacity = on ? '0.55' : '0'; v = on ? 1 : CRUISE; if (on) { cx.clearRect(0, 0, W, H); draw(0.016); } return; }
+    if (rm.matches) { cv.style.opacity = on ? '0.55' : '0'; edge.style.opacity = on ? '1' : '0'; v = on ? 1 : CRUISE; if (on) { cx.clearRect(0, 0, W, H); draw(0.016); } return; }
     kick();
   }
 
