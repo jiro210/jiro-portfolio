@@ -66,13 +66,17 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
   const loader = new THREE.TextureLoader();
   const seg = weak ? 48 : 96;
 
-  const tex = (file: string, mipmaps = false, loaded?: () => void) => {
-    const t = loader.load(base + file, loaded);
+  // Textures are fetched only when their planet first shows (or, for the others, once the browser is idle): the first paint no longer waits for ~1 MB of images.
+  const pending: Record<string, (() => void)[]> = { earth: [], moon: [], jupiter: [] };
+  const ensure = (id: string) => { const q = pending[id]; if (!q?.length) return; pending[id] = []; q.forEach((go) => go()); };
+  const tex = (owner: 'earth' | 'moon' | 'jupiter', file: string, mipmaps = false, loaded?: () => void) => {
+    const t = new THREE.Texture();
     t.colorSpace = THREE.NoColorSpace;            // the shaders work directly in display space
     t.minFilter = mipmaps ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter;
     t.magFilter = THREE.LinearFilter;
     t.generateMipmaps = mipmaps;
     t.wrapS = THREE.RepeatWrapping;
+    pending[owner].push(() => loader.load(base + file, (src) => { t.image = src.image; t.format = src.format; t.needsUpdate = true; loaded?.(); }));
     return t;
   };
 
@@ -80,16 +84,16 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
 
   /* ── Earth ── */
   const referenceReady = { value: 0 };
-  const reference = tex('earth-reference.webp', true, () => { referenceReady.value = 1; });
+  const reference = tex('earth', 'earth-reference.webp', true, () => { referenceReady.value = 1; });
   reference.wrapS = THREE.ClampToEdgeWrapping;
   const earthMat = new THREE.ShaderMaterial({
     uniforms: {
       ...common(),
       uLight: { value: new THREE.Vector3(-.43, .84, .31).normalize() },
-      uDay: { value: tex('earth-blue-marble-2k.webp', true) },
-      uNight: { value: tex('earth-night.webp') },
-      uSpec: { value: tex('earth-spec.webp') },
-      uClouds: { value: tex('earth-clouds.webp', true) },
+      uDay: { value: tex('earth', 'earth-blue-marble-2k.webp', true) },
+      uNight: { value: tex('earth', 'earth-night.webp') },
+      uSpec: { value: tex('earth', 'earth-spec.webp') },
+      uClouds: { value: tex('earth', 'earth-clouds.webp', true) },
       uCloudRot: { value: 0 },
       uReference: { value: reference },
       uReferenceReady: referenceReady,
@@ -159,7 +163,7 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
 
   /* ── Moon: the real photo, plus fine crater noise so it stays sharp when it is large ── */
   const moonMat = new THREE.ShaderMaterial({
-    uniforms: { ...common(), uMap: { value: tex('moon.jpg') }, uTint: { value: new THREE.Vector3(1, 1, 1) } },
+    uniforms: { ...common(), uMap: { value: tex('moon', 'moon.jpg') }, uTint: { value: new THREE.Vector3(1, 1, 1) } },
     vertexShader: VERT,
     fragmentShader: /* glsl */ `
       uniform sampler2D uMap; uniform vec3 uLight; uniform vec3 uTint; uniform float uRot; uniform float uExposure; varying vec3 vP; varying vec3 vN; ${UV} ${NOISE}
@@ -181,7 +185,7 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
 
   // Cassini's cylindrical Jupiter mosaic, shaded on an oblate globe.
   const jupiterMat = new THREE.ShaderMaterial({
-    uniforms: { ...common(), uMap: { value: tex('jupiter-cassini.webp', true) } },
+    uniforms: { ...common(), uMap: { value: tex('jupiter', 'jupiter-cassini.webp', true) } },
     vertexShader: VERT,
     fragmentShader: /* glsl */ `
       uniform sampler2D uMap; uniform vec3 uLight; uniform float uRot, uExposure;
@@ -310,6 +314,7 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
       b.group.position.set(s.x, s.y, 0);
       b.group.scale.setScalar(Math.max(.0001, s.radius));
       b.group.visible = s.radius > .004;
+      if (b.group.visible && Math.abs(s.x) < aspect + s.radius && Math.abs(s.y) < 1 + s.radius) ensure(id);   // only a planet that is really on screen is worth its textures
     }
     earthMat.uniforms.uCloudRot.value = wrapTurn(bodies.earth.rot + warpSpin + cloudDrift);
     for (const { path, material, mesh, arc } of visitors) {
@@ -331,6 +336,9 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
   };
   const render = (renderer: T.WebGLRenderer) => { renderer.render(scene, cam); };
   resize(aspect);
+  // The planets that are not on this page load one by one when the browser has nothing else to do.
+  const idle = (cb: () => void) => ('requestIdleCallback' in window ? (window as any).requestIdleCallback(cb, { timeout: 4000 }) : setTimeout(cb, 1500));
+  setTimeout(() => (['earth', 'moon', 'jupiter'] as const).forEach((id, i) => idle(() => setTimeout(() => ensure(id), i * 1200))), 6000);
   return {
     render, update, resize, setScene,
     hitPlanet(x, y) {

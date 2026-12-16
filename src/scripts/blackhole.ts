@@ -215,7 +215,7 @@ export function mountBlackHole(canvas: HTMLCanvasElement) {
     radius = Math.min(134, Math.max(59, width * .113));
     setGravityWell(bounds, home && !viewing() ? radius : 0);
     canvas.style.setProperty('--horizon', radius + 'px');
-    dpr = Math.min(devicePixelRatio || 1, innerWidth < 760 ? .9 : 1.1, quality().dpr);
+    dpr = Math.min(devicePixelRatio || 1, innerWidth < 760 ? .7 : .85, quality().dpr);
     canvas.width = trails.width = Math.round(width * dpr);
     canvas.height = trails.height = Math.round(height * dpr);
     gl?.viewport(0, 0, canvas.width, canvas.height);
