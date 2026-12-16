@@ -272,3 +272,8 @@ html[data-quality="hd"] .vm-panel, html[data-quality="hd"] .vm-panel * { animati
 .vm-nondef { width: 32px; height: 32px; flex: none; }
 .vm-nondef[hidden] { display: none; }
 .vm-nondef[aria-pressed="true"] { color: #08121a; background: var(--ux-accent, #7de8ff); }
+
+/* The viewer must always sit exactly on the screen: ignore editor offsets / inherited translate, and follow the real (dynamic) viewport height */
+.vm-modal { position: fixed; inset: 0 auto auto 0; width: 100vw; height: 100vh; height: 100dvh; translate: none !important; rotate: none !important; scale: none !important; transform: none !important; grid-template-rows: minmax(0, 1fr); }
+.vm-panel { translate: none !important; max-height: 100%; }
+.vm-modal .vm-panel, .vm-modal .vm-backdrop { margin: 0; }

@@ -9,7 +9,7 @@ const SKIP = 'script, style, canvas, template, link, meta, [hidden], [aria-hidde
 /** text frames and buttons that can be moved on their own */
 const LEAF = 'h1, h2, h3, h4, h5, h6, p, blockquote, figcaption, li, dt, dd, small, .eyebrow, a.button, .button, .brand, .scene-rail, .scene-rail a, .footer-links a, .footer-project, .footer-bottom > span, .footer-wm, .footer-discipline, .character-stage__coordinate, [data-edit-leaf]';
 /** dynamic or interactive areas that are rebuilt by scripts: they have their own panels, so no per-text tagging */
-const NO_LEAF = '[data-gallery], [data-wc-card], .pricing-card, [data-skill-index], [data-vm-grid], .vm-grid, .chat, form, .u448-p, .ed-ui, .wc-lightbox, .cursor, [data-breakdown], .breakdown, .site-header';
+const NO_LEAF = '[data-gallery], [data-wc-card], .pricing-card, [data-skill-index], [data-vm-grid], .vm-grid, .chat, form, .u448-p, .ed-ui, .wc-lightbox, .vm-modal, .cursor, [data-breakdown], .breakdown, .site-header';
 
 const label = (el: HTMLElement) => (el.getAttribute('aria-label') || el.querySelector('h1,h2,h3')?.textContent || el.className.toString().split(' ')[0] || el.tagName).trim().slice(0, 28);
 
