@@ -500,7 +500,10 @@ export class ModelViewer {
   uvMeshes(): UVMesh[] {
     return this.meshes.filter((m) => m.geometry.attributes.uv).map((m) => {
       const mat = (Array.isArray(m.userData.orig) ? m.userData.orig[0] : m.userData.orig) as THREE.Material;
-      return { name: m.name || 'mesh', uv: m.geometry.attributes.uv.array, index: m.geometry.index ? m.geometry.index.array : null, material: mat?.name || 'material' };
+      // read through the attribute: packed models interleave and quantise UVs, so the raw array is not a list of u,v
+      const attr = m.geometry.attributes.uv, uv = new Float32Array(attr.count * 2);
+      for (let i = 0; i < attr.count; i++) { uv[i * 2] = attr.getX(i); uv[i * 2 + 1] = attr.getY(i); }
+      return { name: m.name || 'mesh', uv, index: m.geometry.index ? m.geometry.index.array : null, material: mat?.name || 'material' };
     });
   }
 

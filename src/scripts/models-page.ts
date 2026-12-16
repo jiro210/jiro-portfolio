@@ -237,6 +237,7 @@ function init(page: HTMLElement) {
     statsEl.replaceChildren(); texEl.replaceChildren(); uvBox.hidden = true; texEmpty.hidden = true; channelBox.hidden = true; animBtn.hidden = true;
     setMode('shaded', true); setPressed('wire-overlay', false); setPressed('grid', true); setPressed('rotate', false); setPressed('anim', false);
     checkerBox.hidden = true;
+    openModes(wide.matches);
   }
 
   async function show(source: (string | File)[], label: { title: string; note: string }, fromEl: HTMLElement | null, entry?: Entry) {
@@ -355,8 +356,9 @@ function init(page: HTMLElement) {
   }
   const modesBox = $('[data-vm-modes]'), modesLead = $<HTMLButtonElement>('[data-vm-modes-lead]');
   const openModes = (on: boolean) => { modesBox.classList.toggle('is-open', on); modesLead.setAttribute('aria-expanded', String(on)); };
+  const wide = matchMedia('(min-width: 901px)');   // PC has room to keep every shading mode on screen
   modesLead.addEventListener('click', () => openModes(!modesBox.classList.contains('is-open')));
-  modal.querySelectorAll<HTMLElement>('[data-mode]').forEach((b) => b.addEventListener('click', () => { setMode(b.dataset.mode as ViewMode); openModes(false); }));
+  modal.querySelectorAll<HTMLElement>('[data-mode]').forEach((b) => b.addEventListener('click', () => { setMode(b.dataset.mode as ViewMode); openModes(wide.matches); }));
   channelSel.addEventListener('change', () => viewer?.setChannel(channelSel.value as Channel));
   if (!quality().model.fx) $('[data-tool="fx"]').hidden = true;   // HD: no post-processing look
   modal.querySelectorAll<HTMLElement>('[data-tool]').forEach((b) => b.addEventListener('click', () => {

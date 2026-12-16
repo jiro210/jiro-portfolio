@@ -89,7 +89,11 @@
 .vm-page::before{content:'';position:absolute;inset:-60px -120px;z-index:-1;pointer-events:none;background:radial-gradient(ellipse 70% 62% at 42% 38%,rgb(5 5 9 / 74%),rgb(5 5 9 / 40%) 55%,transparent 80%)}
 .vm-page .section-heading p{color:#c4bec9}
 .vm-open .chat{display:none}
-.vm-open .cursor{z-index:70}
+/* inside the viewer the system cursor is used: the drawn one slid under the dialog, so the pointer kept vanishing */
+html.vm-open .cursor{display:none}
+html.vm-open.has-cursor{cursor:auto}
+html.vm-open.has-cursor :is(a,button,summary,select){cursor:pointer}
+html.vm-open.has-cursor .vm-uv-open{cursor:zoom-in}
 
 /* Viewer open: nothing from the page may draw on top of it. */
 .vm-modal { z-index: 120; }
@@ -234,7 +238,7 @@
 
 /* ── smoothness: while the viewer is open nothing behind it should be painted or blurred ── */
 html.vm-open .site-header, html.vm-open .scene-rail, html.vm-open .page-dots, html.vm-open .chat__bubbles, html.vm-open .blackhole,
-html.vm-open .character-stage, html.vm-open canvas:not(.vm-modal *) { visibility: hidden; }
+html.vm-open .character-stage, html.vm-open canvas:not(.vm-modal *, .uvv *) { visibility: hidden; }   /* the full-screen UV window sits outside the dialog */
 html.vm-open .vm-backdrop { backdrop-filter: none; background: rgb(5 5 8 / 94%); }
 html.vm-open .vm-modes, html.vm-open .vm-channel, html.vm-open .vm-tools button, html.vm-open .vm-pop, html.vm-open .vm-bones, html.vm-open .vm-bones-tab { backdrop-filter: none; }
 html[data-quality="hd"] .vm-panel, html[data-quality="hd"] .vm-panel * { animation: none !important; transition-duration: 0s !important; }
@@ -277,3 +281,10 @@ html[data-quality="hd"] .vm-panel, html[data-quality="hd"] .vm-panel * { animati
 .vm-modal { position: fixed; inset: 0 auto auto 0; width: 100vw; height: 100vh; height: 100dvh; translate: none !important; rotate: none !important; scale: none !important; transform: none !important; grid-template-rows: minmax(0, 1fr); }
 .vm-panel { translate: none !important; max-height: 100%; }
 .vm-modal .vm-panel, .vm-modal .vm-backdrop { margin: 0; }
+/* PC: the shading modes are listed straight away, wrapping if the stage is narrow */
+@media (min-width: 901px) {
+  .vm-modes { max-width: calc(100% - 90px); }
+  .vm-modes__lead { flex: none; white-space: nowrap; }
+  .vm-stage:has(.vm-bones.is-open) .vm-modes { max-width: calc(100% - min(270px, 74%) - 130px); }
+  .vm-modes.is-open .vm-modes__opts { flex-wrap: wrap; min-width: 0; }
+}
