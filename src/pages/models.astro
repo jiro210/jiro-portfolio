@@ -56,7 +56,7 @@ const t = (en: string, vi: string) => (locale === 'vi' ? vi : en);
             <label>{t('Map', 'Map')}
               <select data-vm-channel-select>
                 <option value="map">Base color</option><option value="normalMap">Normal</option><option value="roughnessMap">Roughness</option>
-                <option value="metalnessMap">Metalness</option><option value="aoMap">AO</option><option value="clearcoatMap">Clearcoat</option><option value="transmissionMap">Transmission</option><option value="emissiveMap">Emissive</option><option value="alphaMap">Alpha</option>
+                <option value="metalnessMap">Metalness</option><option value="aoMap">AO</option><option value="clearcoatMap">Clearcoat</option><option value="transmissionMap">Transmission</option><option value="sssMap">Subsurface</option><option value="emissiveMap">Emissive</option><option value="alphaMap">Alpha</option>
               </select>
             </label>
           </div>
@@ -106,6 +106,7 @@ const t = (en: string, vi: string) => (locale === 'vi' ? vi : en);
                 <option value="off">Lit (default)</option>
                 <option value="cinematic">Post process · Cinematic</option>
                 <option value="lumen">Lumen-style (approx.)</option>
+                <option value="pathtrace">{t('Ray traced (still image)', 'Ray tracing (ảnh tĩnh)')}</option>
               </select>
             </label>
             <label>{t('Tone mapping', 'Tone mapping')}
@@ -119,6 +120,7 @@ const t = (en: string, vi: string) => (locale === 'vi' ? vi : en);
             <label class="vm-check"><input type="checkbox" data-vm-fx-lumen /> {t('Lumen-style bounce + soft shadow', 'Lumen-style: ánh sáng dội + bóng mềm')}</label>
             <p class="vm-note">{t('Lumen-style is an approximation (screen-space AO, bounce light, soft shadows), not real-time ray-traced Lumen.', 'Lumen-style chỉ là mô phỏng gần đúng (AO, ánh sáng dội, bóng mềm), không phải Lumen thật của UE5.')}</p>
           </div>
+          <p class="vm-rt" data-vm-rt role="status" hidden></p>
           <p class="vm-controls-hint">{t('Drag: orbit · Wheel/pinch: zoom · Right-drag/two fingers: pan', 'Kéo: xoay · Lăn/chụm: zoom · Chuột phải/hai ngón: dịch')}</p>
         </div>
 

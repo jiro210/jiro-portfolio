@@ -13,14 +13,15 @@ import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 
 export type ToneName = 'aces' | 'agx' | 'neutral' | 'none';
 export type Look = {
-  on: boolean; tone: ToneName; exposure: number; bloom: number; vignette: number; aberration: number; grain: number; ao: boolean; lumen: boolean;
+  on: boolean; tone: ToneName; exposure: number; bloom: number; vignette: number; aberration: number; grain: number; ao: boolean; lumen: boolean; rt?: boolean;
 };
 export const LOOK_OFF: Look = { on: false, tone: 'aces', exposure: 1, bloom: 0, vignette: 0, aberration: 0, grain: 0, ao: false, lumen: false };
 /** Presets shown in the "Render" panel. */
 export const LOOKS: Record<string, Look> = {
   off: LOOK_OFF,
-  cinematic: { on: true, tone: 'aces', exposure: 1, bloom: 0.35, vignette: 0.35, aberration: 0.15, grain: 0.05, ao: false, lumen: false },
-  lumen: { on: true, tone: 'aces', exposure: 0.95, bloom: 0.15, vignette: 0.3, aberration: 0.1, grain: 0.04, ao: false, lumen: true },
+  cinematic: { on: true, tone: 'aces', exposure: 1, bloom: 0.35, vignette: 0.35, aberration: 0.15, grain: 0.03, ao: true, lumen: false },
+  lumen: { on: true, tone: 'aces', exposure: 0.95, bloom: 0.15, vignette: 0.3, aberration: 0.1, grain: 0.02, ao: true, lumen: true },
+  pathtrace: { on: false, tone: 'aces', exposure: 1, bloom: 0, vignette: 0, aberration: 0, grain: 0, ao: false, lumen: false, rt: true },
 };
 
 const TONE: Record<ToneName, THREE.ToneMapping> = {
@@ -54,7 +55,7 @@ export class ViewerPost {
 
   constructor(private renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, host: HTMLElement) {
     const w = Math.max(1, host.clientWidth), h = Math.max(1, host.clientHeight);
-    this.composer = new EffectComposer(renderer);
+    this.composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));   // without MSAA the edges turn jagged
     this.composer.addPass(new RenderPass(scene, camera));
     this.ao = new GTAOPass(scene, camera, w, h); this.ao.enabled = false;
     this.composer.addPass(this.ao);
@@ -67,13 +68,13 @@ export class ViewerPost {
     this.composer.setSize(w, h);
   }
 
-  apply(look: Look) {
+  apply(look: Look, size = 1) {
     this.look = look; this.active = look.on;
     this.renderer.toneMapping = TONE[look.tone];
     this.renderer.toneMappingExposure = look.exposure;
     this.bloom.strength = look.bloom; this.bloom.enabled = look.bloom > 0.001;
     this.ao.enabled = look.ao;
-    if (look.ao) this.ao.updateGtaoMaterial({ radius: 0.35, distanceExponent: 1.4, thickness: 1.2, scale: 1.1, samples: 12 });
+    if (look.ao) this.ao.updateGtaoMaterial({ radius: size * 0.07, distanceExponent: 1.4, thickness: size * 0.2, scale: 1.25, samples: 16 });
     const u = this.finish.uniforms;
     u.vignette.value = look.vignette; u.aberration.value = look.aberration; u.grain.value = look.grain;
   }

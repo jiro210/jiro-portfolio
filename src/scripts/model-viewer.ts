@@ -8,23 +8,26 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
 import { ViewerPost, type Look } from './viewer-post';
+import { studioEnvironment } from './studio-env';
+import { applySubsurface } from './sss';
+import type { PathTracer } from './path-trace';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 
 export type ViewMode = 'shaded' | 'texture' | 'clay' | 'wire' | 'uv' | 'normals';
-export type Channel = 'map' | 'normalMap' | 'roughnessMap' | 'metalnessMap' | 'aoMap' | 'emissiveMap' | 'alphaMap' | 'clearcoatMap' | 'transmissionMap' | 'specularIntensityMap';
-export const CHANNELS: Channel[] = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'clearcoatMap', 'transmissionMap', 'specularIntensityMap', 'emissiveMap', 'alphaMap'];
+export type Channel = 'map' | 'normalMap' | 'roughnessMap' | 'metalnessMap' | 'aoMap' | 'emissiveMap' | 'alphaMap' | 'clearcoatMap' | 'transmissionMap' | 'specularIntensityMap' | 'sssMap';
+export const CHANNELS: Channel[] = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'clearcoatMap', 'transmissionMap', 'specularIntensityMap', 'emissiveMap', 'sssMap', 'alphaMap'];
 
 /** Texture slots modelled on Blender's Principled BSDF. */
-export type Slot = 'diffuse' | 'diffuseAlpha' | 'specular' | 'roughness' | 'metallic' | 'ao' | 'normal' | 'clearcoat' | 'transmission';
-export const SLOTS: Slot[] = ['diffuse', 'diffuseAlpha', 'specular', 'roughness', 'metallic', 'ao', 'normal', 'clearcoat', 'transmission'];
+export type Slot = 'diffuse' | 'diffuseAlpha' | 'specular' | 'roughness' | 'metallic' | 'ao' | 'normal' | 'clearcoat' | 'transmission' | 'emission' | 'subsurface';
+export const SLOTS: Slot[] = ['diffuse', 'diffuseAlpha', 'specular', 'roughness', 'metallic', 'ao', 'normal', 'clearcoat', 'transmission', 'emission', 'subsurface'];
 export type ChannelTarget = Slot | 'none';
 /** One packed texture (e.g. ORM) whose R, G and B channels are routed to slots. */
 export type Packed = { url: string; r: ChannelTarget; g: ChannelTarget; b: ChannelTarget };
 export type MatMaps = Partial<Record<Slot, string>> & { packed?: Packed };
 export type Src = string | File;
-const SLOT_PROP: Record<Slot, [Channel, string | null]> = { diffuse: ['map', null], diffuseAlpha: ['map', null], specular: ['specularIntensityMap', null], roughness: ['roughnessMap', 'roughness'], metallic: ['metalnessMap', 'metalness'], ao: ['aoMap', null], normal: ['normalMap', null], clearcoat: ['clearcoatMap', 'clearcoat'], transmission: ['transmissionMap', 'transmission'] };
+const SLOT_PROP: Record<Slot, [Channel, string | null]> = { diffuse: ['map', null], diffuseAlpha: ['map', null], specular: ['specularIntensityMap', null], roughness: ['roughnessMap', 'roughness'], metallic: ['metalnessMap', 'metalness'], ao: ['aoMap', null], normal: ['normalMap', null], clearcoat: ['clearcoatMap', 'clearcoat'], transmission: ['transmissionMap', 'transmission'], emission: ['emissiveMap', null], subsurface: ['sssMap', null] };
 
 export type TextureInfo = { id: string; slots: Channel[]; width: number; height: number; vramBytes: number; source: CanvasImageSource | null; materials: string[] };
 export type ModelStats = {
@@ -115,6 +118,17 @@ export class ModelViewer {
   private post: ViewerPost | null = null;
   private bgColor: string | null = null;
   private floor: THREE.Mesh | null = null;
+  private room!: THREE.Texture;
+  private studio: THREE.Texture | null = null;
+  private rtWanted = false;
+  private rtStale = true;
+  private rtBuilding = false;
+  private tracer: PathTracer | null = null;
+  private rtFloor: THREE.Mesh | null = null;
+  /** Set while the skeleton is being posed: ray tracing needs a still model. */
+  rtPaused = false;
+  /** Progress of the ray traced image (null = not ray tracing), or an error message. */
+  onRayTrace: ((samples: number | null, total: number, error?: string) => void) | null = null;
 
   private shadowsOk = true;
   /** `opts` comes from the page's HD / Full quality: HD = fewer pixels, no antialias, no shadows (the editor passes nothing and gets the full viewer). */
@@ -130,7 +144,7 @@ export class ModelViewer {
     host.appendChild(this.renderer.domElement);
 
     const pmrem = new THREE.PMREMGenerator(this.renderer);
-    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.room = this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     this.scene.environmentIntensity = 0.5;
     this.key.position.set(3, 5, 4); this.scene.add(this.key);
     this.rim.position.set(-4, 2, -3); this.scene.add(this.rim);
@@ -150,7 +164,9 @@ export class ModelViewer {
       if (this.mixer && this.action?.isRunning()) { this.mixer.update(dt); this.dirty = true; }
       if (this.autoRotate && !this.controlsActive()) { this.controls.autoRotate = true; }
       this.controls.autoRotateSpeed = 1.6;
-      if (this.controls.update() || this.controls.autoRotate) this.dirty = true;
+      const moved = this.controls.update() || this.controls.autoRotate;
+      if (moved) this.dirty = true;
+      if (this.rayTrace(moved)) return;
       if (this.dirty) { this.dirty = false; this.draw(); }
     };
     loop();
@@ -163,6 +179,58 @@ export class ModelViewer {
     if (this.post?.active) this.post.render(); else this.renderer.render(this.scene, this.camera);
   }
   invalidate() { this.dirty = true; }
+
+  /** True when this frame was handled by the ray tracer. */
+  private rayTrace(moved: boolean): boolean {
+    const still = this.rtWanted && !this.rtPaused && this.mode === 'shaded' && !this.wireOverlay && !this.action?.isRunning() && !!this.root;
+    if (!still) {
+      if (this.rtFloor?.parent) { this.leaveRtScene(); this.dirty = true; }
+      return false;
+    }
+    if (!this.rtFloor?.parent) { this.enterRtScene(); this.rtStale = true; }
+    if (this.rtStale) { void this.buildTracer(); return false; }
+    const tracer = this.tracer; if (!tracer) return false;
+    if (moved) tracer.updateCamera();
+    if (tracer.samples < 300) { tracer.renderSample(); this.onRayTrace?.(Math.floor(tracer.samples), 300); }
+    this.dirty = false;
+    return true;
+  }
+
+  private async buildTracer() {
+    if (this.rtBuilding) return;
+    this.rtBuilding = true;
+    try {
+      const { createPathTracer } = await import('./path-trace');
+      this.onRayTrace?.(0, 300);
+      await new Promise((r) => setTimeout(r, 60));   // let the "preparing" line show before the BVH is built
+      if (this.disposed || !this.rtWanted || !this.rtFloor?.parent) return;
+      this.tracer?.dispose();
+      this.tracer = createPathTracer(this.renderer, this.scene, this.camera);
+      this.rtStale = false;
+    } catch (e) {
+      console.warn('[ray trace]', e);
+      this.rtWanted = false;
+      this.onRayTrace?.(null, 300, (e as Error).message);
+    } finally { this.rtBuilding = false; }
+  }
+
+  /** The ray tracer sees every mesh, so the raster-only helpers leave the scene and a real matte floor comes in. */
+  private enterRtScene() {
+    const box = this.bounds(), c = box.getCenter(new THREE.Vector3());
+    this.rtFloor ??= new THREE.Mesh(new THREE.CircleGeometry(1, 64), new THREE.MeshStandardMaterial({ color: '#2a2830', roughness: 0.75, metalness: 0 }));
+    this.rtFloor.rotation.x = -Math.PI / 2;
+    this.rtFloor.scale.setScalar(this.extent * 2.2);
+    this.rtFloor.position.set(c.x, box.min.y - this.extent * 0.001, c.z);
+    this.scene.add(this.rtFloor);
+    if (this.grid) this.scene.remove(this.grid);
+    if (this.floor) this.scene.remove(this.floor);
+  }
+  private leaveRtScene() {
+    this.rtFloor?.removeFromParent();
+    if (this.grid) this.scene.add(this.grid);
+    if (this.floor) this.scene.add(this.floor);
+    this.onRayTrace?.(null, 300);
+  }
 
   /** HD: scales every texture down to at most `max` px on its longest side (less GPU memory, faster sampling). */
   limitTextures(max: number) {
@@ -206,11 +274,15 @@ export class ModelViewer {
   setLook(look: Look) {
     this.post ??= new ViewerPost(this.renderer, this.scene, this.camera, this.host);
     const mobile = matchMedia('(max-width: 900px)').matches;
-    this.post.apply({ ...look, ao: look.ao && !mobile });
+    this.post.apply({ ...look, ao: look.ao && !mobile }, this.extent);
     if (!this.post.active) { this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.renderer.toneMappingExposure = 0.9; }
     // Lumen-style: soft sky/ground bounce light, stronger image-based light and soft shadows from the key light
-    this.bounce.intensity = look.lumen ? 0.45 : 0;
-    this.scene.environmentIntensity = look.lumen ? 0.6 : 0.5;
+    const studio = look.on || !!look.rt;
+    this.scene.environment = studio ? (this.studio ??= studioEnvironment()) : this.room;
+    this.bounce.intensity = look.lumen ? 0.2 : 0;
+    this.scene.environmentIntensity = look.lumen ? 0.9 : studio ? 0.75 : 0.5;
+    this.rtWanted = !!look.rt; this.rtStale = true;
+    if (!look.rt && this.rtFloor?.parent) this.leaveRtScene();
     this.key.castShadow = look.lumen && this.shadowsOk;
     if (look.lumen && this.shadowsOk) this.fitShadow(mobile ? 1024 : 2048); else this.floor && (this.floor.visible = false);
     this.applyBackground();
@@ -219,7 +291,10 @@ export class ModelViewer {
   /** Viewport background colour; null goes back to the page's own dark gradient. */
   setBackground(color: string | null) { this.bgColor = color; this.applyBackground(); }
   private applyBackground() {
-    this.scene.background = this.bgColor ? new THREE.Color(this.bgColor) : this.post?.active ? new THREE.Color('#0d0c12') : null;
+    // Glass needs a solid colour behind it: over a see-through canvas three.js refracts near-white and the model looks milky.
+    const glass = this.meshes.some((m) => ([] as any[]).concat(m.userData.orig ?? m.material).some((x) => x.transmission > 0));
+    this.scene.background = this.bgColor ? new THREE.Color(this.bgColor) : glass || this.post?.active || this.rtWanted ? new THREE.Color('#0d0c12') : null;
+    this.rtStale = true;
     this.host.style.background = this.bgColor ?? '';
     this.dirty = true;
   }
@@ -335,15 +410,18 @@ export class ModelViewer {
   private async buildMaterial(base: THREE.MeshStandardMaterial, spec: MatMaps, fetchTex: (u: string) => Promise<THREE.CanvasTexture>, flipY: boolean): Promise<THREE.Material> {
     const needPhysical = !!(spec.clearcoat || spec.transmission || spec.specular || spec.packed && [spec.packed.r, spec.packed.g, spec.packed.b].some((x) => x === 'clearcoat' || x === 'transmission' || x === 'specular'));
     let m: any;
-    if (needPhysical && !(base as any).isMeshPhysicalMaterial) { m = new THREE.MeshPhysicalMaterial(); THREE.MeshStandardMaterial.prototype.copy.call(m, base); m.name = base.name; } else m = base.clone();
+    if (needPhysical && !(base as any).isMeshPhysicalMaterial) { m = new THREE.MeshPhysicalMaterial(); THREE.MeshStandardMaterial.prototype.copy.call(m, base); m.defines = { STANDARD: '', PHYSICAL: '' }; m.name = base.name; } else m = base.clone();
     const put = (slot: Slot, tex: THREE.Texture) => {
       const [prop, factor] = SLOT_PROP[slot];
       if (slot === 'specular') tex = greyToAlpha(tex); // three reads specular intensity from the alpha channel
-      const colour = slot === 'diffuse' || slot === 'diffuseAlpha';
-      tex.flipY = flipY; tex.colorSpace = colour ? THREE.SRGBColorSpace : THREE.NoColorSpace; tex.channel = 0; tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.anisotropy = 8; tex.needsUpdate = true;
+      const colour = slot === 'diffuse' || slot === 'diffuseAlpha', srgb = colour || slot === 'emission' || slot === 'subsurface';
+      tex.flipY = flipY; tex.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; tex.channel = 0; tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.anisotropy = 8; tex.needsUpdate = true;
       m[prop] = tex; if (factor) m[factor] = 1; if (colour) m.color.set(0xffffff);
       if (slot === 'diffuseAlpha') { m.transparent = false; m.alphaTest = 0.4; m.alphaToCoverage = true; m.side = THREE.DoubleSide; m.depthWrite = true; } // cut-out: hair cards, lashes, leaves
       if (slot === 'specular') { m.specularIntensity = 1; }
+      if (slot === 'emission') { m.emissive.set(0xffffff); m.emissiveIntensity = 2.2; }   // bright enough to bloom
+      if (slot === 'transmission') { m.thickness = this.extent * 0.05; m.ior = 1.45; }   // glass needs a volume to bend light
+      if (slot === 'subsurface') applySubsurface(m, tex);
     };
     const fail = (slot: string) => this.failedMaps.push(`${base.name} · ${slot}`);
     for (const slot of SLOTS) { const url = spec[slot]; if (!url) continue; try { put(slot, (await fetchTex(url)).clone()); } catch { fail(slot); } }
@@ -465,6 +543,8 @@ export class ModelViewer {
   }
 
   private apply() {
+    this.applyBackground();
+    this.rtStale = true;
     for (const o of this.overlays) o.removeFromParent();
     this.overlays = [];
     for (const m of this.meshes) {
@@ -529,7 +609,7 @@ export class ModelViewer {
 
   dispose() {
     this.disposed = true; cancelAnimationFrame(this.raf); this.ro.disconnect(); this.clear();
-    this.post?.dispose(); this.controls.dispose(); this.renderer.dispose(); this.renderer.domElement.remove();
+    this.post?.dispose(); this.tracer?.dispose(); this.studio?.dispose(); this.controls.dispose(); this.renderer.dispose(); this.renderer.domElement.remove();
   }
 }
 

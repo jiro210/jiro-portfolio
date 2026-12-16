@@ -281,6 +281,9 @@ html[data-quality="hd"] .vm-panel, html[data-quality="hd"] .vm-panel * { animati
 .vm-modal { position: fixed; inset: 0 auto auto 0; width: 100vw; height: 100vh; height: 100dvh; translate: none !important; rotate: none !important; scale: none !important; transform: none !important; grid-template-rows: minmax(0, 1fr); }
 .vm-panel { translate: none !important; max-height: 100%; }
 .vm-modal .vm-panel, .vm-modal .vm-backdrop { margin: 0; }
+.vm-rt{position:absolute;right:64px;top:66px;z-index:2;margin:0;padding:6px 10px;border:1px solid var(--line);border-radius:999px;color:#7fe7ff;background:rgb(10 10 14 / 82%);font-size:12px;font-variant-numeric:tabular-nums;pointer-events:none}
+.vm-rt[hidden]{display:none}
+
 /* PC: the shading modes are listed straight away, wrapping if the stage is narrow */
 @media (min-width: 901px) {
   .vm-modes { max-width: calc(100% - 90px); }

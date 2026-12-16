@@ -144,8 +144,9 @@ function init(page: HTMLElement) {
   });
   async function toggleRig(on: boolean) {
     if (!viewer) return;
-    if (!on) { rig?.disable(); rigBox.hidden = true; setPressed('rig', false); setBones(false); boneTab.hidden = true; return; }
+    if (!on) { viewer.rtPaused = false; rig?.disable(); rigBox.hidden = true; setPressed('rig', false); setBones(false); boneTab.hidden = true; return; }
     closePops(rigBox);
+    viewer.rtPaused = true;
     const { RigView } = await import('./rig-view');
     rig ??= new RigView(viewer); rig.enable();
     rigKind.textContent = rig.kind === 'metahuman' ? 'MetaHuman' : rig.kind === 'mixamo' ? 'Mixamo' : rig.kind === 'rigify' ? 'Rigify' : rig.kind === 'autorig' ? 'Auto-Rig Pro' : rig.kind === 'reference' ? t('MetaHuman reference', 'MetaHuman mẫu') : t('Custom rig', 'Rig riêng');
@@ -162,6 +163,7 @@ function init(page: HTMLElement) {
   $('[data-vm-rig-reset]').addEventListener('click', () => rig?.resetPose());
 
   function readLook(): Look {
+    if (fxPreset.value === 'pathtrace') return { ...LOOKS.pathtrace, exposure: +fx('exposure').value, tone: fxTone.value as ToneName };
     const on = fxPreset.value !== 'off' || fx('ao').checked || fx('lumen').checked || +fx('bloom').value > 0 || +fx('vignette').value > 0 || +fx('aberration').value > 0 || fxTone.value !== 'aces' || +fx('exposure').value !== 1;
     return { ...LOOK_OFF, on, tone: fxTone.value as ToneName, exposure: +fx('exposure').value, bloom: +fx('bloom').value, vignette: +fx('vignette').value, aberration: +fx('aberration').value, grain: fxPreset.value === 'off' ? 0 : .04, ao: fx('ao').checked, lumen: fx('lumen').checked };
   }
@@ -236,7 +238,7 @@ function init(page: HTMLElement) {
     errorEl.hidden = true; loading.hidden = false; bar.style.width = '0%'; loadingText.textContent = t('Loading model…', 'Đang tải mô hình…');
     statsEl.replaceChildren(); texEl.replaceChildren(); uvBox.hidden = true; texEmpty.hidden = true; channelBox.hidden = true; animBtn.hidden = true;
     setMode('shaded', true); setPressed('wire-overlay', false); setPressed('grid', true); setPressed('rotate', false); setPressed('anim', false);
-    checkerBox.hidden = true;
+    checkerBox.hidden = true; $('[data-vm-rt]').hidden = true;
     openModes(wide.matches);
   }
 
@@ -251,6 +253,11 @@ function init(page: HTMLElement) {
       viewer?.dispose(); host.replaceChildren();
       const qm = quality().model;
       viewer = new mod.ModelViewer(host, qm.fx ? {} : { dpr: qm.dpr, antialias: qm.antialias, shadows: qm.shadows || wide.matches });   // shadows only render once Lumen-style is switched on
+      viewer.onRayTrace = (n, total, error) => {
+        const line = $('[data-vm-rt]'); line.hidden = n === null || !!error;
+        if (error) say(t('Ray tracing is not available on this device.', 'Máy này không chạy được ray tracing.'), true);
+        else if (n !== null) line.textContent = n >= total ? t('Ray traced ✓', 'Ray tracing xong ✓') : n < 1 ? t('Preparing ray tracing…', 'Đang chuẩn bị ray tracing…') : `Ray tracing ${n}/${total}`;
+      };
       { const bg = savedBg(); if (bg) { viewer.setBackground(bg); bgInput.value = bg; } }
       stats = await viewer.load(source, (f) => { bar.style.width = `${Math.round(f * 100)}%`; if (f >= 1) loadingText.textContent = t('Preparing…', 'Đang xử lý…'); });
       if (my !== token) return;
@@ -280,7 +287,7 @@ function init(page: HTMLElement) {
   }
 
   /* ───── stats & textures ───── */
-  const CH_NAME: Record<Channel, string> = { map: 'Base color', normalMap: 'Normal', roughnessMap: 'Roughness', metalnessMap: 'Metalness', aoMap: 'AO', clearcoatMap: 'Clearcoat', transmissionMap: 'Transmission', specularIntensityMap: 'Specular', emissiveMap: 'Emissive', alphaMap: 'Alpha' };
+  const CH_NAME: Record<Channel, string> = { map: 'Base color', normalMap: 'Normal', roughnessMap: 'Roughness', metalnessMap: 'Metalness', aoMap: 'AO', clearcoatMap: 'Clearcoat', transmissionMap: 'Transmission', specularIntensityMap: 'Specular', emissiveMap: 'Emission', sssMap: 'Subsurface', alphaMap: 'Alpha' };
   function renderStats(s: ModelStats) {
     const rows: [string, string][] = [
       [t('Triangles', 'Tris'), s.tris.toLocaleString('en-US')], [t('Vertices', 'Đỉnh (verts)'), s.verts.toLocaleString('en-US')],
@@ -357,6 +364,7 @@ function init(page: HTMLElement) {
   const modesBox = $('[data-vm-modes]'), modesLead = $<HTMLButtonElement>('[data-vm-modes-lead]');
   const openModes = (on: boolean) => { modesBox.classList.toggle('is-open', on); modesLead.setAttribute('aria-expanded', String(on)); };
   const wide = matchMedia('(min-width: 901px)');   // PC has room to keep every shading mode on screen
+  if (!wide.matches) fxPreset.querySelector('option[value="pathtrace"]')?.remove();   // ray tracing is for PCs
   modesLead.addEventListener('click', () => openModes(!modesBox.classList.contains('is-open')));
   modal.querySelectorAll<HTMLElement>('[data-mode]').forEach((b) => b.addEventListener('click', () => { setMode(b.dataset.mode as ViewMode); openModes(wide.matches); }));
   channelSel.addEventListener('change', () => viewer?.setChannel(channelSel.value as Channel));

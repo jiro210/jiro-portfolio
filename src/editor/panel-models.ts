@@ -28,8 +28,8 @@ export function modelsPanel(ctx: Ctx): HTMLElement {
   const patch = (id: string, fn: (e: ModelEntry) => ModelEntry, ok?: string) => persist(items.map((x) => (x.id === id ? fn(x) : x)), ok);
   const move = (i: number, d: number) => { const n = [...items]; [n[i], n[i + d]] = [n[i + d], n[i]]; void persist(n); };
 
-  const SLOT_LABEL: Record<Slot, string> = { diffuse: 'Diffuse (Base Color)', diffuseAlpha: 'Diffuse + Alpha (cut-out)', specular: 'Specular', roughness: 'Roughness', metallic: 'Metallic', ao: 'AO', normal: 'Normal', clearcoat: 'Clearcoat', transmission: 'Transmission' };
-  const TARGETS: ChannelTarget[] = ['none', 'ao', 'roughness', 'metallic', 'specular', 'clearcoat', 'transmission', 'diffuse', 'normal'];
+  const SLOT_LABEL: Record<Slot, string> = { diffuse: 'Diffuse (Base Color)', diffuseAlpha: 'Diffuse + Alpha (cut-out)', specular: 'Specular', roughness: 'Roughness', metallic: 'Metallic', ao: 'AO', normal: 'Normal', clearcoat: 'Clearcoat', transmission: 'Transmission', emission: 'Emission', subsurface: 'Subsurface (SSS)' };
+  const TARGETS: ChannelTarget[] = ['none', 'ao', 'roughness', 'metallic', 'specular', 'clearcoat', 'transmission', 'subsurface', 'emission', 'diffuse', 'normal'];
 
   /** One file slot: shows "✓ file" + replace/remove, uploads on pick. */
   const slotRow = (m: ModelEntry, mat: string, label: string, url: string | undefined, onSet: (url: string | null) => void) => {
@@ -70,7 +70,7 @@ export function modelsPanel(ctx: Ctx): HTMLElement {
             sel('r'), sel('g'), sel('b'),
             hint(t('Blender default: R = Ambient Occlusion, G = Roughness, B = Metallic.', 'Mặc định Blender: R = Ambient Occlusion, G = Roughness, B = Metallic.')))
         : el('div', { class: 'ed-packed' }, slot('roughness'), slot('metallic'), slot('ao')),
-      slot('clearcoat'), slot('transmission'));
+      slot('clearcoat'), slot('transmission'), slot('subsurface'), slot('emission'));
   };
 
   const coverBlock = (m: ModelEntry) => {
