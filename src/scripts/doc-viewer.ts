@@ -12,7 +12,7 @@ const h = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = '') =
 const isImage = (u: string) => /\.(png|jpe?g|webp|gif|avif)(\?|#|$)/i.test(u);
 const isPdf = (u: string) => /\.pdf(\?|#|$)/i.test(u);
 
-export async function openDoc(url: string, title: string, from?: HTMLElement) {
+export async function openDoc(url: string, title: string, from?: HTMLElement, downloadName?: string) {
   openState?.close();
   if (!isImage(url) && !isPdf(url)) { window.open(url, '_blank', 'noopener'); return; }
   const prevFocus = document.activeElement as HTMLElement | null;
@@ -26,7 +26,16 @@ export async function openDoc(url: string, title: string, from?: HTMLElement) {
   const out = mk('Zoom out (−)', '−'), inn = mk('Zoom in (+)', '+'), fit = mk('Fit width (0)', 'Fit');
   const ext = h('a', 'dv__btn', '↗'); ext.href = url; ext.target = '_blank'; ext.rel = 'noreferrer noopener'; ext.title = 'Open in new tab'; ext.setAttribute('aria-label', 'Open in new tab');
   const close = mk('Close (Esc)', '✕');
-  bar.append(name, h('span', 'dv__spacer'), out, level, inn, fit, ext, close);
+  // clean file name + size + last-updated date (read from the file's own headers)
+  const meta = h('span', 'dv__meta', downloadName ?? '');
+  const dl = h('a', 'dv__btn', '⤓'); dl.href = url; dl.title = 'Download'; dl.setAttribute('aria-label', 'Download'); if (downloadName) dl.download = downloadName;
+  if (isPdf(url)) void fetch(url, { method: 'HEAD' }).then((r) => {
+    const len = Number(r.headers.get('content-length')), mod = r.headers.get('last-modified');
+    const parts = [downloadName, len ? (len / 1048576 >= 1 ? (len / 1048576).toFixed(1) + ' MB' : Math.round(len / 1024) + ' KB') : '', mod ? new Date(mod).toLocaleDateString(document.documentElement.lang === 'vi' ? 'vi-VN' : 'en-GB') : ''].filter(Boolean);
+    meta.textContent = parts.join(' · ');
+  }).catch(() => {});
+  if (downloadName) dl.addEventListener('click', (e) => { e.preventDefault(); void fetch(url).then((r) => r.blob()).then((blob) => { const a = h('a'); a.href = URL.createObjectURL(blob); a.download = downloadName; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }).catch(() => window.open(url, '_blank', 'noopener')); });
+  bar.append(name, meta, h('span', 'dv__spacer'), dl, out, level, inn, fit, ext, close);
   const scroller = h('div', 'dv__scroll'); scroller.tabIndex = 0;
   const pages = h('div', 'dv__pages'); scroller.append(pages);
   const msg = h('p', 'dv__msg', 'Loading…'); pages.append(msg);

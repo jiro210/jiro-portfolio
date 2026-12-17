@@ -38,7 +38,12 @@ void main(){
   float halo = exp(-(max(r, 1.0) - 1.0) * 0.95) * step(1.0, r);
   float lens = exp(-pow(abs(r - 1.18 - 0.05 * sw) / 0.1, 2.0)) * (0.35 + 0.65 * down);
   vec3 white = vec3(1.0, 0.9, 1.0), mag = vec3(0.78, 0.3, 1.0), ind = vec3(0.3, 0.12, 0.85);
-  vec3 col = white * core * (1.15 + 0.5 * down);
+  // Rim light: the photon ring and inner disk glow hotter on the side facing the pointer, like Doppler-beamed light.
+  float ml = length(m) + 1e-3;
+  float facing = clamp(dot(q / max(r, 1e-3), m / ml), -1.0, 1.0);
+  float rimLight = pow(0.5 + 0.5 * facing, 3.0) * (0.25 + 0.75 * uHover) * smoothstep(0.0, 1.4, ml);
+  vec3 col = white * core * (1.15 + 0.5 * down + 1.1 * rimLight);
+  col += mix(mag, white, 0.6) * exp(-pow(abs(r - 1.05) / 0.07, 2.0)) * rimLight * 0.55;
   col += mag * (outer * (0.5 + 0.75 * down) * (0.7 + 0.6 * sw) + inner * 0.55 + lens * 0.55);
   col += ind * halo * (0.22 + 0.5 * down) * (0.7 + 0.5 * sw);
   col += vec3(0.42, 0.12, 0.95) * exp(-pow(length(q - vec2(0.0, 0.55)) * 1.5, 2.0)) * step(r, 1.0) * 0.5;   // the violet "eye" inside

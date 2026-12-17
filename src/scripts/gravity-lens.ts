@@ -13,7 +13,12 @@ export function createGravityLens(THREE: typeof Three) {
     time: { value: 0 },
     pulse: { value: 0 },
     warp: { value: 0 },
+    rimGain: { value: 0 },
+    pointer: { value: new THREE.Vector2(.5, .5) },
   };
+  // the rim light follows the cursor (eased), fading in once the pointer has moved
+  const target = { x: .5, y: .5, seen: 0 };
+  addEventListener('pointermove', (e) => { target.x = e.clientX / innerWidth; target.y = 1 - e.clientY / innerHeight; target.seen = 1; }, { passive: true });
   const material = new THREE.ShaderMaterial({
     uniforms,
     transparent: true,
@@ -25,19 +30,32 @@ export function createGravityLens(THREE: typeof Three) {
       varying vec2 view;
       uniform sampler2D sky;
       uniform vec2 viewport, center;
-      uniform float radius, time, pulse, warp;
+      uniform float radius, time, pulse, warp, rimGain;
+      uniform vec2 pointer;
       // the black hole's own lens (only near the hole)
       vec4 lensed(vec2 uv){
         vec2 p = (uv * viewport - center) / radius;
         float r = length(p);
         if (r > 3.4) return texture2D(sky, uv);
         float mask = 1.0 - smoothstep(1.08, 3.4, r);
-        float twist = mask * (0.57 + 0.09 * sin(time * .6 - r * 2.4) + pulse * .22);
+        float twist = mask * (0.30 + 0.06 * sin(time * .6 - r * 2.4) + pulse * .16);   // frame dragging
         float s = sin(twist), c = cos(twist);
         vec2 turned = mat2(c, -s, s, c) * p;
-        float pull = (.26 + .17 * pulse) * mask / max(.76, r);
-        vec2 sampleAt = (center + turned * (1. + pull) * radius) / viewport;
+        // point-mass deflection: bends hardest near the horizon (alpha ~ 1/r), so the sky wraps into an Einstein ring
+        float defl = (.34 + .20 * pulse) * mask / max(.8, r);
+        vec2 dir = turned / max(r, 1e-3);
+        vec2 sampleAt = (center + (turned * (1. + defl) ) * radius) / viewport;
         vec4 col = texture2D(sky, clamp(sampleAt, vec2(.001), vec2(.999)));
+        // second, mirrored image of the sky just outside the ring (the far side seen around the hole)
+        vec2 ghost = (center + (-dir * (1.3 + .5 / max(r, 1.))) * radius) / viewport;
+        float gm = exp(-pow((r - 1.22) / .16, 2.));
+        col.rgb += texture2D(sky, clamp(ghost, vec2(.001), vec2(.999))).rgb * gm * .35;
+        // cursor-following rim light on the ring (Doppler-like), tinted violet-white
+        vec2 pm = (pointer * viewport - center) / radius;
+        float facing = dot(dir, pm / (length(pm) + 1e-3));
+        float rim = exp(-pow((r - 1.1) / .09, 2.)) * pow(.5 + .5 * facing, 3.) * rimGain;
+        col.rgb += vec3(.85, .6, 1.) * rim * .7;
+        col.a = max(col.a, rim * .6);
         return col * mix(.11, 1., smoothstep(.67, .98, r));
       }
       void main(){
@@ -78,6 +96,9 @@ export function createGravityLens(THREE: typeof Three) {
       if (onHole) { uniforms.center.value.set(well.x, uniforms.viewport.value.y - well.y); uniforms.radius.value = well.radius; }
       else { uniforms.center.value.set(-1e5, -1e5); uniforms.radius.value = 1; }   // no hole on this page: only the warp tunnel
       uniforms.warp.value = warp;
+      uniforms.pointer.value.x += (target.x - uniforms.pointer.value.x) * .12;
+      uniforms.pointer.value.y += (target.y - uniforms.pointer.value.y) * .12;
+      uniforms.rimGain.value += (target.seen - uniforms.rimGain.value) * .05;
       uniforms.time.value = time;
       uniforms.pulse.value = gravityFlare(now) + warpLevel() * 1.8;   // warping bends the sky harder
       renderer.setRenderTarget(buffer);

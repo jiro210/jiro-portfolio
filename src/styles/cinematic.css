@@ -1085,3 +1085,5 @@ html[data-cosmic-motion="off"] {
 /* skills: pipeline stages instead of a percentage */
 .skill-card__pipe { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 0; padding: 0; list-style: none; }
 .skill-card__pipe li { padding: 4px 10px; border: 1px solid rgb(255 255 255 / 16%); border-radius: 999px; font-size: 12px; line-height: 1.3; color: #d9d3e3; background: rgb(255 255 255 / 4%); }
+.dv__meta { color: #b9b0c6; font-size: 12px; margin-left: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+@media (max-width: 640px) { .dv__meta { display: none; } }
