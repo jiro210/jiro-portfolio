@@ -228,6 +228,14 @@ function init(page: HTMLElement) {
   addEventListener('keydown', (ev) => {
     if (modal.hidden) return;
     if (ev.key === 'Escape') closeModal();
+    // Blender keys in the 3D view: G = move tool, R = rotate tool (switches the skeleton gizmo on first if it is off)
+    if ((ev.key === 'g' || ev.key === 'G' || ev.key === 'r' || ev.key === 'R') && !ev.ctrlKey && !ev.metaKey && !ev.altKey && loading.hidden) {
+      const tgt = ev.target as HTMLElement; if (tgt.closest('input, textarea, select, [contenteditable]')) return;
+      ev.preventDefault();
+      const want = ev.key.toLowerCase() === 'g' ? 'translate' : 'rotate';
+      const go = () => rigModes.find((b) => b.dataset.vmRigMode === want)?.click();
+      if (!rig) { void toggleRig(true).then(go); setPressed('rig', true); } else go();
+    }
     if (ev.key === 'Tab') { // keep focus inside the dialog
       const f = [...modal.querySelectorAll<HTMLElement>('button:not([hidden]),select,input:not([hidden])')].filter((x) => !x.closest('[hidden]') && !(x as HTMLButtonElement).disabled);
       if (!f.length) return; const first = f[0], last = f[f.length - 1];
@@ -243,12 +251,15 @@ function init(page: HTMLElement) {
     openModes(wide.matches);
   }
 
+  const paint = () => new Promise<void>((r) => requestAnimationFrame(() => setTimeout(r, 0)));
   async function show(source: (string | File)[], label: { title: string; note: string }, fromEl: HTMLElement | null, entry?: Entry) {
     rig?.disable(); rig = null; rigBox.hidden = true; fxBox.hidden = true; fxPreset.value = 'off'; pushLook(LOOK_OFF);
     resetUI(); titleEl.textContent = label.title; descEl.textContent = label.note;
     openModal(fromEl);
     const my = ++token;
+    loading.hidden = false; bar.style.width = '0%'; loadingText.textContent = t('Preparing 3D model…', 'Đang chuẩn bị mô hình 3D…');
     try {
+      await paint();   // let the loading screen reach the screen before any heavy work starts
       const mod = await import('./model-viewer');
       if (my !== token) return;
       viewer?.dispose(); host.replaceChildren();
@@ -260,7 +271,7 @@ function init(page: HTMLElement) {
         else if (n !== null) line.textContent = n >= total ? t('Ray traced ✓', 'Ray tracing xong ✓') : n < 1 ? t('Preparing ray tracing…', 'Đang chuẩn bị ray tracing…') : `Ray tracing ${n}/${total}`;
       };
       { const bg = savedBg(); if (bg) { viewer.setBackground(bg); bgInput.value = bg; } }
-      stats = await viewer.load(source, (f) => { bar.style.width = `${Math.round(f * 100)}%`; if (f >= 1) loadingText.textContent = t('Preparing…', 'Đang xử lý…'); });
+      stats = await viewer.load(source, (f) => { bar.style.width = `${Math.round(f * 100)}%`; loadingText.textContent = f >= 1 ? t('Building the 3D view…', 'Đang dựng khung nhìn 3D…') : `${t('Downloading model', 'Đang tải mô hình')} ${Math.round(f * 100)}%`; });
       if (my !== token) return;
       if (entry?.maps && Object.keys(entry.maps).length) {
         loadingText.textContent = t('Applying textures…', 'Đang áp texture…');
@@ -270,6 +281,7 @@ function init(page: HTMLElement) {
         } catch { say(t('Some textures could not be loaded.', 'Một số texture không tải được.'), true); }
         if (my !== token) return;
       }
+      loadingText.textContent = t('Preparing textures and UV…', 'Đang chuẩn bị texture và UV…'); await paint();
       viewer.limitTextures(quality().model.texture);
       uvData = viewer.uvMeshes();
       renderStats(stats); renderTextures(stats); renderUV();
@@ -295,7 +307,7 @@ function init(page: HTMLElement) {
       [t('Meshes', 'Mesh'), String(s.meshes)], [t('Materials', 'Material'), String(s.materials)],
       [t('Textures', 'Texture'), s.textures.length ? `${s.textures.length} · ~${mb(s.vramBytes)} VRAM` : '0'],
       [t('Bones', 'Bone'), s.skinned ? String(s.bones) : t('none (not rigged)', 'không (chưa rig)')], [t('Animations', 'Animation'), String(s.animations)],
-      [t('Size (units)', 'Kích thước'), s.size.map((v) => v.toFixed(2)).join(' × ')], [t('File size', 'Dung lượng file'), s.fileBytes ? mb(s.fileBytes) : '—'],
+      [t('Size (m)', 'Kích thước (mét)'), sizeMeters(s.size)], [t('File size', 'Dung lượng file'), s.fileBytes ? mb(s.fileBytes) : '—'],
     ];
     statsEl.replaceChildren(...rows.flatMap(([k, v]) => { const dt = document.createElement('dt'); dt.textContent = k; const dd = document.createElement('dd'); dd.textContent = v; return [dt, dd]; }));
   }
@@ -314,10 +326,30 @@ function init(page: HTMLElement) {
     } catch { return null; }
   }
   let uvBg: CanvasImageSource | null = null;
-  async function setUvBg(src: CanvasImageSource | null) { uvBg = src ? await shrink(src, 1024) : null; void drawUVNow(); }
+  const shrunk = new WeakMap<object, CanvasImageSource>();   // a texture is shrunk once, then reused every time the UV view switches
+  async function setUvBg(src: CanvasImageSource | null) {
+    if (!src) uvBg = null;
+    else if (shrunk.has(src as object)) uvBg = shrunk.get(src as object)!;
+    else { const r = await shrink(src, 1024); uvBg = r; if (r) shrunk.set(src as object, r); }
+    void drawUVNow();
+  }
+  /** The Diffuse (base colour) texture of a material, which is what the UV layout is shown over. */
+  const diffuseOf = (s: ModelStats, material: string) => s.textures.find((x) => x.materials.includes(material) && x.slots.includes('map')) ?? s.textures.find((x) => x.materials.includes(material));
+  const SLOT_ORDER: string[] = ['map', 'alphaMap', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap', 'clearcoatMap', 'transmissionMap', 'specularIntensityMap', 'sssMap'];
+  const rank = (tx: ModelStats['textures'][number]) => Math.min(...tx.slots.map((x) => SLOT_ORDER.indexOf(x)).map((i) => (i < 0 ? 99 : i)));
+  let texGroups = new Map<string, HTMLElement>();
+  /** glTF is in metres by spec, but FBX/Blender exports are often centimetres: a character "1.8 m" tall shows up as 180. Guess by magnitude, show metres. */
+  function sizeMeters(size: number[]) {
+    const big = Math.max(...size), k = big > 3000 ? 0.001 : big > 30 ? 0.01 : 1;
+    return size.map((v) => (v * k).toFixed(2)).join(' × ') + ' m' + (k !== 1 ? ` (${t('converted from', 'quy đổi từ')} ${k === 0.01 ? 'cm' : 'mm'})` : '');
+  }
   function renderTextures(s: ModelStats) {
     texEmpty.hidden = s.textures.length > 0;
-    texEl.replaceChildren(...s.textures.map((tx) => {
+    // One group per material (its "set"): Diffuse first, then the other maps. A texture used by several materials shows in each.
+    const names = [...new Set<string>([...s.textures.flatMap((x) => x.materials), ...uvData.map((m) => m.material)])].filter((n) => s.textures.some((x) => x.materials.includes(n)));
+    const loose = s.textures.filter((x) => !x.materials.length);
+    texGroups = new Map();
+    const card = (tx: ModelStats['textures'][number]) => {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'vm-tex';
       const meta = document.createElement('span'); const n = document.createElement('b'); n.textContent = tx.slots.map((x) => CH_NAME[x]).join(' + ');
       const d = document.createElement('small'); d.textContent = `${tx.width}×${tx.height} · ${mb(tx.vramBytes)}`;
@@ -327,8 +359,29 @@ function init(page: HTMLElement) {
         void setUvBg(tx.source);
       });
       return b;
-    }));
-    void setUvBg(s.textures.find((x) => x.slots.includes('map'))?.source ?? s.textures[0]?.source ?? null);
+    };
+    const group = (title: string, list: ModelStats['textures']) => {
+      const box = document.createElement('section'); box.className = 'vm-texset';
+      const h = document.createElement('h5'); h.textContent = title; h.title = t('Show this set in the UV view', 'Xem set này trong UV');
+      h.addEventListener('click', () => { const i = uvData.findIndex((m) => m.material === title); if (i >= 0) { uvSelect.value = String(i); uvChanged(); } });
+      box.append(h, ...[...list].sort((p, q) => rank(p) - rank(q)).map(card));
+      return box;
+    };
+    const boxes = names.map((n) => { const g = group(n, s.textures.filter((x) => x.materials.includes(n))); texGroups.set(n, g); return g; });
+    if (loose.length) boxes.push(group(t('Other textures', 'Texture khác'), loose));
+    texEl.replaceChildren(...boxes);
+    const first = s.textures.find((x) => x.slots.includes('map')) ?? s.textures[0];
+    void setUvBg(first?.source ?? null);
+  }
+  /** Picking a UV set shows that material's Diffuse under the layout and highlights its texture set. */
+  function uvChanged() {
+    if (stats) {
+      const pick = uvSelect.value === '' ? null : uvData[Number(uvSelect.value)];
+      const tx = pick ? diffuseOf(stats, pick.material) : stats.textures.find((x) => x.slots.includes('map')) ?? stats.textures[0];
+      void setUvBg(tx?.source ?? null);
+      texGroups.forEach((g, n) => g.classList.toggle('is-on', !!pick && n === pick.material));
+      const g = pick && texGroups.get(pick.material); const side = g?.closest<HTMLElement>('.vm-side'); if (g && side) side.scrollTo({ top: g.offsetTop - side.offsetTop - 8, behavior: 'smooth' });   // not scrollIntoView: it would also scroll the dialog
+    } else void drawUVNow();
   }
 
   let uvTimer = 0;
@@ -353,7 +406,7 @@ function init(page: HTMLElement) {
     uvClose = openUVViewer({ meshes: pick === null ? uvData : [uvData[pick]].filter(Boolean), texture: uvBg, t, onChecker: (k) => viewer?.setCheckerScale(k), onClose: () => { uvClose = null; } });
   });
   checkerRange.addEventListener('input', () => viewer?.setCheckerScale(Number(checkerRange.value) / 16));
-  uvSelect.addEventListener('change', () => drawUVNow());
+  uvSelect.addEventListener('change', uvChanged);
 
   /* ───── controls ───── */
   function setPressed(tool: string, on: boolean) { document.querySelector<HTMLElement>(`[data-tool="${tool}"]`)?.setAttribute('aria-pressed', String(on)); }

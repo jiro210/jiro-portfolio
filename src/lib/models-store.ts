@@ -59,6 +59,37 @@ async function withViewer<T>(files: (File | string)[], fn: (v: Viewer) => Promis
   try { await v.load(files); return await fn(v); } finally { v.dispose(); temp.remove(); }
 }
 
+const CHANNEL_SLOT: Record<string, import('../scripts/model-viewer').Slot> = { map: 'diffuse', normalMap: 'normal', roughnessMap: 'roughness', metalnessMap: 'metallic', aoMap: 'ao', emissiveMap: 'emission', clearcoatMap: 'clearcoat', transmissionMap: 'transmission', specularIntensityMap: 'specular', sssMap: 'subsurface' };
+
+/** The textures that are already inside the model are uploaded as files and put into the matching slot of each material
+    (Diffuse, Normal, Roughness…), so they show up in the editor's texture boxes ready to be replaced or adjusted. */
+async function importEmbeddedMaps(stats: import('../scripts/model-viewer').ModelStats, onProgress?: (what: string, fraction: number) => void): Promise<Record<string, MatMaps>> {
+  const maps: Record<string, MatMaps> = {};
+  const done = new Map<unknown, string>();
+  const list = stats.textures.filter((x) => x.source && x.materials.length);
+  for (let i = 0; i < list.length; i++) {
+    const tx = list[i]; onProgress?.(`Importing textures ${i + 1}/${list.length}`, i / list.length);
+    let url = done.get(tx.source);
+    if (!url) {
+      try {
+        const c = document.createElement('canvas'); c.width = tx.width; c.height = tx.height;
+        c.getContext('2d')!.drawImage(tx.source as CanvasImageSource, 0, 0, c.width, c.height);
+        const blob: Blob | null = await new Promise((r) => c.toBlob(r, 'image/webp', 0.92));
+        if (!blob) continue;
+        url = await uploadMedia(new File([blob], `${tx.id || 'tex'}.webp`, { type: 'image/webp' }), 'models');
+        done.set(tx.source, url);
+      } catch { continue; }   // an unreadable texture simply stays embedded in the model
+    }
+    const packed = ['aoMap', 'roughnessMap', 'metalnessMap'].filter((k) => tx.slots.includes(k as never));
+    for (const mat of tx.materials) {
+      const m = (maps[mat] ??= {});
+      if (packed.length >= 2) m.packed = { url, r: tx.slots.includes('aoMap' as never) ? 'ao' : 'none', g: tx.slots.includes('roughnessMap' as never) ? 'roughness' : 'none', b: tx.slots.includes('metalnessMap' as never) ? 'metallic' : 'none' };
+      else for (const ch of tx.slots) { const slot = CHANNEL_SLOT[ch]; if (slot && !m[slot]) m[slot] = url; }
+    }
+  }
+  return maps;
+}
+
 /** Measures the model, renders a cover image, uploads the part files + cover, and prepends the entry. */
 export async function publishModel(files: File[], meta: { title: string; note: string }, opts: { viewer?: Viewer | null; onProgress?: (what: string, fraction: number) => void } = {}): Promise<ModelEntry[]> {
   // shrink textures (WebP, max 2048 px) before the size check and upload
@@ -72,12 +103,16 @@ export async function publishModel(files: File[], meta: { title: string; note: s
   files = shrunk;
   const big = files.find((f) => f.size > MAX_BYTES);
   if (big) throw new Error(`"${big.name}" is over 50 MB (Supabase Free limit). Split the model into parts and upload them as a .zip.`);
-  const { stats, thumb, materials } = await withViewer(files, async (v) => ({ stats: v.stats!, thumb: await v.thumbnail(), materials: v.materialNames() }), opts.viewer);
+  const { stats, thumb, materials, maps } = await withViewer(files, async (v) => {
+    let maps: Record<string, MatMaps> = {};
+    try { maps = await importEmbeddedMaps(v.stats!, opts.onProgress); } catch { /* optional: the textures stay inside the model */ }   // while the viewer still holds the images
+    return { stats: v.stats!, thumb: await v.thumbnail(), materials: v.materialNames(), maps };
+  }, opts.viewer);
   const parts: ModelPart[] = [];
   for (let i = 0; i < files.length; i++) parts.push({ name: files[i].name, url: await uploadMedia(files[i], 'models', (f) => opts.onProgress?.(`${files.length > 1 ? `${i + 1}/${files.length} ` : ''}${files[i].name.replace(/^.*\./, '').toUpperCase()}`, f)) });
   const thumbUrl = await uploadMedia(new File([thumb], 'thumb.jpg', { type: 'image/jpeg' }), 'models');
   const items = await fetchModels(true);
-  const entry: ModelEntry = { id: Date.now().toString(36), title: meta.title, note: meta.note, url: parts[0].url, parts, thumb: thumbUrl, tris: stats.tris, verts: stats.verts, bones: stats.bones, textures: stats.textures.length, fileBytes: files.reduce((a, f) => a + f.size, 0), createdAt: new Date().toISOString(), materials, maps: {} };
+  const entry: ModelEntry = { id: Date.now().toString(36), title: meta.title, note: meta.note, url: parts[0].url, parts, thumb: thumbUrl, tris: stats.tris, verts: stats.verts, bones: stats.bones, textures: stats.textures.length, fileBytes: files.reduce((a, f) => a + f.size, 0), createdAt: new Date().toISOString(), materials, maps };
   const next = [entry, ...items];
   await saveModels(next);
   return next;

@@ -401,7 +401,7 @@ export class ModelViewer {
       }
       mesh.userData.orig = Array.isArray(orig) ? out : out[0];
     }
-    this.derived.clear();
+    this.derived.clear(); this.texDerived.clear();
     this.stats = this.measure(this.stats?.fileBytes ?? 0);
     this.apply();
     return this.stats;
@@ -446,7 +446,7 @@ export class ModelViewer {
       this.root.traverse((o: any) => { o.geometry?.dispose?.(); });
     }
     for (const o of this.overlays) o.removeFromParent();
-    this.overlays = []; this.meshes = []; this.mixer = null; this.action = null; this.clips = []; this.derived.clear();
+    this.overlays = []; this.meshes = []; this.mixer = null; this.action = null; this.clips = []; this.derived.clear(); this.texDerived.clear();
     if (this.grid) { this.scene.remove(this.grid); this.grid.geometry.dispose(); this.grid = null; }
   }
 
@@ -525,14 +525,17 @@ export class ModelViewer {
   setWireOverlay(on: boolean) { this.wireOverlay = on; this.apply(); }
   setMode(m: ViewMode) { this.mode = m; this.apply(); }
 
+  private texDerived = new Map<THREE.Material, Map<string, THREE.Material>>();
   private derive(mat: THREE.Material): THREE.Material {
     const key = mat;
     let d = this.derived.get(key);
     const std = mat as THREE.MeshStandardMaterial;
     if (this.mode === 'texture') {
+      const cached = this.texDerived.get(mat)?.get(this.channel); if (cached) return cached;   // switching maps back and forth reuses the material (no shader recompile)
       const tex = (std as any)[this.channel] as THREE.Texture | null | undefined;
       const basic = new THREE.MeshBasicMaterial({ map: tex ?? null, color: tex ? '#ffffff' : (this.channel === 'map' ? std.color ?? '#888' : '#26242c'), transparent: !!std.transparent || this.channel === 'alphaMap', alphaTest: std.alphaTest, side: std.side, toneMapped: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
       if (this.channel === 'alphaMap' && tex) { basic.map = null; basic.color = new THREE.Color('#fff'); basic.alphaMap = tex; basic.transparent = true; }
+      (this.texDerived.get(mat) ?? this.texDerived.set(mat, new Map()).get(mat)!).set(this.channel, basic);
       return basic;
     }
     if (!d) {
@@ -613,11 +616,15 @@ export class ModelViewer {
   }
 }
 
-/** Draw a UV layout (and optionally the texture behind it) onto a 2D canvas. glTF UV origin is top-left. */
-export function drawUV(canvas: HTMLCanvasElement, meshes: UVMesh[], background: CanvasImageSource | null, only: number | null = null) {
-  const S = canvas.width, g = canvas.getContext('2d')!;
-  g.clearRect(0, 0, S, S); g.fillStyle = '#0a0a0e'; g.fillRect(0, 0, S, S);
-  if (background) { g.globalAlpha = 0.55; try { g.drawImage(background, 0, 0, S, S); } catch { /* unreadable source */ } g.globalAlpha = 1; }
+/** UV wireframes are expensive (tens of thousands of strokes), so each selection is drawn once onto a transparent layer and re-used
+    whenever only the picture behind it changes. */
+const uvLayers = new WeakMap<UVMesh[], Map<string, HTMLCanvasElement>>();
+function uvLayer(meshes: UVMesh[], only: number | null, S: number): HTMLCanvasElement {
+  const cache = uvLayers.get(meshes) ?? uvLayers.set(meshes, new Map()).get(meshes)!;
+  const key = `${only ?? 'all'}@${S}`;
+  const hit = cache.get(key); if (hit) return hit;
+  const layer = document.createElement('canvas'); layer.width = layer.height = S;
+  const g = layer.getContext('2d')!;
   g.strokeStyle = 'rgba(127,231,255,.75)'; g.lineWidth = Math.max(0.6, S / 1400);
   const list = only === null ? meshes : [meshes[only]].filter(Boolean);
   for (const m of list) {
@@ -630,5 +637,16 @@ export function drawUV(canvas: HTMLCanvasElement, meshes: UVMesh[], background: 
     }
     g.stroke();
   }
+  if (cache.size > 6) cache.delete(cache.keys().next().value as string);
+  cache.set(key, layer);
+  return layer;
+}
+
+/** Draw a UV layout (and optionally the texture behind it) onto a 2D canvas. glTF UV origin is top-left. */
+export function drawUV(canvas: HTMLCanvasElement, meshes: UVMesh[], background: CanvasImageSource | null, only: number | null = null) {
+  const S = canvas.width, g = canvas.getContext('2d')!;
+  g.clearRect(0, 0, S, S); g.fillStyle = '#0a0a0e'; g.fillRect(0, 0, S, S);
+  if (background) { g.globalAlpha = 0.55; try { g.drawImage(background, 0, 0, S, S); } catch { /* unreadable source */ } g.globalAlpha = 1; }
+  g.drawImage(uvLayer(meshes, only, S), 0, 0);
   g.strokeStyle = 'rgba(255,255,255,.28)'; g.strokeRect(0.5, 0.5, S - 1, S - 1);
 }

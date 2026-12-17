@@ -38,7 +38,7 @@ const t = (en: string, vi: string) => (locale === 'vi' ? vi : en);
       <div class="vm-body">
         <div class="vm-stage" data-vm-stage>
           <div class="vm-host" data-vm-host></div>
-          <div class="vm-loading" data-vm-loading><span data-vm-loading-text>{t('Loading model…', 'Đang tải mô hình…')}</span><i><b data-vm-bar></b></i></div>
+          <div class="vm-loading" data-vm-loading role="status" aria-live="polite"><div class="vm-loading__orb" aria-hidden="true"></div><strong data-vm-loading-text>{t('Preparing 3D model…', 'Đang chuẩn bị mô hình 3D…')}</strong><i><b data-vm-bar></b></i><small>{t('Big models take a few seconds to build. The viewer opens as soon as it is ready.', 'Mô hình lớn cần vài giây để dựng. Khung xem sẽ mở ngay khi xong.')}</small></div>
           <p class="vm-error" data-vm-error hidden></p>
 
           <div class="vm-modes" data-vm-modes role="group" aria-label={t('View mode', 'Chế độ xem')}>
