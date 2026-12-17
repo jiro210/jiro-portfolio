@@ -1,5 +1,5 @@
 /** Inspector panels for the Works cards, the Pricing cards and the space background. */
-import { defaultBreakdown, defaultComets, defaultSkills, GALLERY_COLLECTION_ID, type BreakdownStep, type PriceItem, type SkillItem, type WorkItem } from '../lib/layout';
+import { defaultBreakdown, defaultComets, defaultSkills, PIPELINE_GROUPS, GALLERY_COLLECTION_ID, type BreakdownStep, type PriceItem, type SkillItem, type WorkItem } from '../lib/layout';
 import { ICON_NAMES } from '../scripts/pricing-render';
 import { normalizeUrl } from '../lib/url';
 import type { Ctx } from './ctx';
@@ -192,9 +192,9 @@ export function skillsPanel(ctx: Ctx): HTMLElement {
       hint('Tải PNG từ Flaticon rồi đưa vào đây, hoặc dán URL HTTPS trực tiếp của ảnh.'),
       textField('URL ảnh', s.icon ?? '', set('icon'), { placeholder: 'https://…', max: 2048 }),
       s.icon ? button('Gỡ biểu tượng', () => { set('icon')(''); ctx.rerender(); }) : null),
-    section('Proficiency',
-      checkField('Show a level bar', s.level !== null, (v) => { set('level')(v ? (s.level ?? 70) : null); ctx.rerender(); }),
-      ...(s.level !== null ? [rangeField('Level', s.level, (v) => set('level')(v), { min: 0, max: 100, step: 1 }, (n) => `${Math.round(n)}%`)] : [])));
+    section('Pipeline',
+      hint('Tick the stages of the 3D pipeline this tool is used for. No percentages are shown on the site.'),
+      ...PIPELINE_GROUPS.map((g) => checkField(g, !!s.pipeline?.includes(g), (v) => { const cur = new Set(s.pipeline ?? []); if (v) cur.add(g); else cur.delete(g); set('pipeline')(PIPELINE_GROUPS.filter((x) => cur.has(x))); })))); 
   return root;
 }
 

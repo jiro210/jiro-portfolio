@@ -32,11 +32,21 @@ export function cycleQuality() {
   try { localStorage.setItem(KEY, current); } catch { /* optional */ }
   location.reload();
 }
-// The button always reads "Full": lit like the Effects button = Full quality, dim = HD (lightest).
-document.querySelectorAll<HTMLButtonElement>('[data-quality-toggle]').forEach((b) => {
+// The button names the current state: Full (lit), HD (dim) or Off (all space effects switched off).
+import { isCosmicMotionReduced, onCosmicMotionChange } from './cosmic-motion';
+const buttons = () => document.querySelectorAll<HTMLButtonElement>('[data-quality-toggle]');
+function paint() {
+  const off = isCosmicMotionReduced();
   const full = current === 'full';
-  b.textContent = 'Full'; b.dataset.mode = current;
-  b.setAttribute('aria-pressed', String(full));
-  b.setAttribute('aria-label', full ? 'Full quality is on. Click to switch to HD (lightest).' : 'HD (lightest) is on. Click to switch to Full quality.');
-  b.addEventListener('click', cycleQuality);
-});
+  const mode = off ? 'off' : current;
+  buttons().forEach((b) => {
+    b.textContent = off ? 'Off' : full ? 'Full' : 'HD'; b.dataset.mode = mode;
+    b.setAttribute('aria-pressed', String(full && !off));
+    b.setAttribute('aria-label', off
+      ? `Effects are off (quality ${full ? 'Full' : 'HD'}). Click to switch to ${full ? 'HD' : 'Full'}.`
+      : full ? 'Full quality is on. Click to switch to HD (lightest).' : 'HD (lightest) is on. Click to switch to Full quality.');
+  });
+}
+buttons().forEach((b) => b.addEventListener('click', cycleQuality));
+paint();
+onCosmicMotionChange(paint);

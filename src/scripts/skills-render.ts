@@ -1,4 +1,4 @@
-/** Skills section: one card per tool, with a proficiency bar only when the owner has set a level (nothing is claimed otherwise). */
+/** Skills section: one card per tool, with the pipeline stages it is used for (Modeling / Sculpting, Retopo & UV, Texturing, Rigging, Real-time). No percentages. */
 import { defaultSkills, type SkillItem } from '../lib/layout';
 import { normalizeUrl } from '../lib/url';
 
@@ -35,13 +35,11 @@ export function renderSkills(items: SkillItem[] | null) {
     card.append(idx, top);
     const note = (vi && s.noteVi) || s.note;
     if (note) { const p = document.createElement('p'); p.textContent = note; card.append(p); }
-    if (typeof s.level === 'number') {
-      const bar = document.createElement('div'); bar.className = 'skill-card__bar';
-      bar.setAttribute('role', 'img'); bar.setAttribute('aria-label', `${s.name}: ${s.level}%`);
-      const on = Math.round(s.level / 5); // 20 segments = 5% each
-      for (let n = 0; n < 20; n++) { const seg = document.createElement('i'); if (n < on) { seg.className = 'is-on'; seg.style.setProperty('--d', `${n * 35}ms`); } bar.append(seg); }
-      const pct = document.createElement('b'); pct.textContent = `${s.level}%`;
-      card.append(bar, pct);
+    // No percentages: each tool shows the stages of the pipeline it is used for.
+    if (s.pipeline?.length) {
+      const row = document.createElement('ul'); row.className = 'skill-card__pipe'; row.setAttribute('aria-label', vi ? 'Công đoạn pipeline' : 'Pipeline stages');
+      for (const g of s.pipeline) { const li = document.createElement('li'); li.textContent = g; row.append(li); }
+      card.append(row);
     }
     return card;
   }));

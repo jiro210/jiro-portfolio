@@ -1,5 +1,6 @@
 /* Send animation after Lucian UX/UI Prompt #428 (MIT, c) 2026 Seokwoooo: the form folds into an envelope, the flap closes, a heart seal stamps on and it flies away. */
 import { isCosmicMotionReduced } from './cosmic-motion';
+import { rest } from '../lib/supabase-public';
 const reduced = () => isCosmicMotionReduced();
 const timers = new WeakMap<HTMLFormElement, number[]>();
 
@@ -47,14 +48,11 @@ document.addEventListener('submit', (event) => {
   const lines = ['name', 'email', 'service', 'budget', 'deadline', 'brief', 'references']
     .filter((name) => value(name))
     .map((name) => `${labelFor(name)}: ${displayValue(name)}`);
-  const subject = locale === 'vi' ? `Yêu cầu dự án 3D từ ${value('name')}` : `3D project request from ${value('name')}`;
-  const body = `${lines.join('\n\n')}\n\n${locale === 'vi' ? 'Gửi qua website portfolio @jiro.' : 'Sent from the @jiro portfolio website.'}`;
-  const openMail = () => {
-    const mailto = new URL('mailto:akatsukijiro04@gmail.com');
-    mailto.searchParams.set('subject', subject);
-    mailto.searchParams.set('body', body);
-    window.location.href = mailto.toString();
-  };
+  // Saved straight into the inbox (Supabase `inquiries`, readable only by the admin) — no mail app needed.
+  const message = lines.filter((l) => !l.startsWith(labelFor('name') + ':') && !l.startsWith(labelFor('email') + ':')).join('\n\n').slice(0, 2000);
+  let sent: Promise<void> | null = null;
+  const send = () => (sent ??= rest('inquiries', { method: 'POST', body: { name: value('name').slice(0, 80), contact: value('email').slice(0, 120), message: message || value('brief') }, prefer: 'return=minimal', signal: AbortSignal.timeout(10000) }).then(() => undefined));
+  sent = null;
 
   const again = form.querySelector<HTMLButtonElement>('.cf-again');
   const go = form.querySelector<HTMLElement>('.form-submit');
@@ -73,8 +71,14 @@ document.addEventListener('submit', (event) => {
     form.classList.add('is-fold');
     form.inert = true;
   }, 450);
-  later(() => { form.classList.add('is-fly'); openMail(); }, 1900);
-  later(() => {
+  later(() => { void send().catch(() => {}); }, 0);
+  later(() => { form.classList.add('is-fly'); }, 1900);
+  later(async () => {
+    try { await send(); } catch {
+      reset(form);
+      if (formStatus) formStatus.textContent = locale === 'vi' ? 'Chưa gửi được, hãy thử lại sau ít phút.' : 'Could not send. Please try again in a moment.';
+      return;
+    }
     form.classList.remove('is-fold', 'is-fly');
     form.style.width = ''; form.style.height = '';
     form.classList.add('is-sent');
