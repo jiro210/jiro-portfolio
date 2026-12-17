@@ -84,7 +84,7 @@
   .vm-modal{padding:0}
   .vm-controls-hint{display:none}
 }
-@media (prefers-reduced-motion:reduce){.vm-card,.vm-btn,.vm-tools button{transition:none}}
+html[data-cosmic-motion="off"] {.vm-card,.vm-btn,.vm-tools button{transition:none}}
 
 .vm-page::before{content:'';position:absolute;inset:-60px -120px;z-index:-1;pointer-events:none;background:radial-gradient(ellipse 70% 62% at 42% 38%,rgb(5 5 9 / 74%),rgb(5 5 9 / 40%) 55%,transparent 80%)}
 .vm-page .section-heading p{color:#c4bec9}
@@ -228,7 +228,7 @@ html.vm-open.has-cursor .vm-uv-open{cursor:zoom-in}
 .vm-ico:hover { border-color: var(--accent, #7fe7ff); color: #fff; }
 .vm-ico[aria-pressed="true"] { color: #04141a; background: #7fe7ff; border-color: #7fe7ff; }
 @media (max-width: 900px) { .vm-bones { width: min(250px, 72%); bottom: 34px; } .vm-bones-tab.is-open { left: calc(min(250px, 72%) + 8px); } }
-@media (prefers-reduced-motion: reduce) { .vm-bones, .vm-bones-tab { transition: none; } }
+html[data-cosmic-motion="off"] { .vm-bones, .vm-bones-tab { transition: none; } }
 /* keep the view-mode bar and the rig tools clear of the bone drawer */
 .vm-stage:has(.vm-bones-tab:not([hidden])) .vm-modes { margin-left: 48px; transition: margin-left .35s cubic-bezier(.2, .8, .2, 1); }
 .vm-stage:has(.vm-bones.is-open) .vm-modes { margin-left: calc(min(270px, 74%) + 54px); }
@@ -270,7 +270,7 @@ html[data-quality="hd"] .vm-panel, html[data-quality="hd"] .vm-panel * { animati
 .vm-modes__opts { display: flex; gap: 4px; max-width: 0; opacity: 0; overflow: hidden; white-space: nowrap; transition: max-width .38s cubic-bezier(.2, .8, .2, 1), opacity .25s, margin .3s; }
 .vm-modes.is-open .vm-modes__opts { max-width: min(560px, calc(100vw - 190px)); opacity: 1; margin-left: 6px; overflow-x: auto; scrollbar-width: none; }
 .vm-modes__opts button[aria-pressed="true"] { color: #04141a; background: #7fe7ff; }
-@media (prefers-reduced-motion: reduce) { .vm-modes__opts, .vm-modes__lead .vm-chev { transition: none; } }
+html[data-cosmic-motion="off"] { .vm-modes__opts, .vm-modes__lead .vm-chev { transition: none; } }
 
 /* Non-deform bones toggle (header of the bone list) */
 .vm-nondef { width: 32px; height: 32px; flex: none; }

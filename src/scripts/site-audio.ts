@@ -1,3 +1,4 @@
+import { isCosmicMotionReduced } from './cosmic-motion';
 export const DEFAULT_TRACK = '/audio/jiro-orbit.mp3';
 export const musicSource = (url: string) => /^https:\/\//i.test(url) ? url : DEFAULT_TRACK;
 
@@ -18,7 +19,7 @@ if (button && audio) {
   const label = button.querySelector<HTMLElement>('[data-music-label]');
   const vi = document.documentElement.lang === 'vi';
   const text = { on: vi ? 'BẬT NHẠC' : 'SOUND ON', off: vi ? 'TẮT NHẠC' : 'SOUND OFF' };
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduced = isCosmicMotionReduced();
 
   audio.loop = true;
   audio.preload = 'none';

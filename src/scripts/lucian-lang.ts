@@ -1,8 +1,9 @@
 /* Language picker after Lucian UX/UI Prompt #448 and text swap after #267 (MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#448 · #267).
    The globe opens a list; picking the other language rolls the label, swaps the menu words (slide up and out, new words in) and then opens that language's page. */
+import { isCosmicMotionReduced } from './cosmic-motion';
 const root = document.querySelector<HTMLElement>('[data-lang]');
 if (root) {
-  const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduced = () => isCosmicMotionReduced();
   const button = root.querySelector<HTMLButtonElement>('.u448-b')!;
   const list = root.querySelector<HTMLElement>('.u448-p')!;
   const label = root.querySelector<HTMLElement>('.u448-lb')!;

@@ -1,10 +1,11 @@
 /** Fullscreen document window (PDF via pdf.js, or an image) that grows out of the button, with zoom. */
+import { isCosmicMotionReduced } from './cosmic-motion';
 import * as pdfjs from 'pdfjs-dist';
 import workerSrc from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerSrc;
 const MIN = 0.5, MAX = 4, MAX_PIXELS = 12_000_000;
-const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const reduced = isCosmicMotionReduced();
 let openState: { close: () => void } | null = null;
 
 const h = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = '') => { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; };

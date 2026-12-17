@@ -4,6 +4,7 @@
  *      level 1 → lower pixel ratio, level 2 → slower frame pacing and no black-hole particles.
  *  - Keeps the page usable when the browser drops a WebGL context (low memory, many tabs).
  */
+import { isCosmicMotionReduced } from './cosmic-motion';
 import { subscribe } from './clock';
 
 const root = document.documentElement;
@@ -39,7 +40,7 @@ function probe(now: number) {
     if (now - slowSince > 3500) { setLevel(level + 1); slowSince = 0; ema = 16.7; warmUntil = now + 3000; }
   } else slowSince = 0;
 }
-if (!matchMedia('(prefers-reduced-motion: reduce)').matches) subscribe(probe, 0);
+if (!isCosmicMotionReduced()) subscribe(probe, 0);
 
 /** Hides a canvas when its WebGL context is lost and shows it again when the browser restores it. */
 export function watchContext(canvas: HTMLCanvasElement, rebuildOnRestore = false) {

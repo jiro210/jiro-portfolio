@@ -10,6 +10,9 @@ export function isCosmicMotionReduced() {
   return preference === null ? system.matches : preference === 'off';
 }
 
+/** Drop-in for the `prefers-reduced-motion` media query: the site's own Effects switch (which overrides the system setting) decides. */
+export const motionQuery = { get matches() { return isCosmicMotionReduced(); } };
+
 const changes = new EventTarget();
 const button = document.querySelector<HTMLButtonElement>('[data-cosmic-motion]');
 function sync() {

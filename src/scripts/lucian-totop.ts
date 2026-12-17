@@ -1,9 +1,10 @@
 /* Back to top with a progress ring after Lucian UX/UI Prompt #450 (MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#450).
    The ring fills as far as you have read; pressing it sends the arrow up and scrolls back to the top. */
+import { isCosmicMotionReduced } from './cosmic-motion';
 const button = document.querySelector<HTMLButtonElement>('[data-to-top]');
 if (button) {
   const root = document.documentElement;
-  const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduced = () => isCosmicMotionReduced();
   let queued = false;
 
   const update = () => {

@@ -830,7 +830,7 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
     solar.update(dt, t, reduced);
     renderer.clear();
     renderer.render(sky, skyCamera);
-    const warped = document.documentElement.dataset.scene === 'hero' && lens?.start(renderer, now, t);
+    const warped = (document.documentElement.dataset.scene === 'hero' || warpLevel() > .02) && lens?.start(renderer, now, t);
     if (warped) renderer.clear();
     else renderer.clearDepth();
     solar.render(renderer);

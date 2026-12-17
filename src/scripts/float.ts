@@ -1,3 +1,4 @@
+import { isCosmicMotionReduced } from './cosmic-motion';
 export {};
 /**
  * Soft, springy mouse parallax for page elements: nothing sits perfectly still, and everything leans a little away from
@@ -5,7 +6,7 @@ export {};
  * `transform`, so they never fight with this). Off for touch and reduced-motion; pauses while the black hole holds the cursor.
  */
 const fine = matchMedia('(pointer: fine)').matches;
-const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const reduced = isCosmicMotionReduced();
 
 type Item = { el: HTMLElement; depth: number; x: number; y: number; vx: number; vy: number; ph: number };
 const DEPTH: [string, number][] = [

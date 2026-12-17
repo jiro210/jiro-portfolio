@@ -7,9 +7,10 @@
  *  - Click the centre card → a fixed 16:9 detail view (image or video) opens with a smooth zoom.
  *    Scroll inside it to read the description and open the links.
  */
+import { isCosmicMotionReduced } from './cosmic-motion';
 import { normalizeUrl } from '../lib/url';
 
-const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const reduced = isCosmicMotionReduced();
 const ease = 'cubic-bezier(.2,.8,.2,1)';
 const narrow = window.matchMedia('(max-width: 899px)').matches; // blur filters repaint every frame: too heavy on phones
 const safeUrl = (value: string) => normalizeUrl(value);

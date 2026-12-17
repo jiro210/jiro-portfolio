@@ -1,3 +1,4 @@
+import { isCosmicMotionReduced } from './cosmic-motion';
 import { createPagination } from '../lib/pagination-bar';
 import { normalizeCrop, paintEdgeCrop } from '../lib/gallery-crop-math';
 import { GALLERY_COLLECTION_ID, type Layout, type WorkItem } from '../lib/layout';
@@ -37,7 +38,7 @@ function button(text: string, label: string, action: () => void) {
    the picture grows out of its thumbnail and shrinks back into it, double-click zooms (drag to pan), swipe sideways to change picture, drag down to close. */
 function lightbox(items: WorkItem[], initial: number, trigger: HTMLElement) {
   let index = initial;
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduced = isCosmicMotionReduced();
   const dialog = document.createElement('dialog');
   dialog.className = 'gallery-viewer';
   dialog.setAttribute('aria-label', vi ? 'Xem ảnh' : 'Artwork viewer');

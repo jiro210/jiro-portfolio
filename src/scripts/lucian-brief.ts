@@ -1,6 +1,7 @@
 /* Rotating-example prompt box after Lucian UX/UI Prompt #233 (MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#233).
    In the empty brief field example requests type themselves out and erase; the chips below type a starter brief into the field. */
-const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+import { isCosmicMotionReduced } from './cosmic-motion';
+const reduced = () => isCosmicMotionReduced();
 
 function mount() {
   const box = document.querySelector<HTMLElement>('[data-brief-box]');

@@ -3,6 +3,7 @@
  * with the scroll); a layer fades in while its page covers the screen and fades out as the page leaves.
  * Each layer breathes and sways a little (pure CSS transform animation).
  */
+import { isCosmicMotionReduced } from './cosmic-motion';
 import { pickVideo } from './video-lite';
 import { geoOf, isDesktop, SECTIONS, SECTION_IDS, type Layout, type MediaItem } from '../lib/layout';
 import { mountPortraitRig } from './portrait-rig';
@@ -17,7 +18,7 @@ let wrap: HTMLElement | null = null;
 let cfg: Layout | null = null;
 let rigKey = '';
 let unmountRig: (() => void) | undefined;
-const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const reduced = isCosmicMotionReduced();
 const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const CURVES = { smooth: (t: number) => t * t * (3 - 2 * t), linear: (t: number) => t, late: (t: number) => t * t * t } as Record<string, (t: number) => number>;
 

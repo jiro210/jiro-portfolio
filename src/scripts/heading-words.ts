@@ -1,5 +1,6 @@
 /* Big-topic headings: the words rise one by one when the heading scrolls into view, and again whenever it comes back.
    Motion values follow Lucian UX/UI Prompt #419 (MIT, c) 2026 Seokwoooo; the hero title keeps its own script (hero-words.ts). */
+import { isCosmicMotionReduced } from './cosmic-motion';
 const root = document.documentElement;
 const SEL = [
   'main :is(h1, h2).display', '.gallery-label', '#models-heading', '#skills-heading', '#work-heading', '#process-title', '#services-heading',
@@ -30,7 +31,7 @@ function split(node: Node, state: { i: number }) {
 }
 
 function run() {
-  if (root.classList.contains('is-editing') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;   // editor keeps plain, editable text
+  if (root.classList.contains('is-editing') || isCosmicMotionReduced()) return;   // editor keeps plain, editable text
   const io = new IntersectionObserver((entries) => {
     for (const e of entries) e.target.classList.toggle('hw-in', e.isIntersecting);
   }, { threshold: 0.35 });

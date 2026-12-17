@@ -1,8 +1,9 @@
 /* Layered parallax after Lucian UX/UI Prompt #309 (MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#309).
    Home hero: as you scroll, the headline, the caption and the scroll cue move at different speeds and the headline sinks and fades,
    giving the first screen depth; the cursor also nudges the layers a few pixels. Disabled in the editor and for reduced motion. */
+import { motionQuery } from './cosmic-motion';
 const root = document.documentElement;
-const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const reduced = motionQuery;
 const hero = document.querySelector<HTMLElement>('#hero.hero');
 
 if (hero && !root.classList.contains('is-editing') && !reduced.matches && root.dataset.quality !== 'hd') {

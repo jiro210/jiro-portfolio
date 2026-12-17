@@ -28,7 +28,7 @@
 @keyframes music-bar { from { height: 4px; } to { height: 16px; } }
 .music-toggle:hover { color: #F4F4F6; border-color: rgba(255, 255, 255, .3); }
 .music-toggle:focus-visible { outline: 2px solid #B69A82; outline-offset: 3px; }
-@media (prefers-reduced-motion: reduce) { .music-toggle[aria-pressed="true"] .music-toggle__bars i { animation: none; height: 12px; } }
+html[data-cosmic-motion="off"] { .music-toggle[aria-pressed="true"] .music-toggle__bars i { animation: none; height: 12px; } }
 .motion-toggle {
   display: inline-grid; place-items: center; min-height: 36px; padding: 0 12px; white-space: nowrap;
   color: #d1c2e7; background: #100b20; border: 1px solid #8a72ab70; border-radius: 999px; cursor: pointer;
@@ -127,10 +127,10 @@ html:has(dialog.gallery-viewer[open]) .cursor { visibility: hidden; }
 :root[data-cosmic-motion="off"]::view-transition-group(*),
 :root[data-cosmic-motion="off"]::view-transition-old(*),
 :root[data-cosmic-motion="off"]::view-transition-new(*) { animation-duration: .01ms !important; animation-delay: 0ms !important; }
-@media (prefers-reduced-motion: reduce) {
-  :root:not([data-cosmic-motion="on"])::view-transition-group(*),
-  :root:not([data-cosmic-motion="on"])::view-transition-old(*),
-  :root:not([data-cosmic-motion="on"])::view-transition-new(*) { animation-duration: .01ms !important; animation-delay: 0ms !important; }
+html[data-cosmic-motion="off"] {
+  &:not([data-cosmic-motion="on"])::view-transition-group(*),
+  &:not([data-cosmic-motion="on"])::view-transition-old(*),
+  &:not([data-cosmic-motion="on"])::view-transition-new(*) { animation-duration: .01ms !important; animation-delay: 0ms !important; }
 }
 
 .char-layer__idle.has-portrait-rig > .char-layer__media { visibility: hidden; }
@@ -149,7 +149,7 @@ html:has(dialog.gallery-viewer[open]) .cursor { visibility: hidden; }
 }
 .portrait-rig__blink { opacity: 0; animation: portrait-blink 7.6s infinite; }
 @keyframes portrait-blink { 0%, 62%, 65%, 100% { opacity: 0; } 63%, 64% { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .portrait-rig__blink { animation: none; } }
+html[data-cosmic-motion="off"] { .portrait-rig__blink { animation: none; } }
 #gallery .gallery__item { margin: 0; }
 #gallery .gallery__item:hover { transform: none; }
 #gallery .gallery-empty { width: auto; margin-inline: auto; text-align: center; }
@@ -277,7 +277,7 @@ html[data-orbit="project"] .site-footer { position: relative; z-index: 1; }
 @keyframes pv-blur { from { opacity: 0; filter: blur(18px); transform: scale(1.04); } }
 @keyframes pv-glow { from { text-shadow: 0 0 0 #c9b8ee00; } to { text-shadow: 0 0 .5em #c9b8eecc, 0 0 1.4em #8b6fd0aa; } }
 @keyframes pv-reveal { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
-@media (prefers-reduced-motion: reduce) { .pv-title, .pv-title span { animation: none !important; } }
+html[data-cosmic-motion="off"] { .pv-title, .pv-title span { animation: none !important; } }
 @media (max-width: 700px) { .pv-back { justify-self: center; } }
 
 /* About: the title, text and CV / Portfolio buttons sit on the vertical middle of the screen (desktop and tablet) */
@@ -371,7 +371,7 @@ html { overflow-x: clip; max-width: 100%; }
 /* Softer arrival: the stage eases its opacity instead of following every scroll step. */
 [data-stage-scroll] { transition: opacity .38s cubic-bezier(.22, .7, .2, 1); }
 .character-stage__portrait, .character-stage__model { transition-property: opacity, transform, filter, top, left, right, width, height; transition-duration: .7s; transition-timing-function: cubic-bezier(.22, .7, .2, 1); }
-@media (prefers-reduced-motion: reduce) { [data-stage-scroll], .character-stage__portrait, .character-stage__model { transition: none; } }
+html[data-cosmic-motion="off"] { [data-stage-scroll], .character-stage__portrait, .character-stage__model { transition: none; } }
 
 /* Channels: Linktree-style link buttons */
 .hire-channels-head{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:0 0 18px}

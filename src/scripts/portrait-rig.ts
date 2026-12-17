@@ -1,3 +1,4 @@
+import { isCosmicMotionReduced } from './cosmic-motion';
 import type { PortraitRig } from '../lib/layout';
 
 function image(url: string, name: string) {
@@ -39,13 +40,13 @@ export function mountPortraitRig(host: HTMLElement, rig: PortraitRig) {
     if (!cancelled) { wrapper.hidden = false; host.classList.add('has-portrait-rig'); }
   }).catch(() => wrapper.remove());
 
-  const fine = matchMedia('(pointer: fine) and (prefers-reduced-motion: no-preference)');
+  const fine = matchMedia('(pointer: fine)');
   function look(x: number, y: number) {
     wrapper.style.setProperty('--rig-x', String(x));
     wrapper.style.setProperty('--rig-y', String(y));
   }
   const move = (event: PointerEvent) => {
-    if (fine.matches && event.pointerType !== 'touch' && document.documentElement.dataset.scene === 'hero') {
+    if (fine.matches && !isCosmicMotionReduced() && event.pointerType !== 'touch' && document.documentElement.dataset.scene === 'hero') {
       look(event.clientX / innerWidth * 2 - 1, event.clientY / innerHeight * 2 - 1);
     }
   };

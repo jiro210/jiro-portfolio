@@ -1,10 +1,11 @@
 /* Scramble-decoding labels after Lucian UX/UI Prompt #245 (MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#245).
    Small caps labels (eyebrows, hero kicker, caption) spin through random symbols and settle left to right when they scroll into view;
    hover a label to decode it once more. The editor is left alone. */
+import { motionQuery } from './cosmic-motion';
 const GLYPH = '!<>-_/[]{}=+~^?#%&@$01';
 const SEL = '.eyebrow, .hero-kicker, .hero-caption b, .not-found__code';
 const root = document.documentElement;
-const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const reduced = motionQuery;
 
 type Cell = { node: Text; orig: string };
 const state = new WeakMap<HTMLElement, { cells: Cell[]; raf: number }>();

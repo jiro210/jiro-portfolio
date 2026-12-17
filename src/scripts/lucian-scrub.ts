@@ -2,10 +2,11 @@
    Move the cursor across a work thumbnail whose video is a direct file (mp4/webm…) and the video steps with your position;
    a thin progress bar fills and the time floats above the cursor. Leaving returns to the cover picture.
    YouTube / Vimeo / Facebook links can't be scrubbed from outside, so those cards stay as they are. */
+import { isCosmicMotionReduced } from './cosmic-motion';
 const FILE = /\.(mp4|webm|mov|m4v|ogv)(\?|#|$)/i;
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`;
 
-if (matchMedia('(hover: hover) and (pointer: fine)').matches && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+if (matchMedia('(hover: hover) and (pointer: fine)').matches && !isCosmicMotionReduced()) {
   const ready = new WeakMap<HTMLElement, { v: HTMLVideoElement; bar: HTMLElement; tip: HTMLElement }>();
 
   function setup(card: HTMLElement) {

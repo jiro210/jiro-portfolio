@@ -40,4 +40,4 @@
 .pi-steps--tvc .pi-step { background: rgb(255 255 255 / 3%); }
 .pi-terms { display: grid; gap: 12px; margin: 0; padding: 22px 22px 22px 40px; color: #cfc8dc; font-size: 14px; line-height: 1.6; }
 @media (max-width: 600px) { .pi-step { grid-template-columns: 40px 1fr; } }
-@media (prefers-reduced-motion: reduce) { .pi-set img { transition: none; } }
+html[data-cosmic-motion="off"] { .pi-set img { transition: none; } }

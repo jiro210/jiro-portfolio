@@ -1,3 +1,4 @@
+import { isCosmicMotionReduced } from './cosmic-motion';
 import { onPerfChange, perfLevel, watchContext } from './perf';
 import { mountCharacterLayers } from './character-layers';
 import { quality } from './quality';
@@ -13,7 +14,7 @@ export async function mountAmbientScene(root: HTMLElement): Promise<() => void> 
   let renderer: import('three').WebGLRenderer | undefined;
   let raf = 0;
   let disposed = false;
-  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reducedMotion = isCosmicMotionReduced();
   const lowPower = window.matchMedia('(max-width: 720px)').matches || /Android|iPhone|iPad/i.test(navigator.userAgent);
 
   try {

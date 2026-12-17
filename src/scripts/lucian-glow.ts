@@ -1,11 +1,12 @@
 /* Cursor-lit glowing card borders after Lucian UX/UI Prompt #228 (MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#228).
    One soft light follows the cursor: it spreads along the borders of the cards under it and of the neighbours across the gaps,
    lightly brightens their insides, and fades slowly once the cursor leaves. Mouse/pen only; touch keeps the plain cards. */
+import { motionQuery } from './cosmic-motion';
 const CARDS = '.pricing-card, .skill-card, .vm-card, .gallery__item, .wc-card, [data-wc-card]';
 const root = document.documentElement;
 
 if (matchMedia('(hover: hover) and (pointer: fine)').matches && document.documentElement.dataset.quality !== 'hd') {
-  const rm = matchMedia('(prefers-reduced-motion: reduce)');
+  const rm = motionQuery;
   let px = -999, py = -999, o = 0, oT = 0, raf = 0, last = 0;
 
   function edgeOf(card: HTMLElement): HTMLElement {

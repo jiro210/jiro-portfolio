@@ -1,4 +1,5 @@
 /* Hero headline: words rise one by one from below and settle, the last word glows. Motion values follow Lucian UX/UI Prompt #419 (MIT, c) 2026 Seokwoooo. */
+import { isCosmicMotionReduced } from './cosmic-motion';
 const root = document.documentElement;
 
 function split(node: Node, state: { i: number }) {
@@ -26,7 +27,7 @@ function split(node: Node, state: { i: number }) {
 function run() {
   const h1 = document.querySelector<HTMLElement>('.hero h1 .fragment');
   if (!h1 || h1.dataset.hw === '1') return;
-  if (root.classList.contains('is-editing') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;   // editor keeps plain, editable text
+  if (root.classList.contains('is-editing') || isCosmicMotionReduced()) return;   // editor keeps plain, editable text
   const heading = h1.closest('h1');
   heading?.setAttribute('aria-label', h1.textContent?.replace(/\s+/g, ' ').trim() ?? '');
   h1.dataset.hw = '1';

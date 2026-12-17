@@ -1,10 +1,11 @@
 /* Hold-to-warp starfield after Lucian UX/UI Prompt #330 (MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#330).
    Hold the "Hold to warp" button (or Space/Enter on it): stars fly out of the centre, speed builds, they stretch into blue streaks.
    Let go and they ease back and fade. The cursor steers while warping. Draws only while active, so it costs nothing at rest. */
+import { motionQuery } from './cosmic-motion';
 import { setWarpLevel } from './warp-state';
 
 const btn = document.querySelector<HTMLButtonElement>('[data-warp]');
-const rm = matchMedia('(prefers-reduced-motion: reduce)');
+const rm = motionQuery;
 
 if (btn && !document.documentElement.classList.contains('is-editing')) {
   const cv = document.createElement('canvas');

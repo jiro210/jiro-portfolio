@@ -5,6 +5,7 @@
  * Pictures come from the layout (`site_settings`, edited with ?edit=1); a stage with no picture is skipped, and with fewer
  * than two pictures the whole section stays hidden.
  */
+import { isCosmicMotionReduced } from './cosmic-motion';
 import type { BreakdownStep } from '../lib/layout';
 
 type Stage = { id: string; label: string; url: string };
@@ -13,7 +14,7 @@ type Controller = { key: string; root: HTMLElement; position: () => number; disp
 /** Same-site paths (public/…) and https pictures only. */
 const safeUrl = (value: string) => /^(https:\/\/|\/(?!\/))/i.test(value.trim()) ? value.trim() : '';
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
-const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const reduced = () => isCosmicMotionReduced();
 
 let current: Controller | null = null;
 let latest: BreakdownStep[] | null = null;

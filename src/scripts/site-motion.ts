@@ -1,4 +1,5 @@
-const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+import { isCosmicMotionReduced } from './cosmic-motion';
+const reducedMotion = isCosmicMotionReduced();
 
 if (!reducedMotion && 'IntersectionObserver' in window) {
   document.documentElement.classList.add('reveal-ready');

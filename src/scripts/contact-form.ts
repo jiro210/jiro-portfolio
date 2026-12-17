@@ -1,5 +1,6 @@
 /* Send animation after Lucian UX/UI Prompt #428 (MIT, c) 2026 Seokwoooo: the form folds into an envelope, the flap closes, a heart seal stamps on and it flies away. */
-const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+import { isCosmicMotionReduced } from './cosmic-motion';
+const reduced = () => isCosmicMotionReduced();
 const timers = new WeakMap<HTMLFormElement, number[]>();
 
 function reset(form: HTMLFormElement) {

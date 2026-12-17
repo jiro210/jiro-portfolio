@@ -1,10 +1,11 @@
 /* Launcher-bubble support chat after Lucian UX/UI Prompt #215 (MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#215):
    the window grows out of the bubble, the channel is picked with chips, and a reply appears after three bouncing dots. */
+import { isCosmicMotionReduced } from './cosmic-motion';
 import { rest } from '../lib/supabase-public';
 
 const EMAIL = 'akatsukijiro04@gmail.com';
 const MESSENGER = 'https://m.me/0jiro';
-const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const reduced = () => isCosmicMotionReduced();
 
 const root = document.querySelector<HTMLElement>('[data-chat]');
 if (root) {

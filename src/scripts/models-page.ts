@@ -3,6 +3,7 @@
  * Visitors only view published characters. Models are added, textured and removed in the admin editor:
  * GLB + thumbnail go to the public Supabase bucket `media`, the list lives in `site_settings.models`.
  */
+import { isCosmicMotionReduced } from './cosmic-motion';
 import { fetchModels, partsOf, type ModelEntry as Entry } from '../lib/models-store';
 import { GROUPS, type BoneGroup, type RigView } from './rig-view';
 import { LOOKS, LOOK_OFF, type Look, type ToneName } from './viewer-post';
@@ -25,7 +26,7 @@ function init(page: HTMLElement) {
   const checkerBox = $('[data-vm-checker]'), checkerRange = $<HTMLInputElement>('[data-vm-checker-range]'), uvOpen = $<HTMLButtonElement>('[data-vm-uv-open]');
     const channelBox = $('[data-vm-channel]'), channelSel = $<HTMLSelectElement>('[data-vm-channel-select]');
   const animBtn = document.querySelector<HTMLButtonElement>('[data-tool="anim"]')!;
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduce = isCosmicMotionReduced();
 
   // the dialog must sit above the site header's stacking context
   document.body.append(modal, toast);
