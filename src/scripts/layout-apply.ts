@@ -6,6 +6,7 @@ import { isDesktop, type ElOverride, type Layout, type WorkItem } from '../lib/l
 import { renderPricing } from './pricing-render';
 import { renderWorks } from './works-render';
 import { renderSkills } from './skills-render';
+import { renderChannels } from './channels-render';
 import { renderIllustrations } from './illustration-render';
 import { applyLayerVars } from './character-layers';
 import { setSiteAudio } from './site-audio';
@@ -112,6 +113,7 @@ export function applyLayout(layout: Layout, legacyWorks: WorkItem[] | null = nul
   renderWorks(layout.works.items ?? legacyWorks, layout.works.collections);
   renderIllustrations(layout.works.items ?? legacyWorks, layout.galleryLayout);
   renderSkills(layout.skills.items);
+  renderChannels(layout.channels);
   renderPricing(layout.pricing.items);
   renderBreakdown(layout.breakdown.items);
   applyLayerVars(layout);

@@ -38,6 +38,7 @@ export type WorkItem = { title: string; category: string; description: string; i
 };
 /** A tool / app in the Skills section. `level` 0–100 draws the proficiency bar; empty = no bar (nothing is claimed). */
 export type SkillItem = { id: string; name: string; category: string; categoryVi?: string; level: number | null; note?: string; noteVi?: string; icon?: string; pipeline?: string[]; proficiency?: 'Advanced' | 'Intermediate' | 'Basic' };
+export type ChannelItem = { id: string; name: string; url: string; icon?: string; stat?: string };
 export const PROFICIENCY = ['Advanced', 'Intermediate', 'Basic'] as const;
 export const PIPELINE_GROUPS = ['Modeling / Sculpting', 'Retopo & UV', 'Texturing', 'Rigging', 'Real-time'] as const;
 export const defaultSkills = (): SkillItem[] => [
@@ -122,6 +123,7 @@ export type Layout = {
   mobile: Geo;                     // the phone layout (screens < 900 px wide); the fields below are the desktop layout
   motion: CharMotion;              // does the character react to the mouse / wave while scrolling? (default: stands still)
   skills: { items: SkillItem[] | null; pipelineOptions?: string[] };   // null = built-in starter list
+  channels: { items: ChannelItem[] | null; linktree?: string };   // null = the list in src/data/hire.ts
   works: { items: WorkItem[] | null; collections: Collection[] };      // null = not customised yet (legacy `works` setting / samples are used)
   pricing: { items: PriceItem[] | null };   // null = built-in four service cards
   cosmos: { comets: CometCfg };
@@ -144,7 +146,7 @@ export const SECTIONS: { id: string; label: string }[] = [
 ];
 export const defaultFx = (): Fx => ({ enter: 'none', exit: 'none', edge: 40, shape: 'classic', duration: 820, distance: 72 });
 export const emptyLayout = (): Layout => ({
-  mobile: emptyGeo(), motion: { mouse: false, scroll: true, breathe: true, strength: 1, pageSpeed: 1 }, skills: { items: null }, works: { items: null, collections: defaultCollections() }, pricing: { items: null }, cosmos: { comets: defaultComets() },
+  mobile: emptyGeo(), motion: { mouse: false, scroll: true, breathe: true, strength: 1, pageSpeed: 1 }, skills: { items: null }, channels: { items: null }, works: { items: null, collections: defaultCollections() }, pricing: { items: null }, cosmos: { comets: defaultComets() },
   elements: {}, character: {}, fade: {}, docs: { cv: '', portfolio: '' }, breakdown: { items: defaultBreakdown() }, audio: { src: '', volume: .28 }, galleryLayout: 'mosaic',
   galleryFrames: { desktop: {}, mobile: {} },
   hero2d: { rig: emptyPortraitRig(), media: {}, fx: {}, auto: {}, script: { ts: '', js: '' } },
@@ -156,6 +158,10 @@ export function normalizeLayout(raw: any): Layout {
   return {
     mobile: { elements: m.elements ?? {}, character: m.character ?? {}, fade: m.fade && typeof m.fade === 'object' ? m.fade : {} },
     motion: { mouse: l.motion?.mouse === true, scroll: l.motion?.scroll !== false, breathe: l.motion?.breathe !== false, strength: typeof l.motion?.strength === 'number' ? l.motion.strength : 1, pageSpeed: typeof l.motion?.pageSpeed === 'number' ? Math.min(2.5, Math.max(0.5, l.motion.pageSpeed)) : 1 },
+    channels: {
+      items: Array.isArray(l.channels?.items) ? l.channels.items.filter((x: any) => x && typeof x.name === 'string').slice(0, 16).map((x: any, i: number) => ({ id: String(x.id ?? `ch-${i}`), name: String(x.name).slice(0, 40), url: typeof x.url === 'string' ? x.url.slice(0, 2048) : '', icon: typeof x.icon === 'string' && x.icon ? x.icon.slice(0, 2048) : undefined, stat: typeof x.stat === 'string' && x.stat ? x.stat.slice(0, 40) : undefined })) : null,
+      linktree: typeof l.channels?.linktree === 'string' ? l.channels.linktree.slice(0, 2048) : undefined,
+    },
     skills: { items: Array.isArray(l.skills?.items) ? l.skills.items.filter((x: any) => x && typeof x.name === 'string').map((x: any, i: number) => ({ id: String(x.id ?? `skill-${i}`), name: String(x.name), category: String(x.category ?? ''), categoryVi: x.categoryVi ? String(x.categoryVi) : undefined, level: typeof x.level === 'number' ? Math.max(0, Math.min(100, x.level)) : null, note: x.note ? String(x.note) : undefined, noteVi: x.noteVi ? String(x.noteVi) : undefined, icon: typeof x.icon === 'string' ? x.icon : undefined, proficiency: (PROFICIENCY as readonly string[]).includes(x.proficiency) ? x.proficiency : undefined, pipeline: Array.isArray(x.pipeline) ? x.pipeline.filter((g: unknown) => typeof g === 'string' && g.trim()).map((g: string) => g.trim().slice(0, 40)).slice(0, 8) : undefined })) : null , pipelineOptions: Array.isArray(l.skills?.pipelineOptions) ? [...new Set<string>(l.skills.pipelineOptions.filter((g: unknown) => typeof g === 'string' && g.trim()).map((g: string) => g.trim().slice(0, 40)))].slice(0, 16) : [] },
     works: { items: Array.isArray(l.works?.items) ? sortGalleryUploads(l.works.items) : null, collections: normalizeCollections(l.works?.collections) }, pricing: { items: Array.isArray(l.pricing?.items) ? l.pricing.items : null },
     cosmos: { comets: { ...defaultComets(), ...(l.cosmos?.comets ?? {}) } },

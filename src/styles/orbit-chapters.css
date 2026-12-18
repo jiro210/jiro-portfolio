@@ -411,3 +411,5 @@ html.wc-open .blackhole, html.wc-open .nav-pill { opacity: 0; pointer-events: no
   .route-chapter .scene-heading { margin-bottom: 20px; }
   .section.hire { padding-top: clamp(12px, 2.5vh, 32px); gap: clamp(28px, 5vh, 56px); }
 }
+.hire-link__glyph.has-img { background: rgb(255 255 255 / 8%); overflow: hidden; }
+.hire-link__img { width: 70%; height: 70%; object-fit: contain; }

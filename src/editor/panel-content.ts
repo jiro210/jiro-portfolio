@@ -2,6 +2,8 @@
 import { defaultBreakdown, defaultComets, defaultSkills, PIPELINE_GROUPS, PROFICIENCY, GALLERY_COLLECTION_ID, type BreakdownStep, type PriceItem, type SkillItem, type WorkItem } from '../lib/layout';
 import { ICON_NAMES } from '../scripts/pricing-render';
 import { normalizeUrl } from '../lib/url';
+import { hire } from '../data/hire';
+import type { ChannelItem } from '../lib/layout';
 import type { Ctx } from './ctx';
 import { el } from './dom';
 import { button, dropZone, hint, numField, rangeField, section, selectField, textArea, textField, checkField } from './fields';
@@ -277,5 +279,52 @@ export function breakdownPanel(ctx: Ctx): HTMLElement {
       hint('Dùng cùng một góc máy và cùng tỉ lệ khung cho các giai đoạn thì chuyển cảnh mới mượt. Hoặc dán URL HTTPS, hay đường dẫn trong public/ (ví dụ /process/sculpt.webp).'),
       textField('URL ảnh', s.url, set('url'), { placeholder: 'https://… hoặc /process/…', max: 2048 }),
       s.url ? button('Gỡ ảnh', () => { set('url')(''); ctx.rerender(); }) : null));
+  return root;
+}
+
+/* ───────── Channels (YouTube, Bilibili… on /hire) ───────── */
+let chIdx = 0;
+export const pickChannel = (index: number) => { chIdx = index; };
+const seedChannels = (): ChannelItem[] => hire.channels.map((c, i) => ({ id: `ch-${i}`, name: c.name, url: c.url, stat: c.stat || undefined }));
+export function channelsPanel(ctx: Ctx): HTMLElement {
+  const items = ctx.layout.channels.items ?? seedChannels();
+  if (chIdx >= items.length) chIdx = Math.max(0, items.length - 1);
+  const mut = (fn: (list: ChannelItem[]) => void, coalesce?: string) => ctx.commit((l) => { l.channels.items ??= seedChannels(); fn(l.channels.items); }, { coalesce });
+  const root = el('div', { class: 'ed-panel' });
+  root.append(section('Channels',
+    hint('Each row is a button in the Channels block on the About page. Pick one to change its name, link and icon.'),
+    ...items.map((c, i) => listRow(c.name || 'Untitled', i === chIdx, {
+      onPick: () => { chIdx = i; ctx.rerender(); },
+      onUp: i > 0 ? () => { mut((l) => { [l[i - 1], l[i]] = [l[i], l[i - 1]]; }); chIdx = i - 1; ctx.rerender(); } : undefined,
+      onDown: i < items.length - 1 ? () => { mut((l) => { [l[i + 1], l[i]] = [l[i], l[i + 1]]; }); chIdx = i + 1; ctx.rerender(); } : undefined,
+      onDel: () => { mut((l) => { l.splice(i, 1); }); chIdx = Math.max(0, i - 1); ctx.rerender(); },
+    })),
+    button('＋ Add channel', () => {
+      if (items.length >= 16) { ctx.status('Up to 16 channels.', true); return; }
+      mut((l) => { l.push({ id: `ch-${Date.now().toString(36)}`, name: 'New channel', url: '' }); });
+      chIdx = (ctx.layout.channels.items?.length ?? 1) - 1; ctx.rerender();
+    }, 'is-primary')),
+    section('Linktree button',
+      textField('Link', ctx.layout.channels.linktree ?? hire.linktree, (v) => ctx.commit((l) => { l.channels.linktree = v.trim(); }, { coalesce: 'ch-linktree' }), { placeholder: 'https://linktr.ee/…', max: 2048 })));
+  const c = items[chIdx];
+  if (!c) return root;
+  const set = <K extends keyof ChannelItem>(k: K) => (v: ChannelItem[K]) => mut((l) => { l[chIdx][k] = v; }, `ch${chIdx}-${k}`);
+  const iconUrl = normalizeUrl(c.icon ?? '');
+  root.append(
+    section('Channel', textField('Name', c.name, set('name'), { max: 40 }), textField('Link', c.url, set('url'), { placeholder: 'https://…', max: 2048 }), textField('Stat (optional)', c.stat ?? '', (v) => set('stat')(v || undefined), { placeholder: 'only a real number, or leave empty', max: 40 })),
+    section('Icon',
+      /^https:\/\//i.test(iconUrl) ? el('img', { class: 'skill-card__icon', src: iconUrl, alt: '' }) : el('span', { class: 'ed-note', text: `Without an icon the first letter “${(c.name.trim()[0] ?? '·').toUpperCase()}” is shown.` }),
+      dropZone({ accept: 'image/png,image/jpeg,image/webp,image/avif', title: 'Upload icon', sub: 'PNG · JPG · WebP · AVIF', onFiles: async ([file]) => {
+        if (!['image/png', 'image/jpeg', 'image/webp', 'image/avif'].includes(file.type) || !file.size || file.size > 10_000_000) { ctx.status('Choose a PNG, JPG, WebP or AVIF up to 10 MB.', true); return; }
+        try {
+          ctx.status(`Uploading ${file.name}…`);
+          const url = await ctx.upload(file, 'channels');
+          mut((list) => { const it = list.find((x) => x.id === c.id); if (it) it.icon = url; });
+          ctx.status('Icon uploaded. Press Save to publish.'); ctx.rerender();
+        } catch (error) { ctx.status((error as Error).message, true); }
+      } }),
+      el('a', { class: 'ed-btn', href: `https://www.flaticon.com/search?word=${encodeURIComponent(c.name)}`, target: '_blank', rel: 'noopener noreferrer', text: 'Find on Flaticon ↗' }),
+      textField('Icon URL', c.icon ?? '', set('icon'), { placeholder: 'https://…', max: 2048 }),
+      c.icon ? button('Remove icon', () => { set('icon')(undefined); ctx.rerender(); }) : null));
   return root;
 }

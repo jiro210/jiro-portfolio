@@ -61,8 +61,8 @@ const steps = vi
         <a class="button hire-linktree" href={hire.linktree} target="_blank" rel="noreferrer">Linktree <span aria-hidden="true">↗</span></a>
       </div>
       <ul class="hire-channels">
-        {hire.channels.map((c) => (
-          <li><a class="hire-link" href={c.url} target="_blank" rel="noreferrer">
+        {hire.channels.map((c, i) => (
+          <li><a class="hire-link" data-channel-index={i} href={c.url} target="_blank" rel="noreferrer">
             <span class="hire-link__glyph" aria-hidden="true">{c.name[0]}</span>
             <span class="hire-link__text"><b>{c.name}</b>{c.stat && <small>{c.stat}</small>}</span>
             <span class="hire-link__go" aria-hidden="true">↗</span>

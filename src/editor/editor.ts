@@ -14,7 +14,7 @@ import { modelsPanel } from './panel-models';
 import { galleryPanel, moveGalleryTile } from './panel-gallery';
 import { startGalleryResize } from './gallery-resize';
 import { edgeAt, markEdge, resetCrop, startEdgeCrop } from './gallery-crop';
-import { breakdownPanel, pickPrice, pickSkill, pickWork, pricingPanel, skillsPanel, spacePanel, worksPanel } from './panel-content';
+import { breakdownPanel, pickPrice, pickChannel, channelsPanel, pickSkill, pickWork, pricingPanel, skillsPanel, spacePanel, worksPanel } from './panel-content';
 import { mountInbox } from './inbox';
 import { alignTargets, union, type AlignOp, type Box } from './align';
 import { readinessCard, readinessItems } from './panel-ready';
@@ -27,7 +27,7 @@ import { localizedPath } from '../lib/localized-path';
 import { currentBody } from '../scripts/character-layers';
 import { musicSource } from '../scripts/site-audio';
 
-type Target = { kind: 'el'; id: string; el: HTMLElement } | { kind: 'char' } | { kind: 'work'; index: number } | { kind: 'gallery'; index: number } | { kind: 'price'; index: number } | { kind: 'space' } | { kind: 'skills' } | { kind: 'breakdown' } | { kind: 'audio' } | { kind: 'models' };
+type Target = { kind: 'el'; id: string; el: HTMLElement } | { kind: 'char' } | { kind: 'work'; index: number } | { kind: 'gallery'; index: number } | { kind: 'price'; index: number } | { kind: 'space' } | { kind: 'skills' } | { kind: 'channels' } | { kind: 'breakdown' } | { kind: 'audio' } | { kind: 'models' };
 
 export async function startEditor(rt: LayoutRuntime) {
   const route = location.pathname.replace(/^\/vi(?=\/|$)/, '').replace(/\/$/, '') || '/';
@@ -176,7 +176,7 @@ export async function startEditor(rt: LayoutRuntime) {
   function positionBox() {
     if (!sel) return;
     if (sel.kind === 'work' || sel.kind === 'price' || sel.kind === 'gallery') { document.querySelectorAll('.ed-selected').forEach((n) => n.classList.remove('ed-selected')); cardOf(sel)?.classList.add('ed-selected'); box.hidden = true; return; }
-    if (sel.kind === 'space' || sel.kind === 'skills' || sel.kind === 'breakdown' || sel.kind === 'audio') { box.hidden = true; return; }
+    if (sel.kind === 'space' || sel.kind === 'skills' || sel.kind === 'channels' || sel.kind === 'breakdown' || sel.kind === 'audio') { box.hidden = true; return; }
     const ms = members();
     const rs = ms.map((m) => rectOf(m)).filter((r): r is DOMRect => !!r && (!!r.width || !!r.height));
     if (!rs.length) { box.hidden = true; return; }
@@ -203,6 +203,8 @@ export async function startEditor(rt: LayoutRuntime) {
     if (pc) return { kind: 'price', index: [...document.querySelectorAll('.pricing-card')].indexOf(pc) };
     const skill = (target as HTMLElement | null)?.closest?.<HTMLElement>('[data-skill-index]');
     if (skill) { pickSkill(Number(skill.dataset.skillIndex)); return { kind: 'skills' }; }
+    const chan = (target as HTMLElement | null)?.closest?.<HTMLElement>('[data-channel-index]');
+    if (chan) { pickChannel(Number(chan.dataset.channelIndex)); return { kind: 'channels' }; }
     // the black hole has pointer-events: none, so it is picked by where its glowing disc is (only when nothing more specific is under the pointer)
     const hole = document.querySelector<HTMLElement>('[data-edit="site.hole"]');
     if (hole && (!e || (e.dataset.editAuto && e.dataset.edit!.startsWith('auto.') && e.getBoundingClientRect().height > innerHeight * 0.5))) {
@@ -543,6 +545,7 @@ export async function startEditor(rt: LayoutRuntime) {
         ] : []),
         route === '/hire' ? el('span', { class: 'ed-note', text: 'About me: click any text on the page, or pick it in “Text · About” below.' }) : el('a', { class: 'ed-btn', href: editPage('/hire'), text: 'About me (edit text)' }),
         button('Skills and tools', () => select({ kind: 'skills' })),
+        route === '/hire' ? button('Channels', () => select({ kind: 'channels' })) : el('a', { class: 'ed-btn', href: editPage('/hire'), text: 'Channels' }),
       ], true);
       group('Media', [
         route === '/gallery' ? button('Gallery', selectGallery) : el('a', { class: 'ed-btn', href: editPage('/gallery'), text: 'Gallery' }),
@@ -570,10 +573,10 @@ export async function startEditor(rt: LayoutRuntime) {
     } else if (group.length > 1) {
       side.append(groupPanel());
     } else {
-      const title = sel.kind === 'el' ? (sel.el.dataset.editLabel ?? sel.id) : { char: 'Character', work: 'Works', gallery: 'Gallery', price: 'Services & pricing', space: 'Space background', skills: 'Skills', breakdown: locale() === 'vi' ? 'Quá trình' : 'Process slider', audio: locale() === 'vi' ? 'Nhạc nền' : 'Music', models: locale() === 'vi' ? 'Mô hình 3D' : '3D Models' }[sel.kind];
+      const title = sel.kind === 'el' ? (sel.el.dataset.editLabel ?? sel.id) : { char: 'Character', work: 'Works', gallery: 'Gallery', price: 'Services & pricing', space: 'Space background', skills: 'Skills', channels: 'Channels', breakdown: locale() === 'vi' ? 'Quá trình' : 'Process slider', audio: locale() === 'vi' ? 'Nhạc nền' : 'Music', models: locale() === 'vi' ? 'Mô hình 3D' : '3D Models' }[sel.kind];
       side.append(el('div', { class: 'ed-side__head' }, el('b', { text: title }), button('✕', () => select(null), 'ed-mini')));
       side.append(sel.kind === 'models' ? modelsPanel(ctx) : sel.kind === 'audio' ? musicPanel() : sel.kind === 'gallery' ? galleryPanel(ctx, sel.index)
-        : sel.kind === 'el' ? textInspector(sel) : sel.kind === 'char' ? characterPanel(ctx) : sel.kind === 'work' ? worksPanel(ctx) : sel.kind === 'price' ? pricingPanel(ctx) : sel.kind === 'skills' ? skillsPanel(ctx) : sel.kind === 'breakdown' ? breakdownPanel(ctx) : spacePanel(ctx));
+        : sel.kind === 'el' ? textInspector(sel) : sel.kind === 'char' ? characterPanel(ctx) : sel.kind === 'work' ? worksPanel(ctx) : sel.kind === 'price' ? pricingPanel(ctx) : sel.kind === 'skills' ? skillsPanel(ctx) : sel.kind === 'channels' ? channelsPanel(ctx) : sel.kind === 'breakdown' ? breakdownPanel(ctx) : spacePanel(ctx));
     }
     side.scrollTop = keep;
   }
