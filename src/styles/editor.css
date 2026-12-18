@@ -255,3 +255,6 @@ html.is-editing .chat{display:none}
 .ed-align__mode { font: inherit; font-size: 12px; color: #cbb8ff; background: transparent; border: 1px solid #3a3050; border-radius: 7px; padding: 5px 9px; cursor: pointer; white-space: nowrap; }
 .ed-align__mode:hover:not(:disabled) { background: #2a2140; }
 .ed-align__mode:disabled { opacity: .6; cursor: default; }
+.ed-check--opt { justify-content: space-between; } .ed-check--opt span { flex: 1; }
+.ed-trash { font-size: 14px; padding: 4px 8px; }
+.ed-addopt { display: flex; gap: 8px; align-items: center; margin: 10px 0; } .ed-addopt .ed-input { flex: 1; min-width: 0; }

@@ -168,6 +168,8 @@ export function skillsPanel(ctx: Ctx): HTMLElement {
     }, 'is-primary')));
   const s = items[skillIdx];
   if (!s) return root;
+  // options = built-in stages + ones the owner added (plus any stray value already used on a tool)
+  const pipeOptions: string[] = [...PIPELINE_GROUPS, ...new Set<string>([...(ctx.layout.skills.pipelineOptions ?? []), ...items.flatMap((it) => it.pipeline ?? [])].filter((x) => !(PIPELINE_GROUPS as readonly string[]).includes(x)))];
   const set = <K extends keyof SkillItem>(k: K) => (v: SkillItem[K]) => mut((l) => { l[skillIdx][k] = v; }, `s${skillIdx}-${k}`);
   const iconUrl = normalizeUrl(s.icon ?? '');
   root.append(
@@ -196,21 +198,35 @@ export function skillsPanel(ctx: Ctx): HTMLElement {
       hint('Same wording as the CV: Advanced / Intermediate / Basic.'),
       selectField('Level', (s.proficiency ?? '') as string, [{ value: '', label: '—' }, ...PROFICIENCY.map((l) => ({ value: l, label: l }))], (v) => set('proficiency')((v || undefined) as SkillItem['proficiency']))),
     section('Pipeline',
-      hint('Tick the pipeline stages this tool is used for, or press ＋ to add your own stage. No percentages are shown on the site.'),
-      ...PIPELINE_GROUPS.map((g) => checkField(g, !!s.pipeline?.includes(g), (v) => {
-        const cur = s.pipeline ?? []; const custom = cur.filter((x) => !(PIPELINE_GROUPS as readonly string[]).includes(x));
-        const on = new Set(cur); if (v) on.add(g); else on.delete(g);
-        set('pipeline')([...PIPELINE_GROUPS.filter((x) => on.has(x)), ...custom]);
-      })),
-      ...(s.pipeline ?? []).filter((x) => !(PIPELINE_GROUPS as readonly string[]).includes(x)).map((x) => el('div', { class: 'ed-row' },
-        textField('Custom stage', x, (v) => { const cur = [...(s.pipeline ?? [])]; cur[cur.indexOf(x)] = v.trim() || x; set('pipeline')(cur); }, { max: 40 }),
-        button('Remove', () => { set('pipeline')((s.pipeline ?? []).filter((y) => y !== x)); ctx.rerender(); }))),
-      button('＋ Add stage', () => {
-        const cur = s.pipeline ?? [];
-        if (cur.length >= 8) { ctx.status('Up to 8 stages per tool.', true); return; }
-        let name = 'New stage', n = 2; while (cur.includes(name)) name = `New stage ${n++}`;
-        set('pipeline')([...cur, name]); ctx.rerender();
-      }, 'is-primary')));
+      hint('Tick the stages this tool is used for. Need another one? Type its name below and press ✓ — it becomes a new option you can tick on any tool. 🗑 deletes an option you added.'),
+      ...pipeOptions.map((g) => {
+        const isCustom = !(PIPELINE_GROUPS as readonly string[]).includes(g);
+        const box = checkField(g, !!s.pipeline?.includes(g), (v) => {
+          const on = new Set(s.pipeline ?? []); if (v) on.add(g); else on.delete(g);
+          set('pipeline')(pipeOptions.filter((x) => on.has(x)));
+        });
+        if (!isCustom) return box;
+        box.classList.add('ed-check--opt');
+        box.append(el('button', { type: 'button', class: 'ed-mini ed-trash', title: 'Delete this option', 'aria-label': `Delete ${g}`, text: '🗑', onClick: (e: Event) => {
+          e.preventDefault();
+          ctx.commit((l) => { l.skills.pipelineOptions = (l.skills.pipelineOptions ?? []).filter((x) => x !== g); for (const it of l.skills.items ?? []) if (it.pipeline) it.pipeline = it.pipeline.filter((x) => x !== g); });
+          ctx.rerender();
+        } }));
+        return box;
+      }),
+      (() => {
+        const input = el('input', { type: 'text', class: 'ed-input', placeholder: 'New pipeline option…', maxlength: 40 }) as HTMLInputElement;
+        const add = () => {
+          const name = input.value.trim().slice(0, 40);
+          if (!name) return;
+          if (pipeOptions.some((x) => x.toLowerCase() === name.toLowerCase())) { ctx.status('That option already exists.', true); return; }
+          if (pipeOptions.length >= 20) { ctx.status('Up to 20 options.', true); return; }
+          ctx.commit((l) => { l.skills.pipelineOptions = [...(l.skills.pipelineOptions ?? []), name]; });
+          ctx.rerender();
+        };
+        input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
+        return el('div', { class: 'ed-addopt' }, input, el('button', { type: 'button', class: 'ed-btn is-primary', title: 'Add option', 'aria-label': 'Add option', text: '✓', onClick: add }));
+      })()));
   return root;
 }
 
