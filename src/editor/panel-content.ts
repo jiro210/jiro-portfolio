@@ -196,8 +196,21 @@ export function skillsPanel(ctx: Ctx): HTMLElement {
       hint('Same wording as the CV: Advanced / Intermediate / Basic.'),
       selectField('Level', (s.proficiency ?? '') as string, [{ value: '', label: '—' }, ...PROFICIENCY.map((l) => ({ value: l, label: l }))], (v) => set('proficiency')((v || undefined) as SkillItem['proficiency']))),
     section('Pipeline',
-      hint('Tick the stages of the 3D pipeline this tool is used for. No percentages are shown on the site.'),
-      ...PIPELINE_GROUPS.map((g) => checkField(g, !!s.pipeline?.includes(g), (v) => { const cur = new Set(s.pipeline ?? []); if (v) cur.add(g); else cur.delete(g); set('pipeline')(PIPELINE_GROUPS.filter((x) => cur.has(x))); })))); 
+      hint('Tick the pipeline stages this tool is used for, or press ＋ to add your own stage. No percentages are shown on the site.'),
+      ...PIPELINE_GROUPS.map((g) => checkField(g, !!s.pipeline?.includes(g), (v) => {
+        const cur = s.pipeline ?? []; const custom = cur.filter((x) => !(PIPELINE_GROUPS as readonly string[]).includes(x));
+        const on = new Set(cur); if (v) on.add(g); else on.delete(g);
+        set('pipeline')([...PIPELINE_GROUPS.filter((x) => on.has(x)), ...custom]);
+      })),
+      ...(s.pipeline ?? []).filter((x) => !(PIPELINE_GROUPS as readonly string[]).includes(x)).map((x) => el('div', { class: 'ed-row' },
+        textField('Custom stage', x, (v) => { const cur = [...(s.pipeline ?? [])]; cur[cur.indexOf(x)] = v.trim() || x; set('pipeline')(cur); }, { max: 40 }),
+        button('Remove', () => { set('pipeline')((s.pipeline ?? []).filter((y) => y !== x)); ctx.rerender(); }))),
+      button('＋ Add stage', () => {
+        const cur = s.pipeline ?? [];
+        if (cur.length >= 8) { ctx.status('Up to 8 stages per tool.', true); return; }
+        let name = 'New stage', n = 2; while (cur.includes(name)) name = `New stage ${n++}`;
+        set('pipeline')([...cur, name]); ctx.rerender();
+      }, 'is-primary')));
   return root;
 }
 
