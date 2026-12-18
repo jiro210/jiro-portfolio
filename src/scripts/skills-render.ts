@@ -35,6 +35,11 @@ export function renderSkills(items: SkillItem[] | null) {
     card.append(idx, top);
     const note = (vi && s.noteVi) || s.note;
     if (note) { const p = document.createElement('p'); p.textContent = note; card.append(p); }
+    if (s.proficiency) {
+      const lv = document.createElement('span'); lv.className = `skill-card__level is-${s.proficiency.toLowerCase()}`;
+      lv.textContent = vi ? ({ Advanced: 'Thành thạo', Intermediate: 'Trung bình', Basic: 'Cơ bản' } as const)[s.proficiency] : s.proficiency;
+      top.append(lv);
+    }
     // No percentages: each tool shows the stages of the pipeline it is used for.
     if (s.pipeline?.length) {
       const row = document.createElement('ul'); row.className = 'skill-card__pipe'; row.setAttribute('aria-label', vi ? 'Công đoạn pipeline' : 'Pipeline stages');
