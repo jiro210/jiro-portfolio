@@ -21,6 +21,10 @@ export type ClockHandle = {
 type Entry = { tick: ClockTick; interval: () => number; last: number; awake: boolean };
 const entries = new Set<Entry>();
 let raf = 0;
+/** Nobody is looking at the page (the window lost focus, e.g. they are working in another app): scenes draw at a third of their rate. */
+let slow = 1;
+const syncFocus = () => { slow = document.hasFocus() ? 1 : 3; };
+addEventListener('focus', syncFocus); addEventListener('blur', syncFocus); syncFocus();
 
 function loop(now: number) {
   raf = 0;
@@ -36,7 +40,7 @@ function loop(now: number) {
     if (!entry.awake) continue;
     anyAwake = true;
     const since = entry.last ? now - entry.last : Infinity;
-    if (entry.last && since < entry.interval() - 1.5) continue;
+    if (entry.last && since < entry.interval() * slow - 1.5) continue;
     entry.last = now;
     try { entry.tick(now, since); } catch (error) { console.error(error); }
   }

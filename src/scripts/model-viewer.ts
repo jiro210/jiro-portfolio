@@ -443,7 +443,16 @@ export class ModelViewer {
   private clear() {
     if (this.root) {
       this.scene.remove(this.root);
-      this.root.traverse((o: any) => { o.geometry?.dispose?.(); });
+      // free the GPU memory too: geometry, every material and every texture it points at (the model is being replaced or closed)
+      const seen = new Set<unknown>();
+      const freeMat = (m: any) => {
+        if (!m || seen.has(m)) return; seen.add(m);
+        for (const k of Object.keys(m)) { const v = m[k]; if (v && (v as THREE.Texture).isTexture && !seen.has(v)) { seen.add(v); (v as THREE.Texture).dispose(); } }
+        m.dispose?.();
+      };
+      this.root.traverse((o: any) => { o.geometry?.dispose?.(); if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(freeMat); });
+      for (const m of this.derived.values()) freeMat(m);
+      for (const per of this.texDerived.values()) for (const m of per.values()) freeMat(m);
     }
     for (const o of this.overlays) o.removeFromParent();
     this.overlays = []; this.meshes = []; this.mixer = null; this.action = null; this.clips = []; this.derived.clear(); this.texDerived.clear();
@@ -612,7 +621,7 @@ export class ModelViewer {
 
   dispose() {
     this.disposed = true; cancelAnimationFrame(this.raf); this.ro.disconnect(); this.clear();
-    this.post?.dispose(); this.tracer?.dispose(); this.studio?.dispose(); this.controls.dispose(); this.renderer.dispose(); this.renderer.domElement.remove();
+    this.post?.dispose(); this.tracer?.dispose(); this.studio?.dispose(); this.controls.dispose(); this.renderer.dispose(); this.renderer.forceContextLoss(); this.renderer.domElement.remove();
   }
 }
 

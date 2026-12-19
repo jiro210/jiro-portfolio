@@ -33,8 +33,10 @@ if (btn && !document.documentElement.classList.contains('is-editing')) {
     cv.width = Math.round(W * d); cv.height = Math.round(H * d);
     cx.setTransform(d, 0, 0, d, 0, 0);
   }
+  let sized = true;
   size();
-  addEventListener('resize', size);
+  cv.width = cv.height = 1; sized = false;   // the full-screen bitmap only exists while warping
+  addEventListener('resize', () => { if (sized) size(); else { W = innerWidth; H = innerHeight; } });
 
   function draw(dt: number) {
     cx.clearRect(0, 0, W, H);
@@ -74,9 +76,9 @@ if (btn && !document.documentElement.classList.contains('is-editing')) {
     apply(level);
     draw(dt);
     if (warp || fade > 0.01 || level > 0.01 || v > CRUISE + 0.02) raf = requestAnimationFrame(frame);
-    else { cx.clearRect(0, 0, W, H); cv.style.opacity = '0'; level = 0; apply(0); }
+    else { cx.clearRect(0, 0, W, H); cv.style.opacity = '0'; level = 0; apply(0); cv.width = cv.height = 1; sized = false; }   // idle: give the full-screen bitmap back
   }
-  const kick = () => { if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); } };
+  const kick = () => { if (!raf) { if (!sized) { size(); sized = true; } last = performance.now(); raf = requestAnimationFrame(frame); } };
 
   function set(on: boolean) {
     if (on === warp) return;
@@ -84,7 +86,7 @@ if (btn && !document.documentElement.classList.contains('is-editing')) {
     btn!.classList.toggle('is-warp', on);
     btn!.setAttribute('aria-pressed', String(on));
     document.documentElement.classList.toggle('is-warping', on);
-    if (rm.matches) { cv.style.opacity = on ? '0.55' : '0'; edge.style.opacity = on ? '1' : '0'; v = on ? 1 : CRUISE; if (on) { cx.clearRect(0, 0, W, H); draw(0.016); } return; }
+    if (rm.matches) { if (!sized) { size(); sized = true; } cv.style.opacity = on ? '0.55' : '0'; edge.style.opacity = on ? '1' : '0'; v = on ? 1 : CRUISE; if (on) { cx.clearRect(0, 0, W, H); draw(0.016); } return; }
     kick();
   }
 

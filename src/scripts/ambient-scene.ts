@@ -140,7 +140,7 @@ export async function mountAmbientScene(root: HTMLElement): Promise<() => void> 
     let previousTime = 0;
     render = (now: number) => {
       if (!renderer || document.hidden || !root.isConnected || !inView) return;   // off screen: stop drawing until it is seen again
-      if (now - previousTime < (lowPower || hdMode ? 46 : perfLevel() >= 2 ? 56 : 32)) {
+      if (now - previousTime < (lowPower || hdMode ? 46 : perfLevel() >= 2 ? 56 : 32) * (document.hasFocus() ? 1 : 3)) {
         raf = window.requestAnimationFrame(render);
         return;
       }
