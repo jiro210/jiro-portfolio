@@ -120,6 +120,8 @@ export async function mountAmbientScene(root: HTMLElement): Promise<() => void> 
     };
     const stageResizeObserver = new ResizeObserver(resize);
     stageResizeObserver.observe(root);
+    const hdMode = document.documentElement.dataset.quality === 'hd';
+    let inView = true;
     let render = (_now: number) => {};
     const onVisibility = () => {
       if (document.hidden) window.cancelAnimationFrame(raf);
@@ -137,8 +139,8 @@ export async function mountAmbientScene(root: HTMLElement): Promise<() => void> 
     let smoothScroll = 0;
     let previousTime = 0;
     render = (now: number) => {
-      if (!renderer || document.hidden || !root.isConnected) return;
-      if (now - previousTime < (lowPower ? 46 : perfLevel() >= 2 ? 56 : 32)) {
+      if (!renderer || document.hidden || !root.isConnected || !inView) return;   // off screen: stop drawing until it is seen again
+      if (now - previousTime < (lowPower || hdMode ? 46 : perfLevel() >= 2 ? 56 : 32)) {
         raf = window.requestAnimationFrame(render);
         return;
       }
@@ -172,6 +174,11 @@ export async function mountAmbientScene(root: HTMLElement): Promise<() => void> 
       if (!reducedMotion) raf = window.requestAnimationFrame(render);
     };
 
+    const viewObserver = 'IntersectionObserver' in window ? new IntersectionObserver(([entry]) => {
+      inView = entry.isIntersecting;
+      if (inView && !reducedMotion && !document.hidden) { window.cancelAnimationFrame(raf); raf = window.requestAnimationFrame(render); }
+    }) : null;
+    viewObserver?.observe(root);
     window.addEventListener('pointermove', onPointer, { passive: true });
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', resize, { passive: true });
@@ -188,6 +195,7 @@ export async function mountAmbientScene(root: HTMLElement): Promise<() => void> 
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', resize);
       document.removeEventListener('visibilitychange', onVisibility);
+      viewObserver?.disconnect();
       window.removeEventListener('portfolio:chapter', onChapter);
       stageResizeObserver.disconnect();
       disposeRuntime();

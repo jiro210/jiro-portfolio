@@ -761,7 +761,8 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
   let activeTime = 0;
   let acc = 0;
   // Paced by the shared clock (the same one that drives the black hole), so sky and hole always share a frame.
-  const interval = () => isCosmicMotionReduced() ? 128 : perfLevel() >= 2 ? 56 : warpLevel() > .02 && perfLevel() === 0 ? 16 : weak ? 39 : 32;   // smoother while rushing
+  const hdMode = document.documentElement.dataset.quality === 'hd';
+  const interval = () => isCosmicMotionReduced() ? 128 : perfLevel() >= 2 ? 56 : warpLevel() > .02 && perfLevel() === 0 ? 16 : weak ? 39 : hdMode ? 45 : 32;   // smoother while rushing
   const frame = (now: number, since: number) => {
     const dt = Math.min(since / 1000, .05);
     const oldReduction = reduced;

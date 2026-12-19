@@ -76,7 +76,15 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
     t.magFilter = THREE.LinearFilter;
     t.generateMipmaps = mipmaps;
     t.wrapS = THREE.RepeatWrapping;
-    pending[owner].push(() => loader.load(base + file, (src) => { t.image = src.image; t.format = src.format; t.needsUpdate = true; loaded?.(); }));
+    pending[owner].push(() => loader.load(base + file, (src) => {
+      // HD: shrink big maps to 1024 px wide before they go to the GPU (a 2048×1024 map costs ~11 MB of video memory with mipmaps; 1024 wide costs a quarter of that).
+      let image = src.image as HTMLImageElement | HTMLCanvasElement;
+      if (document.documentElement.dataset.quality === 'hd' && image.width > 1024) {
+        const cv = document.createElement('canvas'); cv.width = 1024; cv.height = Math.max(1, Math.round(image.height * 1024 / image.width));
+        const g = cv.getContext('2d'); if (g) { g.imageSmoothingQuality = 'medium'; g.drawImage(image, 0, 0, cv.width, cv.height); image = cv; }
+      }
+      t.image = image; t.format = src.format; t.needsUpdate = true; loaded?.();
+    }));
     return t;
   };
 
