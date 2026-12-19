@@ -17,7 +17,7 @@ import { bindPlanetDrag } from './planet-drag';
 import { createGravityLens } from './gravity-lens';
 import { isCosmicMotionReduced } from './cosmic-motion';
 import { quality } from './quality';
-import { subscribe } from './clock';
+import { subscribe, idleFor } from './clock';
 import { warpLevel } from './warp-state';
 
 export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void> {
@@ -227,8 +227,8 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
   /* ── 3. Milky Way band, painted once to a texture: cobalt outer glow, an icy core, dark dust lanes and a dense fine star field ── */
   const gauss = () => (Math.random() + Math.random() + Math.random() + Math.random() - 2) / 2;
   const mwCanvas = document.createElement('canvas');
-  mwCanvas.width = weak ? 768 : 2048;
-  mwCanvas.height = weak ? 192 : 512;
+  mwCanvas.width = weak ? 768 : Q.id === 'hd' ? 1280 : 2048;
+  mwCanvas.height = weak ? 192 : Q.id === 'hd' ? 320 : 512;
   {
     const c = mwCanvas.getContext('2d')!;
     const W = mwCanvas.width;
@@ -762,7 +762,8 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
   let acc = 0;
   // Paced by the shared clock (the same one that drives the black hole), so sky and hole always share a frame.
   const hdMode = document.documentElement.dataset.quality === 'hd';
-  const interval = () => isCosmicMotionReduced() ? 128 : perfLevel() >= 2 ? 56 : warpLevel() > .02 && perfLevel() === 0 ? 16 : weak ? 39 : hdMode ? 45 : 32;   // smoother while rushing
+  // HD is the calm mode: ~15 fps, and ~10 fps once nobody has touched the page for a few seconds. Full keeps ~30 fps.
+  const interval = () => isCosmicMotionReduced() ? 33 : perfLevel() >= 2 ? 56 : warpLevel() > .02 && perfLevel() === 0 ? 16 : weak ? 39 : hdMode ? (idleFor() > 6000 ? 96 : 66) : idleFor() > 8000 ? 40 : 32;   // smoother while rushing; Full eases a little when nobody touches the page
   const frame = (now: number, since: number) => {
     const dt = Math.min(since / 1000, .05);
     const oldReduction = reduced;

@@ -3,7 +3,7 @@ import { onPerfChange, perfLevel, watchContext } from './perf';
 import { flareGravityWell, gravityFlare, setGravityWell } from './gravity-well';
 import { isCosmicMotionReduced, onCosmicMotionChange } from './cosmic-motion';
 import { quality } from './quality';
-import { subscribe } from './clock';
+import { subscribe, idleFor } from './clock';
 import { warpLevel } from './warp-state';
 
 const VERT = 'attribute vec2 a; void main(){ gl_Position = vec4(a, 0.0, 1.0); }';
@@ -186,7 +186,7 @@ export function mountBlackHole(canvas: HTMLCanvasElement) {
     const reduced = isCosmicMotionReduced();
     const dt = lastFrame ? Math.min(.05, (now - lastFrame) / 1000) : 0;
     warpK = reduced ? 0 : warpLevel();
-    elapsed += dt * (1 + warpK * 3);   // the whole disk turns faster while warping
+    if (!reduced) elapsed += dt * (1 + warpK * 3);   // the whole disk turns faster while warping; with Effects off it stands still
     lastFrame = now;
     if (touchUntil && now >= touchUntil) {
       mouseX = mouseY = -1000;
@@ -210,7 +210,7 @@ export function mountBlackHole(canvas: HTMLCanvasElement) {
     }
     if (!particlesOff) drawParticles(dt, pulse);
     if (reduced) clock.sleep();   // one still frame is enough
-  }, () => (perfLevel() >= 1 || quality().id === 'hd' ? 66 : 30), false);
+  }, () => (perfLevel() >= 1 || quality().id === 'hd' ? (idleFor() > 6000 ? 100 : 66) : idleFor() > 8000 ? 40 : 30), false);
   const kick = () => { if (visible && !document.hidden) { lastFrame = 0; clock.wake(); } };
   const resize = () => {
     const bounds = canvas.getBoundingClientRect();

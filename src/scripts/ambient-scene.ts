@@ -1,4 +1,4 @@
-import { isCosmicMotionReduced } from './cosmic-motion';
+import { isQuiet, onWake, idleFor, poke } from './clock';
 import { onPerfChange, perfLevel, watchContext } from './perf';
 import { mountCharacterLayers } from './character-layers';
 import { quality } from './quality';
@@ -14,7 +14,6 @@ export async function mountAmbientScene(root: HTMLElement): Promise<() => void> 
   let renderer: import('three').WebGLRenderer | undefined;
   let raf = 0;
   let disposed = false;
-  const reducedMotion = isCosmicMotionReduced();
   const lowPower = window.matchMedia('(max-width: 720px)').matches || /Android|iPhone|iPad/i.test(navigator.userAgent);
 
   try {
@@ -116,7 +115,7 @@ export async function mountAmbientScene(root: HTMLElement): Promise<() => void> 
       renderer.setSize(width, height, false);
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
-      if (reducedMotion) renderer.render(scene, camera);
+      poke(700);   // a resize while still: draw one fresh frame
     };
     const stageResizeObserver = new ResizeObserver(resize);
     stageResizeObserver.observe(root);
@@ -125,7 +124,7 @@ export async function mountAmbientScene(root: HTMLElement): Promise<() => void> 
     let render = (_now: number) => {};
     const onVisibility = () => {
       if (document.hidden) window.cancelAnimationFrame(raf);
-      else if (!reducedMotion) raf = window.requestAnimationFrame(render);
+      else raf = window.requestAnimationFrame(render);
     };
     const onChapter = () => {
       window.cancelAnimationFrame(raf);
@@ -140,7 +139,7 @@ export async function mountAmbientScene(root: HTMLElement): Promise<() => void> 
     let previousTime = 0;
     render = (now: number) => {
       if (!renderer || document.hidden || !root.isConnected || !inView) return;   // off screen: stop drawing until it is seen again
-      if (now - previousTime < (lowPower || hdMode ? 46 : perfLevel() >= 2 ? 56 : 32) * (document.hasFocus() ? 1 : 3)) {
+      if (now - previousTime < (lowPower || hdMode ? (idleFor() > 6000 ? 96 : 66) : perfLevel() >= 2 ? 56 : idleFor() > 8000 ? 40 : 32) * (document.hasFocus() ? 1 : 3)) {
         raf = window.requestAnimationFrame(render);
         return;
       }
@@ -171,14 +170,15 @@ export async function mountAmbientScene(root: HTMLElement): Promise<() => void> 
       positionAttribute.needsUpdate = true;
       particles.rotation.y = -smoothX * 0.025;
       renderer.render(scene, camera);
-      if (!reducedMotion) raf = window.requestAnimationFrame(render);
+      raf = isQuiet() ? 0 : window.requestAnimationFrame(render);   // Effects off and nothing happening: stop until the page is touched
     };
 
     const viewObserver = 'IntersectionObserver' in window ? new IntersectionObserver(([entry]) => {
       inView = entry.isIntersecting;
-      if (inView && !reducedMotion && !document.hidden) { window.cancelAnimationFrame(raf); raf = window.requestAnimationFrame(render); }
+      if (inView && !document.hidden) { window.cancelAnimationFrame(raf); raf = window.requestAnimationFrame(render); }
     }) : null;
     viewObserver?.observe(root);
+    const unWake = onWake(() => { if (!raf && inView && !document.hidden && root.isConnected) raf = window.requestAnimationFrame(render); });
     window.addEventListener('pointermove', onPointer, { passive: true });
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', resize, { passive: true });
@@ -195,7 +195,7 @@ export async function mountAmbientScene(root: HTMLElement): Promise<() => void> 
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', resize);
       document.removeEventListener('visibilitychange', onVisibility);
-      viewObserver?.disconnect();
+      viewObserver?.disconnect(); unWake();
       window.removeEventListener('portfolio:chapter', onChapter);
       stageResizeObserver.disconnect();
       disposeRuntime();

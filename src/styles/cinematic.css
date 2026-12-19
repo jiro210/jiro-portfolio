@@ -1090,3 +1090,6 @@ html[data-cosmic-motion="off"] {
 .skill-card__level { margin-left: auto; font-size: 12px; letter-spacing: .04em; padding: 2px 10px; border-radius: 999px; border: 1px solid rgb(226 218 234 / 28%); color: #e9e1f3; white-space: nowrap; }
 .skill-card__level.is-advanced { border-color: rgb(196 140 255 / 70%); background: rgb(150 90 255 / 22%); }
 .skill-card__level.is-intermediate { border-color: rgb(160 150 255 / 50%); background: rgb(120 110 255 / 14%); }
+
+/* HD is the calm mode: the glints around the character keep twinkling but stop travelling (the travel is a main-thread animation, the costly kind) */
+html[data-quality="hd"] { .orbit-bit { animation-name: set-twinkle; } .set-spark { animation-name: set-twinkle; } }

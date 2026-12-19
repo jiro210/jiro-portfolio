@@ -18,6 +18,8 @@ export type ClockHandle = {
   dispose(): void;
 };
 
+import { isCosmicMotionReduced, onCosmicMotionChange } from './cosmic-motion';
+
 type Entry = { tick: ClockTick; interval: () => number; last: number; awake: boolean };
 const entries = new Set<Entry>();
 let raf = 0;
@@ -26,9 +28,33 @@ let slow = 1;
 const syncFocus = () => { slow = document.hasFocus() ? 1 : 3; };
 addEventListener('focus', syncFocus); addEventListener('blur', syncFocus); syncFocus();
 
+/**
+ * Effects off = a still picture. Nothing is drawn while the visitor is idle; scenes only get frames in a short window after
+ * something happened (scroll, pointer, key, resize, page change, a texture arriving), so the GPU rests the rest of the time.
+ */
+let activeUntil = performance.now() + 2500;   // let the first frames and textures arrive
+let lastInput = performance.now();            // used to calm HD further when nobody is touching the page
+const wakeListeners = new Set<() => void>();
+export const isQuiet = () => isCosmicMotionReduced() && performance.now() > activeUntil;
+export const idleFor = () => performance.now() - lastInput;
+export const onWake = (fn: () => void) => { wakeListeners.add(fn); return () => wakeListeners.delete(fn); };
+export function poke(ms = 900) {
+  const now = performance.now();
+  const wasQuiet = isQuiet();
+  if (now + ms > activeUntil) activeUntil = now + ms;
+  if (wasQuiet) { for (const fn of wakeListeners) fn(); }
+  start();
+}
+for (const type of ['scroll', 'wheel', 'resize', 'pointerdown', 'keydown', 'touchstart', 'focus']) addEventListener(type, () => { lastInput = performance.now(); poke(type === 'scroll' || type === 'wheel' ? 900 : 700); }, { passive: true, capture: true });
+let lastMove = 0;
+addEventListener('pointermove', () => { const now = performance.now(); lastInput = now; if (now - lastMove > 120) { lastMove = now; poke(500); } }, { passive: true });
+addEventListener('portfolio:chapter', () => poke(2600));
+onCosmicMotionChange(() => poke(1800));
+
 function loop(now: number) {
   raf = 0;
   if (document.hidden) return;
+  if (isQuiet()) { for (const entry of entries) entry.last = 0; return; }   // idle and effects off: stop the loop until poke()
   // The model viewer covers the page and needs the whole GPU: the sky and black hole pause until it closes.
   if (document.documentElement.classList.contains('vm-open')) {
     for (const entry of entries) entry.last = 0;

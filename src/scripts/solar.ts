@@ -5,6 +5,7 @@
  * from one page to the next feels like the camera swinging toward another world.
  */
 import type * as T from 'three';
+import { poke } from './clock';
 import { warpLevel } from './warp-state';
 import { bodyIds, limitPlanetRadii, planFlyby, planPlanetArcs, type BodyId, type Layout } from './planet-paths';
 
@@ -23,12 +24,14 @@ export const SCENES: Record<string, SolarScene> = {
   contact: { moon: { x: -.93, y: -.5, r: .1, depth: .6 }, earth: { x: .51, y: -2.15, r: .91, depth: .22 }, jupiter: { x: .87, y: .62, r: .07, depth: .83 } },
 };
 
+/** HD = the light build: fewer texture reads and noise octaves per pixel, and the maps it never samples are not downloaded. */
+const HD = typeof document !== 'undefined' && document.documentElement.dataset.quality === 'hd';
 const NOISE = /* glsl */ `
   float h31(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
   float n3(vec3 x){ vec3 i = floor(x); vec3 f = fract(x); f = f*f*(3.0-2.0*f);
     return mix(mix(mix(h31(i+vec3(0,0,0)),h31(i+vec3(1,0,0)),f.x), mix(h31(i+vec3(0,1,0)),h31(i+vec3(1,1,0)),f.x),f.y),
                mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x), mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x),f.y),f.z); }
-  float fbm(vec3 p){ float a = 0.5, v = 0.0; for (int i = 0; i < 5; i++) { v += a * n3(p); p *= 2.03; a *= 0.5; } return v; }
+  float fbm(vec3 p){ float a = 0.5, v = 0.0; for (int i = 0; i < ${HD ? 2 : 5}; i++) { v += a * n3(p); p *= 2.03; a *= 0.5; } return v; }
 `;
 
 const VERT = /* glsl */ `
@@ -64,7 +67,7 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
   const cam = new THREE.OrthographicCamera(-1.6, 1.6, 1, -1, -10, 10);
   const L = new THREE.Vector3(-0.72, 0.42, 0.55).normalize();   // one sun for the whole system
   const loader = new THREE.TextureLoader();
-  const seg = weak ? 48 : 96;
+  const seg = weak ? 48 : HD ? 64 : 96;
 
   // Textures are fetched only when their planet first shows (or, for the others, once the browser is idle): the first paint no longer waits for ~1 MB of images.
   const pending: Record<string, (() => void)[]> = { earth: [], moon: [], jupiter: [] };
@@ -79,11 +82,11 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
     pending[owner].push(() => loader.load(base + file, (src) => {
       // HD: shrink big maps to 1024 px wide before they go to the GPU (a 2048×1024 map costs ~11 MB of video memory with mipmaps; 1024 wide costs a quarter of that).
       let image = src.image as HTMLImageElement | HTMLCanvasElement;
-      if (document.documentElement.dataset.quality === 'hd' && image.width > 1024) {
+      if (HD && image.width > 1024) {
         const cv = document.createElement('canvas'); cv.width = 1024; cv.height = Math.max(1, Math.round(image.height * 1024 / image.width));
         const g = cv.getContext('2d'); if (g) { g.imageSmoothingQuality = 'medium'; g.drawImage(image, 0, 0, cv.width, cv.height); image = cv; }
       }
-      t.image = image; t.format = src.format; t.needsUpdate = true; loaded?.();
+      t.image = image; t.format = src.format; t.needsUpdate = true; loaded?.(); poke(900);
     }));
     return t;
   };
@@ -99,8 +102,7 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
       ...common(),
       uLight: { value: new THREE.Vector3(-.43, .84, .31).normalize() },
       uDay: { value: tex('earth', 'earth-blue-marble-2k.webp', true) },
-      uNight: { value: tex('earth', 'earth-night.webp') },
-      uSpec: { value: tex('earth', 'earth-spec.webp') },
+      ...(HD ? {} : { uNight: { value: tex('earth', 'earth-night.webp') }, uSpec: { value: tex('earth', 'earth-spec.webp') } }),
       uClouds: { value: tex('earth', 'earth-clouds.webp', true) },
       uCloudRot: { value: 0 },
       uReference: { value: reference },
@@ -108,7 +110,7 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
     },
     vertexShader: VERT,
     fragmentShader: /* glsl */ `
-      uniform sampler2D uDay; uniform sampler2D uNight; uniform sampler2D uSpec; uniform sampler2D uClouds;
+      uniform sampler2D uDay; ${HD ? '' : 'uniform sampler2D uNight; uniform sampler2D uSpec;'} uniform sampler2D uClouds;
       uniform vec3 uLight; uniform float uRot, uCloudRot, uExposure;
       uniform sampler2D uReference; uniform float uReferenceReady;
       varying vec3 vP; varying vec3 vN; ${UV}
@@ -140,21 +142,19 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
         float ndl = dot(n, uLight);
         float lit = smoothstep(-.19, .32, ndl);
         float diff = pow(max(ndl, 0.0), .65);
-        float ocean = texture2D(uSpec, uv).r;
         vec3 day = texture2D(uDay, uv).rgb;
+        ${HD ? 'float ocean = smoothstep(.04, .2, day.b - day.r);' : 'float ocean = texture2D(uSpec, uv).r;'}
         float groundLuma = dot(day, vec3(.2126, .7152, .0722));
         day = pow(mix(day, vec3(groundLuma), .29), vec3(.98)) * vec3(.76, .89, 1.04);
         day += vec3(.015, .066, .142) * ocean;
         float cloud = smoothstep(.04, .89, texture2D(uClouds, uc).a);
-        float cshadow = texture2D(uClouds, uc + vec2(.0016, -.0022)).a;
-        day *= 1.0 - cshadow * .16 * lit;
+        ${HD ? '' : 'float cshadow = texture2D(uClouds, uc + vec2(.0016, -.0022)).a; day *= 1.0 - cshadow * .16 * lit;'}
         vec3 col = day * (.012 + diff * .87 + lit * .07);
         vec3 H = normalize(uLight + V);
         col += vec3(.63, .82, 1.0) * pow(max(dot(n, H), 0.0), 39.0) * ocean * .36 * lit;
         vec3 cc = mix(vec3(.44, .54, .70), vec3(.86, .94, 1.0), lit) * (.036 + diff * 1.05);
         col = mix(col, cc, cloud * .86);
-        vec3 nl = texture2D(uNight, uv).rgb;
-        col += nl * vec3(1.0, .74, .5) * (1.0 - smoothstep(-.07, .17, ndl)) * (1.0 - cloud * .7) * .72;
+        ${HD ? '' : 'vec3 nl = texture2D(uNight, uv).rgb; col += nl * vec3(1.0, .74, .5) * (1.0 - smoothstep(-.07, .17, ndl)) * (1.0 - cloud * .7) * .72;'}
         float fr = pow(1.0 - max(dot(n, V), 0.0), 4.7);
         col += vec3(.14, .37, .66) * fr * (.025 + .47 * lit);
         col += vec3(.33, .58, .87) * pow(fr, 2.8) * lit * .14;
