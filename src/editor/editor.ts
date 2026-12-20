@@ -453,7 +453,26 @@ export async function startEditor(rt: LayoutRuntime) {
       src ? button(vi ? 'Dùng lại nhạc mặc định' : 'Use the default track', () => {
         ctx.commit((l) => { l.audio.src = ''; });
         renderSide();
-      }) : null);
+      }) : null,
+      introSection(vi));
+  }
+  function introSection(vi: boolean) {
+    const slot = (key: 'loop' | 'reveal') => {
+      const url = layout.intro[key];
+      const set = (v: string) => ctx.commit((l) => { l.intro[key] = v; });
+      return [
+        el('p', { class: 'ed-hint', text: url ? `${vi ? 'Đang dùng' : 'Current'}: ${decodeURIComponent(url.split('/').pop() ?? url)}` : (vi ? 'Chưa có video.' : 'No video yet.') }),
+        dropZone({ accept: 'video/mp4,video/webm', title: key === 'loop' ? (vi ? 'Video chờ (lặp)' : 'Loading video (loops)') : (vi ? 'Video mở màn' : 'Reveal video'), sub: 'MP4 · WebM · 50 MB',
+          onFiles: async ([f]) => { try { status(`${vi ? 'Đang tải' : 'Uploading'} ${f.name}…`); const u = await ctx.upload(f, 'intro', (p) => status(`${vi ? 'Đang tải' : 'Uploading'} · ${Math.round(p * 100)}%`)); set(u); status(vi ? 'Đã tải. Bấm Save để xuất bản.' : 'Uploaded. Choose Save to publish.'); renderSide(); } catch (e) { status((e as Error).message, true); } } }),
+        textField(vi ? '…hoặc dán link' : '…or paste a link', url, (v) => set(v.trim()), { placeholder: 'https://…/intro.mp4' }),
+        url ? button(vi ? 'Xoá video' : 'Remove video', () => { set(''); renderSide(); }) : null,
+      ];
+    };
+    return section(vi ? 'Màn hình mở đầu' : 'Opening screen',
+      hint(vi ? 'Video chờ lặp khi web đang tải (nhân vật khoanh tay). Đủ 100% thì chạy video mở màn rồi hoà tan vào web. Khách chỉ thấy một lần mỗi lượt vào. Giữ video chờ dưới khoảng 8 MB cho nhanh.' : 'The loading video loops while the site loads (your character, arms crossed). At 100 % the reveal video plays and dissolves into the site. Visitors see it once per visit. Keep the loading video under about 8 MB.'),
+      checkField(vi ? 'Bật màn hình mở đầu' : 'Show the opening screen', layout.intro.enabled, (v) => ctx.commit((l) => { l.intro.enabled = v; })),
+      ...slot('loop'), ...slot('reveal'),
+      button(vi ? 'Xem thử (tải lại trang)' : 'Preview (reload)', () => { try { sessionStorage.removeItem('jiro-intro-seen'); localStorage.setItem('jiro-intro', JSON.stringify(layout.intro)); } catch { /* optional */ } window.open(location.pathname.replace(/\/?$/, '/'), '_blank'); }));
   }
   /* ── several elements at once ── */
   function groupPanel() {

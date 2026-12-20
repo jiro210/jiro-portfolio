@@ -55,6 +55,16 @@ const steps = vi
       </div>
     </div>
 
+    <div class="hire-block" id="studios" data-reveal>
+      <h2 data-edit="studio.title" data-edit-type="text" data-edit-label="Studio heading">{vi ? 'Làm việc cùng studio' : 'Working with studios'}</h2>
+      <div class="studio-grid">
+        <article class="studio-card"><h3 data-edit="studio.a.t" data-edit-type="text" data-edit-label="Card 1 title">{vi ? 'Mình làm gì' : 'What I make'}</h3><p data-edit="studio.a.p" data-edit-type="text" data-edit-label="Card 1 text">{vi ? 'Nhân vật 3D stylized/anime sẵn sàng cho game, và trang phục cho nhân vật.' : 'Stylized/anime 3D characters ready for games, and outfits for characters.'}</p></article>
+        <article class="studio-card"><h3 data-edit="studio.b.t" data-edit-type="text" data-edit-label="Card 2 title">{vi ? 'Quy trình' : 'Pipeline'}</h3><p data-edit="studio.b.p" data-edit-type="text" data-edit-label="Card 2 text">{vi ? 'Modeling & sculpt → Retopo & UV → Texture → Rig → Real-time.' : 'Modeling & sculpting → Retopo & UV → Texturing → Rigging → Real-time.'}</p></article>
+        <article class="studio-card"><h3 data-edit="studio.c.t" data-edit-type="text" data-edit-label="Card 3 title">{vi ? 'Bàn giao' : 'Delivery'}</h3><p data-edit="studio.c.p" data-edit-type="text" data-edit-label="Card 3 text">{vi ? 'Định dạng file, engine và số tris được thống nhất trong brief trước khi bắt đầu.' : 'File formats, engine and polycount are agreed in the brief before work starts.'}</p></article>
+        <article class="studio-card"><h3 data-edit="studio.d.t" data-edit-type="text" data-edit-label="Card 4 title">{vi ? 'Bắt đầu' : 'Getting started'}</h3><p data-edit="studio.d.p" data-edit-type="text" data-edit-label="Card 4 text">{vi ? 'Gửi brief qua form liên hệ: phong cách, engine, deadline. Báo giá được gửi lại qua inbox.' : 'Send a brief through the contact form: style, engine, deadline. The quote comes back by message.'}</p><a class="button studio-card__cta" href={href('/contact')}>{vi ? 'Gửi brief' : 'Send a brief'} <span aria-hidden="true">→</span></a></article>
+      </div>
+    </div>
+
     <div class="hire-block hire-channels-block" id="channels" data-reveal>
       <div class="hire-channels-head">
         <h2 data-edit="about.channels" data-edit-type="text" data-edit-label="Channels heading">{vi ? 'Kênh của Jiro' : 'Channels'}</h2>

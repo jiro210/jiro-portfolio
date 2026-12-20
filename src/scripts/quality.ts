@@ -20,7 +20,8 @@ function initial(): QualityId {
   try { const s = localStorage.getItem(KEY); if (s === 'hd' || s === 'full') return s; if (s === 'fhd') return 'full'; } catch { /* optional */ }
   const small = matchMedia('(max-width: 760px)').matches || /Android|iPhone|iPad/i.test(navigator.userAgent);
   const mem = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
-  return small || (mem !== undefined && mem <= 4) ? 'hd' : 'full';
+  const cores = navigator.hardwareConcurrency;
+  return small || (mem !== undefined && mem <= 4) || (cores !== undefined && cores <= 4) ? 'hd' : 'full';
 }
 let current: QualityId = initial();
 export const quality = (): QualityProfile => PROFILES[current];

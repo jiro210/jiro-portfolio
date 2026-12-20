@@ -1,0 +1,65 @@
+/** Opening screen: a looping video (or the logo) while the site loads, a counter to 100 %, then an optional reveal video and a dissolve into the page. */
+const root = document.querySelector<HTMLElement>('[data-intro-root]');
+const html = document.documentElement;
+
+if (root && html.dataset.intro === 'on') {
+  const stage: HTMLElement = root;
+  const loop = root.querySelector<HTMLVideoElement>('[data-intro-loop]')!;
+  const reveal = root.querySelector<HTMLVideoElement>('[data-intro-reveal]')!;
+  const count = root.querySelector<HTMLElement>('[data-intro-count]')!;
+  const bar = root.querySelector<HTMLElement>('[data-intro-bar]')!;
+  const skip = root.querySelector<HTMLElement>('[data-intro-skip]')!;
+  let cfg: { loop?: string; reveal?: string } = {};
+  try { cfg = JSON.parse(localStorage.getItem('jiro-intro') || '{}'); } catch { /* none yet: the logo alone */ }
+  const saver = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
+  if (cfg.loop && !saver) { loop.src = cfg.loop; loop.classList.add('is-on'); void loop.play().catch(() => loop.classList.remove('is-on')); }
+  if (cfg.reveal && !saver) { reveal.src = cfg.reveal; reveal.load(); }
+
+  const born = performance.now();
+  const flags = { dom: document.readyState !== 'loading', load: document.readyState === 'complete', fonts: false, layout: false };
+  if (!flags.dom) document.addEventListener('DOMContentLoaded', () => { flags.dom = true; });
+  if (!flags.load) addEventListener('load', () => { flags.load = true; });
+  void document.fonts?.ready.then(() => { flags.fonts = true; }).catch(() => { flags.fonts = true; });
+  if (!document.fonts) flags.fonts = true;
+  addEventListener('portfolio:layout', () => { flags.layout = true; }, { once: true });
+  setTimeout(() => { flags.layout = true; }, 3500);   // the settings request never holds the opening up for long
+
+  let shown = 0, done = false, raf = 0;
+  const goal = () => {
+    const t = performance.now() - born;
+    const steps = (flags.dom ? 25 : 8) + (flags.load ? 30 : 0) + (flags.fonts ? 20 : 0) + (flags.layout ? 20 : 0);
+    return Math.min(100, t > 11000 ? 100 : steps >= 95 && t > 1800 ? 100 : Math.min(steps, 92));
+  };
+  const tick = () => {
+    if (done) return;
+    shown += Math.max(0.35, (goal() - shown) * 0.06);
+    if (shown > goal()) shown = goal();
+    const v = Math.round(shown);
+    count.textContent = String(v); bar.style.transform = `scaleX(${shown / 100})`;
+    if (shown >= 99.5) { count.textContent = '100'; bar.style.transform = 'scaleX(1)'; void play(); return; }
+    raf = requestAnimationFrame(tick);
+  };
+
+  const dissolve = () => {
+    if (done) return; done = true; cancelAnimationFrame(raf);
+    stage.classList.add('intro--out');
+    try { sessionStorage.setItem('jiro-intro-seen', '1'); } catch { /* optional */ }
+    setTimeout(() => { stage.remove(); delete html.dataset.intro; dispatchEvent(new Event('portfolio:intro-done')); }, 1500);
+  };
+  let playing = false;
+  async function play() {
+    if (playing) return; playing = true;
+    if (!cfg.reveal || !reveal.src || saver) { dissolve(); return; }
+    try {
+      stage.classList.add('intro--reveal');
+      reveal.classList.add('is-on');
+      reveal.addEventListener('ended', dissolve, { once: true });
+      reveal.addEventListener('error', dissolve, { once: true });
+      setTimeout(dissolve, 14000);              // a reveal clip never keeps the visitor out
+      await reveal.play();
+    } catch { dissolve(); }
+  }
+  skip.addEventListener('click', () => { playing = true; dissolve(); });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') { playing = true; dissolve(); } });
+  raf = requestAnimationFrame(tick);
+}

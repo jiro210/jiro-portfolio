@@ -46,6 +46,18 @@ const dots = [{ label: locale === 'vi' ? 'Trang chủ' : 'Home', href: '/' }, ..
       document.documentElement.classList.add('layout-pending');
       setTimeout(() => document.documentElement.classList.remove('layout-pending'), 4200);
     </script>
+    <script is:inline>
+      // Opening screen: once per visit, never for crawlers, the editor or people who asked for less motion.
+      (function () {
+        try {
+          if (/edit=1/.test(location.search) || sessionStorage.getItem('jiro-intro-seen') || matchMedia('(prefers-reduced-motion: reduce)').matches || /bot|crawl|spider|lighthouse|headless/i.test(navigator.userAgent)) return;
+          var c = JSON.parse(localStorage.getItem('jiro-intro') || 'null');
+          if (c && c.enabled === false) return;
+          document.documentElement.dataset.intro = 'on';
+          setTimeout(function () { delete document.documentElement.dataset.intro; }, 16000);
+        } catch (e) {}
+      })();
+    </script>
     <meta name="theme-color" content="#08080b" />
     <meta name="description" content={description} />
     <meta property="og:type" content="website" />
@@ -55,14 +67,24 @@ const dots = [{ label: locale === 'vi' ? 'Trang chủ' : 'Home', href: '/' }, ..
     {canonical && <meta property="og:url" content={canonical} />}
     <meta name="twitter:card" content="summary_large_image" />
     {canonical && <link rel="canonical" href={canonical} />}
+    {siteUrl && <link rel="alternate" hreflang={locale} href={canonical} />}
+    {siteUrl && <link rel="alternate" hreflang={locale === 'vi' ? 'en' : 'vi'} href={new URL(localeHref, siteUrl).toString()} />}
+    {siteUrl && <link rel="alternate" hreflang="x-default" href={new URL(locale === 'vi' ? localeHref : pagePath, siteUrl).toString()} />}
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>{title}</title>
     <script type="application/ld+json" set:html={JSON.stringify({ '@context': 'https://schema.org', '@graph': [
       { '@type': 'WebSite', '@id': 'https://www.jiro.id.vn/#website', url: 'https://www.jiro.id.vn/', name: '@jiro — 3D Artist', inLanguage: ['en', 'vi'] },
-      { '@type': 'Person', '@id': 'https://www.jiro.id.vn/#person', name: '@jiro', jobTitle: '3D Artist', url: 'https://www.jiro.id.vn/', address: { '@type': 'PostalAddress', addressLocality: 'Ho Chi Minh City', addressCountry: 'VN' }, sameAs: ['https://patreon.com/c/jiro04', 'https://linktr.ee/jiro210'] },
+      { '@type': 'Person', '@id': 'https://www.jiro.id.vn/#person', name: '@jiro', jobTitle: '3D Character Artist', knowsAbout: ['3D character art', 'Stylized and anime characters', 'Blender', 'Game-ready assets'], url: 'https://www.jiro.id.vn/', address: { '@type': 'PostalAddress', addressLocality: 'Ho Chi Minh City', addressCountry: 'VN' }, sameAs: ['https://patreon.com/c/jiro04', 'https://linktr.ee/jiro210'] },
     ] })} />
   </head>
   <body>
+    <div class="intro" data-intro-root aria-hidden="true">
+      <video class="intro__video" data-intro-loop muted playsinline loop preload="auto"></video>
+      <video class="intro__video intro__video--reveal" data-intro-reveal muted playsinline preload="auto"></video>
+      <div class="intro__mark"><span class="intro__logo">JIRO</span><span class="intro__tag">He hears colors</span></div>
+      <div class="intro__meter"><span class="intro__count" data-intro-count>0</span><span class="intro__pct">%</span><i class="intro__bar"><b data-intro-bar></b></i></div>
+      <button type="button" class="intro__skip" data-intro-skip>{locale === 'vi' ? 'Bỏ qua' : 'Skip'}</button>
+    </div>
     <canvas class="cosmos" data-cosmos aria-hidden="true"></canvas>
     <canvas class="blackhole" data-blackhole aria-hidden="true"></canvas>
     <audio data-site-soundtrack hidden></audio>
@@ -132,6 +154,7 @@ const dots = [{ label: locale === 'vi' ? 'Trang chủ' : 'Home', href: '/' }, ..
     </div>
     <slot name="scripts" />
     <script>
+      import '../scripts/intro';
       import '../scripts/quality';
       import '../scripts/perf';
       import '../scripts/site-motion.ts';

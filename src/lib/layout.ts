@@ -128,6 +128,7 @@ export type Layout = {
   pricing: { items: PriceItem[] | null };   // null = built-in four service cards
   cosmos: { comets: CometCfg };
   audio: { src: string; volume: number };
+  intro: { enabled: boolean; loop: string; reveal: string };   // opening screen: a looping video while the site loads, then a reveal video that dissolves into the page
   galleryLayout: 'mosaic' | 'grid' | 'wide';
   galleryFrames: GalleryGeometry;
   elements: Record<string, ElOverride>;
@@ -147,7 +148,7 @@ export const SECTIONS: { id: string; label: string }[] = [
 export const defaultFx = (): Fx => ({ enter: 'none', exit: 'none', edge: 40, shape: 'classic', duration: 820, distance: 72 });
 export const emptyLayout = (): Layout => ({
   mobile: emptyGeo(), motion: { mouse: false, scroll: true, breathe: true, strength: 1, pageSpeed: 1 }, skills: { items: null }, channels: { items: null }, works: { items: null, collections: defaultCollections() }, pricing: { items: null }, cosmos: { comets: defaultComets() },
-  elements: {}, character: {}, fade: {}, docs: { cv: '', portfolio: '' }, breakdown: { items: defaultBreakdown() }, audio: { src: '', volume: .28 }, galleryLayout: 'mosaic',
+  elements: {}, character: {}, fade: {}, docs: { cv: '', portfolio: '' }, breakdown: { items: defaultBreakdown() }, audio: { src: '', volume: .28 }, intro: { enabled: true, loop: '', reveal: '' }, galleryLayout: 'mosaic',
   galleryFrames: { desktop: {}, mobile: {} },
   hero2d: { rig: emptyPortraitRig(), media: {}, fx: {}, auto: {}, script: { ts: '', js: '' } },
 });
@@ -165,6 +166,7 @@ export function normalizeLayout(raw: any): Layout {
     skills: { items: Array.isArray(l.skills?.items) ? l.skills.items.filter((x: any) => x && typeof x.name === 'string').map((x: any, i: number) => ({ id: String(x.id ?? `skill-${i}`), name: String(x.name), category: String(x.category ?? ''), categoryVi: x.categoryVi ? String(x.categoryVi) : undefined, level: typeof x.level === 'number' ? Math.max(0, Math.min(100, x.level)) : null, note: x.note ? String(x.note) : undefined, noteVi: x.noteVi ? String(x.noteVi) : undefined, icon: typeof x.icon === 'string' ? x.icon : undefined, proficiency: (PROFICIENCY as readonly string[]).includes(x.proficiency) ? x.proficiency : undefined, pipeline: Array.isArray(x.pipeline) ? x.pipeline.filter((g: unknown) => typeof g === 'string' && g.trim()).map((g: string) => g.trim().slice(0, 40)).slice(0, 8) : undefined })) : null , pipelineOptions: Array.isArray(l.skills?.pipelineOptions) ? [...new Set<string>(l.skills.pipelineOptions.filter((g: unknown) => typeof g === 'string' && g.trim()).map((g: string) => g.trim().slice(0, 40)))].slice(0, 16) : [] },
     works: { items: Array.isArray(l.works?.items) ? sortGalleryUploads(l.works.items) : null, collections: normalizeCollections(l.works?.collections) }, pricing: { items: Array.isArray(l.pricing?.items) ? l.pricing.items : null },
     cosmos: { comets: { ...defaultComets(), ...(l.cosmos?.comets ?? {}) } },
+    intro: { enabled: l.intro?.enabled !== false, loop: typeof l.intro?.loop === 'string' ? l.intro.loop : '', reveal: typeof l.intro?.reveal === 'string' ? l.intro.reveal : '' },
     audio: { src: typeof l.audio?.src === 'string' ? l.audio.src : '', volume: Number.isFinite(l.audio?.volume) ? Math.min(1, Math.max(0, l.audio.volume)) : .28 },
     galleryLayout: l.galleryLayout === 'grid' || l.galleryLayout === 'wide' ? l.galleryLayout : 'mosaic',
     galleryFrames: { desktop: normalizeGalleryFrames(l.galleryFrames?.desktop), mobile: normalizeGalleryFrames(l.galleryFrames?.mobile) },
