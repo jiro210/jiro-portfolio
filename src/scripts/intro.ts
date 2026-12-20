@@ -37,14 +37,15 @@ if (root && html.dataset.intro === 'on') {
     shown += Math.max(0.2, (goal() - shown) * 0.08);
     if (shown > goal()) shown = goal();
     const v = Math.round(shown);
-    count.textContent = String(v); bar.style.transform = `scaleX(${shown / 100})`;
-    if (shown >= 99.5) { count.textContent = '100'; bar.style.transform = 'scaleX(1)'; void play(); return; }
+    count.textContent = String(v); bar.style.transform = `scaleX(${shown / 100})`; count.style.setProperty('--fill', `${shown}%`);
+    if (shown >= 99.5) { count.textContent = '100'; bar.style.transform = 'scaleX(1)'; count.style.setProperty('--fill', '100%'); void play(); return; }
     raf = requestAnimationFrame(tick);
   };
 
   const dissolve = () => {
     if (done) return; done = true; cancelAnimationFrame(raf);
     stage.classList.add('intro--out');
+    if (!stage.classList.contains('intro--reveal')) stage.classList.add('intro--lift');   // no reveal video: the screen lifts away instead
     setTimeout(() => { stage.remove(); delete html.dataset.intro; dispatchEvent(new Event('portfolio:intro-done')); }, 1500);
   };
   let playing = false;
