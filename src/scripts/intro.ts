@@ -2,7 +2,7 @@
 const root = document.querySelector<HTMLElement>('[data-intro-root]');
 const html = document.documentElement;
 
-if (root && html.dataset.intro === 'on') {
+if (root && html.dataset.intro === 'on') {   // look and loop: see the inline script after the overlay in BaseLayout
   const stage: HTMLElement = root;
   const loop = root.querySelector<HTMLVideoElement>('[data-intro-loop]')!;
   const reveal = root.querySelector<HTMLVideoElement>('[data-intro-reveal]')!;
@@ -12,7 +12,9 @@ if (root && html.dataset.intro === 'on') {
   let cfg: { loop?: string; reveal?: string } = {};
   try { cfg = JSON.parse(localStorage.getItem('jiro-intro') || '{}'); } catch { /* none yet: the logo alone */ }
   const saver = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
-  if (cfg.loop && !saver) { loop.src = cfg.loop; loop.classList.add('is-on'); void loop.play().catch(() => loop.classList.remove('is-on')); }
+  const saved = () => { try { return JSON.parse(localStorage.getItem('jiro-intro') || '{}') as { loop?: string; reveal?: string }; } catch { return {}; } };
+  // The inline script in the page has normally started the loop already; this is only the fallback.
+  if (cfg.loop && !saver && !loop.getAttribute('src')) { loop.src = cfg.loop; loop.classList.add('is-on'); void loop.play().catch(() => loop.classList.remove('is-on')); }
   if (cfg.reveal && !saver) { reveal.src = cfg.reveal; reveal.load(); }
 
   const MIN_MS = 3000;
@@ -51,7 +53,11 @@ if (root && html.dataset.intro === 'on') {
   let playing = false;
   async function play() {
     if (playing) return; playing = true;
-    if (!cfg.reveal || !reveal.src || saver) { dissolve(); return; }
+    cfg = saved();   // the very first visit gets its settings late: read them again now
+    if (cfg.reveal && !reveal.getAttribute('src') && !saver) { reveal.src = cfg.reveal; reveal.load(); }
+    if (!cfg.reveal || !reveal.getAttribute('src') || saver) { dissolve(); return; }
+    if (reveal.readyState < 2) await new Promise<void>((ok) => { reveal.addEventListener('canplay', () => ok(), { once: true }); setTimeout(ok, 1500); });
+    if (reveal.readyState < 2) { dissolve(); return; }
     try {
       stage.classList.add('intro--reveal');
       reveal.classList.add('is-on');

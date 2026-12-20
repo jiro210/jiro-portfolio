@@ -12,7 +12,7 @@ import '../styles/cinematic.css';
 import '../styles/orbit-chapters.css';
 import '../styles/lucian-ui.css';
 import { localizedPath } from '../lib/localized-path';
-import { SUPABASE_URL } from '../lib/supabase-public';
+import { SUPABASE_KEY, SUPABASE_URL } from '../lib/supabase-public';
 const {
   title = '@jiro — 3D Artist',
   description = 'He hears colors. Independent 3D artist accepting commissions and project requests.',
@@ -85,6 +85,40 @@ const dots = [{ label: locale === 'vi' ? 'Trang chủ' : 'Home', href: '/' }, ..
       <div class="intro__meter"><span class="intro__count" data-intro-count>0</span><span class="intro__pct">%</span><i class="intro__bar"><b data-intro-bar></b></i></div>
       <button type="button" class="intro__skip" data-intro-skip>{locale === 'vi' ? 'Bỏ qua' : 'Skip'}</button>
     </div>
+    <script is:inline define:vars={{ SUPABASE_URL, SUPABASE_KEY }}>
+      // The opening video starts right here, before any other script: from the saved copy, or (very first visit) from a quick settings request.
+      (function () {
+        var root = document.querySelector('[data-intro-root]');
+        if (!root || document.documentElement.dataset.intro !== 'on') return;
+        var loop = root.querySelector('[data-intro-loop]');
+        var mq = window.matchMedia('(max-width: 760px)');
+        function look(c) {
+          var f = (mq.matches ? c.mobile : c.pc) || { x: 50, y: 50, z: 1 };
+          var st = root.style;
+          st.setProperty('--ix', f.x + '%'); st.setProperty('--iy', f.y + '%'); st.setProperty('--iz', f.z); st.setProperty('--il', c.logoScale || 1);
+          root.dataset.font = c.font || 'serif'; root.dataset.logo = c.logo === false ? 'off' : 'on'; root.dataset.meter = c.meter || 'both';
+          var t = root.querySelector('.intro__logo'); if (t && c.logoText) t.textContent = c.logoText;
+        }
+        function start(c) {
+          look(c); mq.addEventListener('change', function () { look(c); });
+          if (c.loop && !loop.getAttribute('src')) {
+            loop.src = c.loop; loop.classList.add('is-on');
+            var p = loop.play(); if (p && p.catch) p.catch(function () { loop.classList.remove('is-on'); });
+          }
+        }
+        var c = null;
+        try { c = JSON.parse(localStorage.getItem('jiro-intro') || 'null'); } catch (e) {}
+        if (c) return start(c);
+        try {
+          fetch(SUPABASE_URL + '/rest/v1/site_settings?select=value&key=eq.layout', { headers: { apikey: SUPABASE_KEY } })
+            .then(function (r) { return r.json(); })
+            .then(function (rows) {
+              var i = rows && rows[0] && rows[0].value && rows[0].value.intro;
+              if (i && i.enabled !== false) { try { localStorage.setItem('jiro-intro', JSON.stringify(i)); } catch (e) {} start(i); }
+            }).catch(function () {});
+        } catch (e) {}
+      })();
+    </script>
     <canvas class="cosmos" data-cosmos aria-hidden="true"></canvas>
     <canvas class="blackhole" data-blackhole aria-hidden="true"></canvas>
     <audio data-site-soundtrack hidden></audio>

@@ -258,3 +258,17 @@ html.is-editing .chat{display:none}
 .ed-check--opt { justify-content: space-between; } .ed-check--opt span { flex: 1; }
 .ed-trash { font-size: 14px; padding: 4px 8px; }
 .ed-addopt { display: flex; gap: 8px; align-items: center; margin: 10px 0; } .ed-addopt .ed-input { flex: 1; min-width: 0; }
+
+/* Opening-screen designer pop-up */
+.ed-introwin { position: fixed; inset: 0; z-index: 10002; display: grid; place-items: center; background: rgb(4 2 10 / 72%); }
+.ed-introwin__box { width: min(1120px, calc(100vw - 24px)); max-height: calc(100vh - 24px); display: flex; flex-direction: column; background: #0d0a14; border: 1px solid #4a3e6c; border-radius: 14px; overflow: hidden; box-shadow: 0 30px 80px rgb(0 0 0 / 60%); }
+.ed-introwin .ed-win__head { cursor: default; }
+.ed-introwin__main { display: grid; grid-template-columns: 1fr 320px; min-height: 0; overflow: hidden; height: min(720px, calc(100vh - 80px)); }
+.ed-intro__stages { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; justify-content: center; padding: 16px; overflow: auto; }
+.ed-intro__dev { display: grid; gap: 6px; background: none; border: 1px solid transparent; border-radius: 10px; padding: 6px; color: #958aab; cursor: grab; font: inherit; }
+.ed-intro__dev.is-on { border-color: #8a72ff; color: #e6dcff; }
+.ed-intro__holder { position: relative; overflow: hidden; border-radius: 6px; background: #05050a; }
+.ed-intro__holder > .intro-stage { position: absolute; left: 0; top: 0; }
+.ed-intro__side { padding: 4px 14px 16px; overflow: auto; border-left: 1px solid #2c2540; }
+.ed-intro__side h4 { margin: 14px 0 6px; }
+@media (max-width: 800px) { .ed-introwin__main { grid-template-columns: 1fr; overflow: auto; } .ed-intro__side { border-left: 0; border-top: 1px solid #2c2540; } }

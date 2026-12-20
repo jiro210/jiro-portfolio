@@ -22,6 +22,7 @@ import { readPricingFromDom } from '../scripts/pricing-render';
 import { readWorksFromDom } from '../scripts/works-render';
 import type { Ctx } from './ctx';
 import { clamp, clone, el } from './dom';
+import { openIntroDesigner } from './intro-designer';
 import { button, checkField, colorField, dropZone, hint, numField, rangeField, section, selectField, textArea, textField } from './fields';
 import { localizedPath } from '../lib/localized-path';
 import { currentBody } from '../scripts/character-layers';
@@ -457,22 +458,16 @@ export async function startEditor(rt: LayoutRuntime) {
       introSection(vi));
   }
   function introSection(vi: boolean) {
-    const slot = (key: 'loop' | 'reveal') => {
-      const url = layout.intro[key];
-      const set = (v: string) => ctx.commit((l) => { l.intro[key] = v; });
-      return [
-        el('p', { class: 'ed-hint', text: url ? `${vi ? 'Đang dùng' : 'Current'}: ${decodeURIComponent(url.split('/').pop() ?? url)}` : (vi ? 'Chưa có video.' : 'No video yet.') }),
-        dropZone({ accept: 'video/mp4,video/webm', title: key === 'loop' ? (vi ? 'Video chờ (lặp)' : 'Loading video (loops)') : (vi ? 'Video mở màn' : 'Reveal video'), sub: 'MP4 · WebM · 50 MB',
-          onFiles: async ([f]) => { try { status(`${vi ? 'Đang tải' : 'Uploading'} ${f.name}…`); const u = await ctx.upload(f, 'intro', (p) => status(`${vi ? 'Đang tải' : 'Uploading'} · ${Math.round(p * 100)}%`)); set(u); status(vi ? 'Đã tải. Bấm Save để xuất bản.' : 'Uploaded. Choose Save to publish.'); renderSide(); } catch (e) { status((e as Error).message, true); } } }),
-        textField(vi ? '…hoặc dán link' : '…or paste a link', url, (v) => set(v.trim()), { placeholder: 'https://…/intro.mp4' }),
-        url ? button(vi ? 'Xoá video' : 'Remove video', () => { set(''); renderSide(); }) : null,
-      ];
-    };
+    const revealUrl = layout.intro.reveal;
     return section(vi ? 'Màn hình mở đầu' : 'Opening screen',
-      hint(vi ? 'Video chờ lặp khi web đang tải (nhân vật khoanh tay). Đủ 100% thì chạy video mở màn rồi hoà tan vào web. Khách chỉ thấy một lần mỗi lượt vào. Giữ video chờ dưới khoảng 8 MB cho nhanh.' : 'The loading video loops while the site loads (your character, arms crossed). At 100 % the reveal video plays and dissolves into the site. Visitors see it once per visit. Keep the loading video under about 8 MB.'),
+      hint(vi ? 'Video chờ lặp ngay khi mở web, số chạy tới 100% rồi màn hình hoà tan. Hiện mỗi lần vào, tối thiểu 3 giây. Giữ video dưới khoảng 8 MB cho nhanh.' : 'The loading video loops the moment the site opens, the number counts to 100 % and the screen dissolves. Shown on every visit, at least 3 s. Keep the video under about 8 MB.'),
       checkField(vi ? 'Bật màn hình mở đầu' : 'Show the opening screen', layout.intro.enabled, (v) => ctx.commit((l) => { l.intro.enabled = v; })),
-      ...slot('loop'), ...slot('reveal'),
-      button(vi ? 'Xem thử (tải lại trang)' : 'Preview (reload)', () => { try { sessionStorage.removeItem('jiro-intro-seen'); localStorage.setItem('jiro-intro', JSON.stringify(layout.intro)); } catch { /* optional */ } window.open('/?intro=1', '_blank'); }));
+      button(vi ? 'Mở cửa sổ chỉnh video, khung PC và điện thoại, phông, thanh loading' : 'Open the designer: video, PC and phone framing, font, loading bar', () => openIntroDesigner(ctx, vi)),
+      el('p', { class: 'ed-hint', text: revealUrl ? `${vi ? 'Video mở màn' : 'Reveal video'}: ${decodeURIComponent(revealUrl.split('/').pop() ?? revealUrl)}` : (vi ? 'Video mở màn (tuỳ chọn): chưa có.' : 'Reveal video (optional): none.') }),
+      dropZone({ accept: 'video/mp4,video/webm', title: vi ? 'Video mở màn (tuỳ chọn)' : 'Reveal video (optional)', sub: 'MP4 · WebM · 50 MB',
+        onFiles: async ([f]) => { try { status(`${vi ? 'Đang tải' : 'Uploading'} ${f.name}…`); const u = await ctx.upload(f, 'intro', (p) => status(`${vi ? 'Đang tải' : 'Uploading'} · ${Math.round(p * 100)}%`)); ctx.commit((l) => { l.intro.reveal = u; }); status(vi ? 'Đã tải. Bấm Save để xuất bản.' : 'Uploaded. Choose Save to publish.'); renderSide(); } catch (e) { status((e as Error).message, true); } } }),
+      revealUrl ? button(vi ? 'Xoá video mở màn' : 'Remove reveal video', () => { ctx.commit((l) => { l.intro.reveal = ''; }); renderSide(); }) : null,
+      button(vi ? 'Xem thử trên web (lưu cài đặt, mở tab mới)' : 'Preview on the site (opens a tab)', () => { try { localStorage.setItem('jiro-intro', JSON.stringify(layout.intro)); } catch { /* optional */ } window.open('/', '_blank'); }));
   }
   /* ── several elements at once ── */
   function groupPanel() {
