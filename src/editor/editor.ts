@@ -83,7 +83,7 @@ export async function startEditor(rt: LayoutRuntime) {
     el('b', { class: 'ed-bar__logo', text: '✎ Editor' }),
     el('span', { class: 'ed-bar__group', 'aria-label': vi ? 'Trang' : 'Pages' },
       page('Home', '/', 'hero'), page('Works', '/', 'selected-work'), page('Models', '/models'), page('Gallery', '/gallery'),
-      page(vi ? 'Về tôi' : 'About me', '/hire'), page('Skills', '/skills', 'skills'), page('Contact', '/contact', 'contact')),
+      page(vi ? 'Về tôi' : 'About me', '/hire'), page('Contact', '/contact', 'contact')),
     el('span', { class: 'ed-bar__group' },
       button(vi ? 'Nhạc nền' : 'Music', () => { setCollapsed(false); select({ kind: 'audio' }); }, 'ed-chip'),
       el('button', { type: 'button', class: 'ed-chip', text: '☄ Space', title: 'Comets and background', onClick: () => select({ kind: 'space' }) })),
@@ -385,7 +385,7 @@ export async function startEditor(rt: LayoutRuntime) {
       button('Reset', () => { ctx.commit(() => { if (sel?.kind === 'el') delete geoOf(layout).elements[sel.id]; }, { geo: true }); renderSide(); }));
   }
   function textInspector(t: Extract<Target, { kind: 'el' }>) {
-    if (t.el.dataset.editType === 'panel') return transform();
+    if (t.el.dataset.editType === 'panel') { const d = docImport(t); return d ? el('div', { class: 'ed-panel' }, d, transform()) : transform(); }
     const o = (layout.elements[t.id] ??= {});
     const dev = geoOf(layout).elements[t.id] ?? {};   // size + visibility belong to the current screen (desktop or phone)
     const loc = locale();

@@ -30,7 +30,10 @@ let ema = 16.7;
 let last = 0;
 let warmUntil = 0;
 let slowSince = 0;
+let probeUntil = performance.now() + 16000;   // measure for the first seconds, then only for a while after the visitor scrolls or clicks
+let sensor: ReturnType<typeof subscribe> | null = null;
 function probe(now: number) {
+  if (now > probeUntil) { sensor?.sleep(); last = 0; return; }   // an idle page does not need a frame-rate probe waking the browser every frame
   if (document.hidden || !last || now - last > 2500) { last = now; warmUntil = Math.max(warmUntil, now + 3000); slowSince = 0; return; }   // tab was hidden / suspended
   ema += (Math.min(now - last, 400) - ema) * 0.06;
   last = now;
@@ -40,7 +43,12 @@ function probe(now: number) {
     if (now - slowSince > 3500) { setLevel(level + 1); slowSince = 0; ema = 16.7; warmUntil = now + 3000; }
   } else slowSince = 0;
 }
-if (!isCosmicMotionReduced()) subscribe(probe, 0);
+if (!isCosmicMotionReduced()) {
+  sensor = subscribe(probe, 0);
+  const watch = () => { probeUntil = performance.now() + 9000; sensor?.wake(); };
+  for (const type of ['scroll', 'wheel', 'pointerdown', 'keydown', 'touchstart']) addEventListener(type, watch, { passive: true, capture: true });
+  addEventListener('portfolio:chapter', watch);
+}
 
 /** Hides a canvas when its WebGL context is lost and shows it again when the browser restores it. */
 export function watchContext(canvas: HTMLCanvasElement, rebuildOnRestore = false) {

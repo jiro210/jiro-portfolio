@@ -102,14 +102,14 @@ addEventListener('portfolio:hole', mirrorHole);
 
 export function applyLayout(layout: Layout, legacyWorks: WorkItem[] | null = null) {
   setSiteAudio(layout.audio.src, layout.audio.volume);
-  tagAutoElements();
-  document.querySelectorAll<HTMLElement>('[data-edit]').forEach((el) => applyEl(el, layout.elements[el.dataset.edit!], layout.mobile.elements[el.dataset.edit!]));
   document.querySelectorAll<HTMLElement>('.about-doc').forEach((b) => {
     const url = layout.docs[b.dataset.doc as 'cv' | 'portfolio'] ?? '';
     b.dataset.docUrl = url;
     const hide = !url && !document.documentElement.classList.contains('is-editing');
     if (b.hidden !== hide) b.hidden = hide;
   });
+  tagAutoElements();
+  document.querySelectorAll<HTMLElement>('[data-edit]').forEach((el) => applyEl(el, layout.elements[el.dataset.edit!], layout.mobile.elements[el.dataset.edit!]));
   renderWorks(layout.works.items ?? legacyWorks, layout.works.collections);
   renderIllustrations(layout.works.items ?? legacyWorks, layout.galleryLayout);
   renderSkills(layout.skills.items);

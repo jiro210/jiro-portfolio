@@ -13,6 +13,8 @@ export async function mountAmbientScene(root: HTMLElement): Promise<() => void> 
   if (!canvas || !('WebGLRenderingContext' in window)) return disposeRuntime;
   let renderer: import('three').WebGLRenderer | undefined;
   let raf = 0;
+  let rafTimer = 0;   // between frames the loop sleeps on a timer instead of waking the browser at every screen refresh
+  const cancelLoop = () => { window.cancelAnimationFrame(raf); raf = 0; window.clearTimeout(rafTimer); rafTimer = 0; };
   let disposed = false;
   const lowPower = window.matchMedia('(max-width: 720px)').matches || /Android|iPhone|iPad/i.test(navigator.userAgent);
 
@@ -123,11 +125,11 @@ export async function mountAmbientScene(root: HTMLElement): Promise<() => void> 
     let inView = true;
     let render = (_now: number) => {};
     const onVisibility = () => {
-      if (document.hidden) window.cancelAnimationFrame(raf);
+      if (document.hidden) cancelLoop();
       else raf = window.requestAnimationFrame(render);
     };
     const onChapter = () => {
-      window.cancelAnimationFrame(raf);
+      cancelLoop();
       if (!root.isConnected || document.hidden) return;
       resize();
       raf = window.requestAnimationFrame(render);
@@ -137,9 +139,10 @@ export async function mountAmbientScene(root: HTMLElement): Promise<() => void> 
     let smoothY = 0;
     let smoothScroll = 0;
     let previousTime = 0;
+    const gapNow = () => (lowPower || hdMode ? (idleFor() > 6000 ? 96 : 66) : perfLevel() >= 2 ? 56 : idleFor() > 8000 ? 40 : 32) * (document.hasFocus() ? 1 : 3);
     render = (now: number) => {
       if (!renderer || document.hidden || !root.isConnected || !inView) return;   // off screen: stop drawing until it is seen again
-      if (now - previousTime < (lowPower || hdMode ? (idleFor() > 6000 ? 96 : 66) : perfLevel() >= 2 ? 56 : idleFor() > 8000 ? 40 : 32) * (document.hasFocus() ? 1 : 3)) {
+      if (now - previousTime < gapNow() - 4) {
         raf = window.requestAnimationFrame(render);
         return;
       }
@@ -170,15 +173,19 @@ export async function mountAmbientScene(root: HTMLElement): Promise<() => void> 
       positionAttribute.needsUpdate = true;
       particles.rotation.y = -smoothX * 0.025;
       renderer.render(scene, camera);
-      raf = isQuiet() ? 0 : window.requestAnimationFrame(render);   // Effects off and nothing happening: stop until the page is touched
+      raf = 0;
+      if (isQuiet()) return;                                  // Effects off and nothing happening: stop until the page is touched
+      const gap = gapNow();
+      if (gap > 26) rafTimer = window.setTimeout(() => { rafTimer = 0; raf = window.requestAnimationFrame(render); }, gap - 14);
+      else raf = window.requestAnimationFrame(render);
     };
 
     const viewObserver = 'IntersectionObserver' in window ? new IntersectionObserver(([entry]) => {
       inView = entry.isIntersecting;
-      if (inView && !document.hidden) { window.cancelAnimationFrame(raf); raf = window.requestAnimationFrame(render); }
+      if (inView && !document.hidden) { cancelLoop(); raf = window.requestAnimationFrame(render); }
     }) : null;
     viewObserver?.observe(root);
-    const unWake = onWake(() => { if (!raf && inView && !document.hidden && root.isConnected) raf = window.requestAnimationFrame(render); });
+    const unWake = onWake(() => { if (!raf && !rafTimer && inView && !document.hidden && root.isConnected) raf = window.requestAnimationFrame(render); });
     window.addEventListener('pointermove', onPointer, { passive: true });
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', resize, { passive: true });
@@ -190,7 +197,7 @@ export async function mountAmbientScene(root: HTMLElement): Promise<() => void> 
     return () => {
       disposed = true;
       stopPerf();
-      window.cancelAnimationFrame(raf);
+      cancelLoop();
       window.removeEventListener('pointermove', onPointer);
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', resize);

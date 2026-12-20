@@ -23,6 +23,7 @@ import { isCosmicMotionReduced, onCosmicMotionChange } from './cosmic-motion';
 type Entry = { tick: ClockTick; interval: () => number; last: number; awake: boolean };
 const entries = new Set<Entry>();
 let raf = 0;
+let timer = 0;   // sleeps between frames when every scene is slower than the screen: wakes the page 15-30 times a second instead of 60-144
 /** Nobody is looking at the page (the window lost focus, e.g. they are working in another app): scenes draw at a third of their rate. */
 let slow = 1;
 const syncFocus = () => { slow = document.hasFocus() ? 1 : 3; };
@@ -62,22 +63,28 @@ function loop(now: number) {
     return;
   }
   let anyAwake = false;
+  let nextDue = Infinity;   // how long until the earliest scene needs a frame
   for (const entry of [...entries]) {
     if (!entry.awake) continue;
     anyAwake = true;
+    const gap = entry.interval() * slow;
     const since = entry.last ? now - entry.last : Infinity;
-    if (entry.last && since < entry.interval() * slow - 1.5) continue;
+    if (entry.last && since < gap - 1.5) { nextDue = Math.min(nextDue, gap - since); continue; }
     entry.last = now;
     try { entry.tick(now, since); } catch (error) { console.error(error); }
+    nextDue = Math.min(nextDue, gap);
   }
-  if (anyAwake && !raf) raf = requestAnimationFrame(loop);
+  if (!anyAwake || raf || timer) return;
+  if (nextDue > 26) timer = window.setTimeout(() => { timer = 0; if (!raf && !document.hidden) raf = requestAnimationFrame(loop); }, nextDue - 14);
+  else raf = requestAnimationFrame(loop);
 }
 
-const start = () => { if (!raf && !document.hidden) raf = requestAnimationFrame(loop); };
+const start = () => { if (timer) { clearTimeout(timer); timer = 0; } if (!raf && !document.hidden) raf = requestAnimationFrame(loop); };
 
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     if (raf) { cancelAnimationFrame(raf); raf = 0; }
+    if (timer) { clearTimeout(timer); timer = 0; }
   } else {
     for (const entry of entries) entry.last = 0;   // do not count the hidden time as one huge frame
     start();

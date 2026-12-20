@@ -12,7 +12,8 @@ import { normalizeUrl } from '../lib/url';
 
 const reduced = isCosmicMotionReduced();
 const ease = 'cubic-bezier(.2,.8,.2,1)';
-const narrow = window.matchMedia('(max-width: 899px)').matches; // blur filters repaint every frame: too heavy on phones
+const hd = document.documentElement.dataset.quality === 'hd';
+const narrow = window.matchMedia('(max-width: 899px)').matches || hd; // blur filters repaint every frame: too heavy on phones and in HD (the neighbours are only dimmed there)
 const safeUrl = (value: string) => normalizeUrl(value);
 
 type WorkLink = { label: string; url: string };
@@ -204,18 +205,32 @@ function mount(root: HTMLElement) {
   let lastTouch = -Infinity, inView = false, driftLast = 0;
   const touched = () => { lastTouch = performance.now(); };
   for (const ev of ['pointerdown', 'wheel', 'keydown', 'focusin'] as const) root.addEventListener(ev, touched, { passive: true });
-  new IntersectionObserver((entries) => { inView = entries.some((e) => e.isIntersecting); }, { threshold: 0.2 }).observe(root);
-  const drift = (now: number) => {
-    const dt = Math.min(0.05, (now - (driftLast || now)) / 1000);
-    driftLast = now;
-    if (!reduced && inView && !open && !dragging && !document.hidden && cards.length > 1 && now - lastTouch > IDLE_MS && !root.hasAttribute('data-works-sample')) {
-      cancelAnimationFrame(raf);
-      pos += DRIFT * dt; target = pos;
-      render();
-    }
-    requestAnimationFrame(drift);
+  new IntersectionObserver((entries) => { inView = entries.some((e) => e.isIntersecting); if (inView) driftKick(); }, { threshold: 0.2 }).observe(root);
+  // The drift loop only exists while the row is on screen, nobody has touched it for a while and nothing is open: otherwise it would wake the browser every frame for nothing.
+  let driftRaf = 0, driftTimer = 0;
+  const driftWanted = () => !isCosmicMotionReduced() && inView && !open && !dragging && !document.hidden && document.hasFocus() && cards.length > 1 && !root.hasAttribute('data-works-sample');
+  const driftKick = () => {
+    if (driftRaf || driftTimer || !driftWanted()) return;
+    const wait = IDLE_MS - (performance.now() - lastTouch);
+    if (wait > 0) { driftTimer = window.setTimeout(() => { driftTimer = 0; driftKick(); }, wait + 30); return; }
+    driftLast = 0;
+    driftRaf = requestAnimationFrame(drift);
   };
-  requestAnimationFrame(drift);
+  const drift = (now: number) => {
+    driftRaf = 0;
+    if (!driftWanted()) return;                                       // the watchdog below restarts it when it is wanted again
+    if (now - lastTouch <= IDLE_MS) { driftKick(); return; }
+    const gap = hd ? 50 : 33;                                          // the row crawls 0.22 cards a second: 20-30 updates a second look the same as 144
+    const dt = Math.min(0.12, (now - (driftLast || now)) / 1000);
+    driftLast = now;
+    cancelAnimationFrame(raf);
+    pos += DRIFT * dt; target = pos;
+    render();
+    driftTimer = window.setTimeout(() => { driftTimer = 0; if (!driftRaf) driftRaf = requestAnimationFrame(drift); }, gap - 12);   // sleep between updates
+  };
+  window.setInterval(driftKick, 1000);
+  document.addEventListener('visibilitychange', driftKick);
+  window.addEventListener('focus', driftKick);
   let ghost: HTMLElement | null = null;
 
   const fill = (card: HTMLElement) => {

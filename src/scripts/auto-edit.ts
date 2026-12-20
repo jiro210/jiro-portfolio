@@ -30,7 +30,7 @@ function pathOf(el: HTMLElement, root: HTMLElement) {
 
 function tagLeaves(root: HTMLElement, prefix: string) {
   root.querySelectorAll<HTMLElement>(LEAF).forEach((leaf) => {
-    if (leaf.dataset.edit || leaf.closest(NO_LEAF) || (!leaf.offsetParent && getComputedStyle(leaf).position !== 'fixed')) return;
+    if (leaf.dataset.edit || leaf.closest(NO_LEAF) || (!leaf.offsetParent && !leaf.matches('.about-doc') && getComputedStyle(leaf).position !== 'fixed')) return;
     if (!leaf.textContent?.trim() && !leaf.querySelector('svg, img')) return;
     tag(leaf, `${prefix}.${pathOf(leaf, root)}`, `${leaf.tagName.toLowerCase()} · ${(leaf.textContent ?? '').trim().replace(/\s+/g, ' ').slice(0, 20) || '…'}`);
   });
