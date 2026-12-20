@@ -15,6 +15,7 @@ if (root && html.dataset.intro === 'on') {
   if (cfg.loop && !saver) { loop.src = cfg.loop; loop.classList.add('is-on'); void loop.play().catch(() => loop.classList.remove('is-on')); }
   if (cfg.reveal && !saver) { reveal.src = cfg.reveal; reveal.load(); }
 
+  const MIN_MS = 3000;
   const born = performance.now();
   const flags = { dom: document.readyState !== 'loading', load: document.readyState === 'complete', fonts: false, layout: false };
   if (!flags.dom) document.addEventListener('DOMContentLoaded', () => { flags.dom = true; });
@@ -28,11 +29,12 @@ if (root && html.dataset.intro === 'on') {
   const goal = () => {
     const t = performance.now() - born;
     const steps = (flags.dom ? 25 : 8) + (flags.load ? 30 : 0) + (flags.fonts ? 20 : 0) + (flags.layout ? 20 : 0);
-    return Math.min(100, t > 11000 ? 100 : steps >= 95 && t > 1800 ? 100 : Math.min(steps, 92));
+    const real = t > 11000 ? 100 : steps >= 95 ? 100 : Math.min(steps, 92);
+    return Math.min(real, t / MIN_MS * 100);   // never faster than the minimum time: the screen stays at least 3 s
   };
   const tick = () => {
     if (done) return;
-    shown += Math.max(0.35, (goal() - shown) * 0.06);
+    shown += Math.max(0.2, (goal() - shown) * 0.08);
     if (shown > goal()) shown = goal();
     const v = Math.round(shown);
     count.textContent = String(v); bar.style.transform = `scaleX(${shown / 100})`;
@@ -43,7 +45,6 @@ if (root && html.dataset.intro === 'on') {
   const dissolve = () => {
     if (done) return; done = true; cancelAnimationFrame(raf);
     stage.classList.add('intro--out');
-    try { sessionStorage.setItem('jiro-intro-seen', '1'); } catch { /* optional */ }
     setTimeout(() => { stage.remove(); delete html.dataset.intro; dispatchEvent(new Event('portfolio:intro-done')); }, 1500);
   };
   let playing = false;

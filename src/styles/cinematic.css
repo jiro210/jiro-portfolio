@@ -1119,7 +1119,6 @@ html[data-intro="on"] .intro {
 .intro__skip:hover { background: rgba(255, 255, 255, .16); }
 html[data-intro="on"] .intro--out { animation: intro-dissolve 1.4s cubic-bezier(.5, 0, .2, 1) forwards; }
 @keyframes intro-dissolve { 0% { --intro-r: 0%; filter: blur(0); opacity: 1; } 70% { opacity: 1; } 100% { --intro-r: 150%; filter: blur(14px); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .intro { display: none !important; } html[data-intro="on"] { overflow: auto; } }
 
 /* ---- Working with studios ---- */
 .studio-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-top: 18px; }

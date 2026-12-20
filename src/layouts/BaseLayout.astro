@@ -47,12 +47,10 @@ const dots = [{ label: locale === 'vi' ? 'Trang chủ' : 'Home', href: '/' }, ..
       setTimeout(() => document.documentElement.classList.remove('layout-pending'), 4200);
     </script>
     <script is:inline>
-      // Opening screen: once per visit, never for crawlers, the editor or people who asked for less motion.
+      // Opening screen: every time the site opens (at least 3 s), never for crawlers or the editor.
       (function () {
         try {
-          var force = /[?&]intro=1/.test(location.search);   // ?intro=1 always shows it, for testing
-          if (force) sessionStorage.removeItem('jiro-intro-seen');
-          else if (/edit=1/.test(location.search) || sessionStorage.getItem('jiro-intro-seen') || matchMedia('(prefers-reduced-motion: reduce)').matches || /bot|crawl|spider|lighthouse|headless/i.test(navigator.userAgent)) return;
+          if (/edit=1/.test(location.search) || /bot|crawl|spider|lighthouse|headless/i.test(navigator.userAgent)) return;   // every visit shows it; never for crawlers or the editor
           var c = JSON.parse(localStorage.getItem('jiro-intro') || 'null');
           if (c && c.enabled === false) return;
           document.documentElement.dataset.intro = 'on';
