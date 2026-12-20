@@ -472,7 +472,7 @@ export async function startEditor(rt: LayoutRuntime) {
       hint(vi ? 'Video chờ lặp khi web đang tải (nhân vật khoanh tay). Đủ 100% thì chạy video mở màn rồi hoà tan vào web. Khách chỉ thấy một lần mỗi lượt vào. Giữ video chờ dưới khoảng 8 MB cho nhanh.' : 'The loading video loops while the site loads (your character, arms crossed). At 100 % the reveal video plays and dissolves into the site. Visitors see it once per visit. Keep the loading video under about 8 MB.'),
       checkField(vi ? 'Bật màn hình mở đầu' : 'Show the opening screen', layout.intro.enabled, (v) => ctx.commit((l) => { l.intro.enabled = v; })),
       ...slot('loop'), ...slot('reveal'),
-      button(vi ? 'Xem thử (tải lại trang)' : 'Preview (reload)', () => { try { sessionStorage.removeItem('jiro-intro-seen'); localStorage.setItem('jiro-intro', JSON.stringify(layout.intro)); } catch { /* optional */ } window.open(location.pathname.replace(/\/?$/, '/'), '_blank'); }));
+      button(vi ? 'Xem thử (tải lại trang)' : 'Preview (reload)', () => { try { sessionStorage.removeItem('jiro-intro-seen'); localStorage.setItem('jiro-intro', JSON.stringify(layout.intro)); } catch { /* optional */ } window.open('/?intro=1', '_blank'); }));
   }
   /* ── several elements at once ── */
   function groupPanel() {

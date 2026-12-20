@@ -50,7 +50,9 @@ const dots = [{ label: locale === 'vi' ? 'Trang chủ' : 'Home', href: '/' }, ..
       // Opening screen: once per visit, never for crawlers, the editor or people who asked for less motion.
       (function () {
         try {
-          if (/edit=1/.test(location.search) || sessionStorage.getItem('jiro-intro-seen') || matchMedia('(prefers-reduced-motion: reduce)').matches || /bot|crawl|spider|lighthouse|headless/i.test(navigator.userAgent)) return;
+          var force = /[?&]intro=1/.test(location.search);   // ?intro=1 always shows it, for testing
+          if (force) sessionStorage.removeItem('jiro-intro-seen');
+          else if (/edit=1/.test(location.search) || sessionStorage.getItem('jiro-intro-seen') || matchMedia('(prefers-reduced-motion: reduce)').matches || /bot|crawl|spider|lighthouse|headless/i.test(navigator.userAgent)) return;
           var c = JSON.parse(localStorage.getItem('jiro-intro') || 'null');
           if (c && c.enabled === false) return;
           document.documentElement.dataset.intro = 'on';
