@@ -457,37 +457,54 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
     const dark = new THREE.Color('#353438');
     const light = new THREE.Color('#8f877b');
     const tone = new THREE.Color();
-    const geos = [0, 1, 2].map((seed) => {
-      const g = new THREE.IcosahedronGeometry(1, weak ? 3 : 5);
+    // Eight different kinds of rock: potato, shard, slab, two lumps stuck together, pitted ball, fractured chunk, long splinter, rubble pile.
+    const hash = (x: number, y: number, z: number) => { const h = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return h - Math.floor(h); };
+    const vnoise = (x: number, y: number, z: number) => {
+      const ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z), fx = x - ix, fy = y - iy, fz = z - iz;
+      const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy), w = fz * fz * (3 - 2 * fz);
+      const l = (a: number, b: number, t: number) => a + (b - a) * t;
+      return l(l(l(hash(ix, iy, iz), hash(ix + 1, iy, iz), u), l(hash(ix, iy + 1, iz), hash(ix + 1, iy + 1, iz), u), v),
+        l(l(hash(ix, iy, iz + 1), hash(ix + 1, iy, iz + 1), u), l(hash(ix, iy + 1, iz + 1), hash(ix + 1, iy + 1, iz + 1), u), v), w);
+    };
+    const fbm3 = (x: number, y: number, z: number, o: number) => { let a = .5, t = 0; for (let i = 0; i < o; i += 1) { t += a * vnoise(x, y, z); x *= 2.1; y *= 2.1; z *= 2.1; a *= .5; } return t; };
+    type Kind = { detail: number; sx: number; sy: number; sz: number; rough: number; freq: number; flat?: boolean; lumps?: boolean; pits?: number; facets?: number; tone: [string, string] };
+    const KINDS: Kind[] = [
+      { detail: 5, sx: 1.25, sy: .86, sz: .8, rough: .26, freq: 1.3, pits: 4, tone: ['#2f2e32', '#8d857a'] },                       // potato
+      { detail: 1, sx: 1.05, sy: .8, sz: .9, rough: .5, freq: 1.1, flat: true, facets: 1, tone: ['#2a292d', '#6f6a66'] },              // sharp shard
+      { detail: 4, sx: 1.5, sy: .38, sz: 1.1, rough: .2, freq: 1.6, pits: 2, tone: ['#38332f', '#a08a70'] },                           // flat slab
+      { detail: 5, sx: 1.0, sy: .8, sz: .8, rough: .16, freq: 1.4, lumps: true, pits: 3, tone: ['#303034', '#9a9288'] },               // two lumps
+      { detail: 5, sx: .95, sy: .92, sz: .94, rough: .09, freq: 2.2, pits: 9, tone: ['#3a3733', '#b0a496'] },                          // pitted ball
+      { detail: 2, sx: 1.1, sy: 1.0, sz: .85, rough: .34, freq: 1.8, flat: true, facets: 2, tone: ['#26252a', '#7a736c'] },             // fractured chunk
+      { detail: 4, sx: .5, sy: .5, sz: 1.9, rough: .3, freq: 1.5, pits: 1, tone: ['#33302f', '#8a6f5a'] },                              // long splinter
+      { detail: 3, sx: 1.0, sy: .9, sz: .95, rough: .38, freq: 3.2, flat: true, facets: 3, tone: ['#2d2c30', '#85796d'] },             // rubble pile
+    ];
+    const geos = KINDS.map((k, seed) => {
+      let g: import('three').BufferGeometry = new THREE.IcosahedronGeometry(1, weak ? Math.min(k.detail, 3) : k.detail);
+      if (k.flat) g = g.toNonIndexed();
       const pa = g.attributes.position as import('three').BufferAttribute;
-      const v = new THREE.Vector3();
+      const v = new THREE.Vector3(), dark = new THREE.Color(k.tone[0]), light = new THREE.Color(k.tone[1]), tone = new THREE.Color();
       const colors = new Float32Array(pa.count * 3);
-      const craters = [
-        new THREE.Vector3(.72, seed - .6, .48).normalize(),
-        new THREE.Vector3(-.61, .55, .41 - seed * .33).normalize(),
-        new THREE.Vector3(.11 - seed * .44, -.62, -.73).normalize(),
-      ];
-      const sx = .76 + seed * .21, sy = 1.02 - seed * .13;
+      const pits = Array.from({ length: k.pits ?? 0 }, (_, i) => new THREE.Vector3(hash(i, seed, 1) - .5, hash(i, seed, 2) - .5, hash(i, seed, 3) - .5).normalize());
+      const off = seed * 17.3;
       for (let i = 0; i < pa.count; i += 1) {
-        v.fromBufferAttribute(pa, i);
-        const mass = Math.sin(v.x * 4.7 + v.y * 2.3 + seed * 3) * Math.cos(v.z * 4.4 - v.y * 1.3);
-        const grain = Math.sin(v.x * 24 + v.z * 9 + seed) * Math.sin(v.y * 29 - v.z * 12);
-        let pits = 0;
-        for (const direction of craters) {
-          const d = v.distanceTo(direction);
-          pits += .1 * Math.exp(-((d - .36) ** 2) / .012) - .21 * Math.exp(-(d * d) / .084);
-        }
-        const radius = 1 + mass * .23 + grain * .038 + pits;
-        pa.setXYZ(i, v.x * radius * sx, v.y * radius * sy, v.z * radius * (.79 + seed * .07));
-        tone.copy(dark).lerp(light, THREE.MathUtils.clamp(.52 + mass * .21 + grain * .19 + pits * 1.5, 0, 1));
+        v.fromBufferAttribute(pa, i).normalize();
+        let radius = 1 + (fbm3(v.x * k.freq + off, v.y * k.freq + off, v.z * k.freq + off, 4) - .5) * 2 * k.rough;
+        if (k.lumps) radius *= .72 + .5 * Math.exp(-((Math.abs(v.x) - .55) ** 2) / .22);     // pinched in the middle, fat at both ends
+        let pitted = 0;
+        for (const d of pits) { const q = v.distanceTo(d); pitted += .09 * Math.exp(-((q - .3) ** 2) / .01) - .17 * Math.exp(-(q * q) / .06); }
+        radius += pitted;
+        if (k.facets) radius = Math.round(radius * (6 + k.facets * 3)) / (6 + k.facets * 3);    // blunt steps give the broken, fractured look
+        const grain = (vnoise(v.x * 18 + off, v.y * 18, v.z * 18) - .5) * .03;
+        pa.setXYZ(i, v.x * (radius + grain) * k.sx, v.y * (radius + grain) * k.sy, v.z * (radius + grain) * k.sz);
+        tone.copy(dark).lerp(light, THREE.MathUtils.clamp(.45 + (radius - 1) * 1.6 + pitted * 1.4 + (vnoise(v.x * 6 + off, v.y * 6, v.z * 6) - .5) * .5, 0, 1));
         tone.toArray(colors, i * 3);
       }
       g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
       g.computeVertexNormals();
       return g;
     });
-    for (let i = 0; i < 4; i += 1) {
-      const mesh = new THREE.Mesh(geos[i % geos.length], mat);
+    for (let i = 0; i < geos.length; i += 1) {
+      const mesh = new THREE.Mesh(geos[i], mat);
       mesh.visible = false;
       scene.add(mesh);
       rocks.push({ mesh, on: false, t: 0, dur: 40, from: new THREE.Vector3(), to: new THREE.Vector3(), axis: new THREE.Vector3(0, 1, 0), spin: 0.1 });
@@ -522,7 +539,8 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
     if (reduced) return;
     rockWait -= dt;
     if (rockWait <= 0) {
-      const free = rocks.find((r) => !r.on);
+      const idle = rocks.filter((r) => !r.on);
+      const free = idle[Math.floor(Math.random() * idle.length)];
       if (free && rocks.filter((r) => r.on).length < (weak ? 1 : 3)) spawnRock(free);
       rockWait = rnd(5, 10);
     }
