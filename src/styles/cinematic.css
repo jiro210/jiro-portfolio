@@ -186,7 +186,7 @@ html[data-cosmic-motion="off"] {
 
 /* ───── Contact: let the fixed character stage show through ───── */
 .contact-ending {
-  background: radial-gradient(ellipse at 88% 17%, rgb(80 65 96 / 14%), transparent 32%);
+  background: none;
 }
 .contact-ending::before {
   background: linear-gradient(90deg, transparent 0%, rgb(8 8 11 / 8%) 40%, rgb(8 8 11 / 55%) 68%, rgb(8 8 11 / 88%) 100%);
@@ -207,19 +207,11 @@ html { scroll-padding-top: 0; }
   width: 100%;
   height: 100%;
   pointer-events: none;
-  background:
-    radial-gradient(ellipse at 70% 30%, rgb(67 53 79 / 38%), transparent 55%),
-    radial-gradient(ellipse at 20% 80%, rgb(40 32 52 / 40%), transparent 50%),
-    #08090d;
+  background: #010103;
 }
 .cosmos.is-ready {
-  /* the heart of the screen is the darkest part; light and colour gather toward the rim */
-  background:
-    radial-gradient(ellipse 46% 52% at 50% 50%, rgb(1 1 3 / 78%), rgb(1 1 3 / 0%) 100%),
-    radial-gradient(ellipse at 6% 12%, rgb(78 58 112 / 30%), transparent 48%),
-    radial-gradient(ellipse at 96% 92%, rgb(46 52 110 / 26%), transparent 46%),
-    radial-gradient(ellipse at 94% 8%, rgb(92 56 100 / 18%), transparent 40%),
-    #04040a;
+  /* deep, empty black: no colour wash anywhere, the only light is stars */
+  background: radial-gradient(ellipse 70% 70% at 50% 50%, #010102, #000001 100%), #000001;
 }
 
 /* Remove every hard "box" behind the character */

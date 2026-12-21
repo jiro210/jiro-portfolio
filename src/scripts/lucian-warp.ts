@@ -100,6 +100,14 @@ if (btn && !document.documentElement.classList.contains('is-editing')) {
   btn.addEventListener('blur', () => set(false));
   addEventListener('pointermove', (e) => { if (warp) aim = { x: (e.clientX / W - 0.5) * 2, y: (e.clientY / H - 0.5) * 2 }; }, { passive: true });
   addEventListener('portfolio:chapter-leaving', () => set(false));
+  // A page change can jump with the same effect: the space bends and streaks for the length of the flight, then lets go.
+  let jumpTimer = 0;
+  addEventListener('portfolio:warp-jump', (e) => {
+    if (rm.matches) return;
+    clearTimeout(jumpTimer);
+    set(true);
+    jumpTimer = window.setTimeout(() => set(false), Math.min(4000, Math.max(600, (e as CustomEvent).detail?.ms ?? 2400)));
+  });
   document.addEventListener('visibilitychange', () => { if (document.hidden) set(false); });
 }
 

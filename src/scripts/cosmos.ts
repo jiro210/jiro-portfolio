@@ -19,6 +19,7 @@ import { isCosmicMotionReduced } from './cosmic-motion';
 import { quality } from './quality';
 import { subscribe, idleFor } from './clock';
 import { warpLevel } from './warp-state';
+import { normalizeJourney } from '../lib/journey';
 
 export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void> {
   let reduced = isCosmicMotionReduced();
@@ -115,10 +116,9 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
 
   /* ── 1. Depth star fields (flow away) ── */
   const layers: Layer[] = [
-    { count: 760, depth: [-110, -45], size: [1.6, 2.8], opacity: 0.75, color: '#b9b2c9' },
-    { count: 420, depth: [-60, -15], size: [2.2, 4.2], opacity: 0.95, color: '#e8e2ee' },
-    { count: 150, depth: [-30, 6], size: [4, 8], opacity: 1, color: '#f4eef8' },
-    { count: 60, depth: [-30, 6], size: [18, 46], opacity: 0.28, color: '#a58eb5' },
+    { count: 3400, depth: [-120, -60], size: [3.6, 6.2], opacity: 0.7, color: '#c9cde0' },   // a crowd of pin-pricks, shoulder to shoulder
+    { count: 1500, depth: [-70, -25], size: [3.0, 5.4], opacity: 0.8, color: '#e6e8f2' },
+    { count: 300, depth: [-35, 4], size: [2.6, 5.0], opacity: 0.92, color: '#f6f3ee' },
   ];
   for (const layer of layers) {
     const n = Math.max(8, Math.round(layer.count * density));
@@ -143,86 +143,7 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
     scene.add(new THREE.Points(geo, mat));
   }
 
-  /* ── 2. Symmetric kaleidoscope galaxy (rotates, static depth) ── */
-  const turning: { obj: import('three').Object3D; speed: number }[] = [];
-  const staticRange: [number, number] = [-1000, 1000];
-  const spiralGroup = new THREE.Group();
-  spiralGroup.position.z = -70;
-  const ARMS = 6;
-  const perArm = Math.round(260 * density);
-  const sp = new Float32Array(ARMS * perArm * 3);
-  const ss = new Float32Array(ARMS * perArm);
-  const sph = new Float32Array(ARMS * perArm);
-  let k = 0;
-  for (let arm = 0; arm < ARMS; arm += 1) {
-    for (let i = 0; i < perArm; i += 1) {
-      const t = i / perArm;
-      const radius = 4 + t * 62;
-      const angle = (arm / ARMS) * Math.PI * 2 + t * 4.2 + rnd(-0.07, 0.07) * (1 + t * 2);
-      sp[k * 3] = Math.cos(angle) * radius;
-      sp[k * 3 + 1] = Math.sin(angle) * radius;
-      sp[k * 3 + 2] = rnd(-1.5, 1.5);
-      ss[k] = rnd(1.4, 4.2) * (1.2 - t * 0.5);
-      sph[k] = Math.random();
-      k += 1;
-    }
-  }
-  const spiralGeo = new THREE.BufferGeometry();
-  spiralGeo.setAttribute('position', new THREE.BufferAttribute(sp, 3));
-  spiralGeo.setAttribute('aSize', new THREE.BufferAttribute(ss, 1));
-  spiralGeo.setAttribute('aPhase', new THREE.BufferAttribute(sph, 1));
-  const spiralMat = makeMat('#b7a3c8', 0.55, 1, staticRange, false, 0);
-  mats.push(spiralMat);
-  spiralGroup.add(new THREE.Points(spiralGeo, spiralMat));
-  scene.add(spiralGroup);
-  turning.push({ obj: spiralGroup, speed: 0.018 });
-
-  // 12-fold mandala ring of dots, counter-rotating, nearer
-  const ringGroup = new THREE.Group();
-  ringGroup.position.z = -45;
-  ringGroup.rotation.x = 0.35;
-  const FOLD = 12;
-  const rp: number[] = [];
-  const rs: number[] = [];
-  const rph: number[] = [];
-  for (let f = 0; f < FOLD; f += 1) {
-    const base = (f / FOLD) * Math.PI * 2;
-    for (let i = 0; i < Math.round(26 * density); i += 1) {
-      const t = i / 26;
-      const radius = 10 + t * 34;
-      const a = base + Math.sin(t * 6.0) * 0.16;
-      rp.push(Math.cos(a) * radius, Math.sin(a) * radius, 0);
-      rs.push(rnd(1.6, 3.4));
-      rph.push(Math.random());
-    }
-  }
-  const ringGeo = new THREE.BufferGeometry();
-  ringGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(rp), 3));
-  ringGeo.setAttribute('aSize', new THREE.BufferAttribute(new Float32Array(rs), 1));
-  ringGeo.setAttribute('aPhase', new THREE.BufferAttribute(new Float32Array(rph), 1));
-  const ringMat = makeMat('#e6d9ee', 0.5, 1, staticRange, false, 0);
-  mats.push(ringMat);
-  ringGroup.add(new THREE.Points(ringGeo, ringMat));
-  // thin orbit lines at several radii and tilts
-  for (const [radius, tilt, speed] of [[18, 1.1, 0.03], [30, 0.7, -0.022], [46, 1.35, 0.014], [62, 0.45, -0.01]] as const) {
-    const pts: import('three').Vector3[] = [];
-    for (let i = 0; i <= 160; i += 1) {
-      const a = (i / 160) * Math.PI * 2;
-      pts.push(new THREE.Vector3(Math.cos(a) * radius, Math.sin(a) * radius, 0));
-    }
-    const line = new THREE.Line(
-      new THREE.BufferGeometry().setFromPoints(pts),
-      new THREE.LineBasicMaterial({ color: '#a58eb5', transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending }),
-    );
-    const holder = new THREE.Group();
-    holder.rotation.x = tilt;
-    holder.add(line);
-    ringGroup.add(holder);
-    turning.push({ obj: holder, speed });
-  }
-  scene.add(ringGroup);
-  turning.push({ obj: ringGroup, speed: -0.03 });
-
+  const turning: { obj: import('three').Object3D; speed: number }[] = [];   // (the old spiral and mandala rings are gone: only stars now)
 
   /* ── 3. Milky Way band, painted once to a texture: cobalt outer glow, an icy core, dark dust lanes and a dense fine star field ── */
   const gauss = () => (Math.random() + Math.random() + Math.random() + Math.random() - 2) / 2;
@@ -243,29 +164,27 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
       c.fillRect(x - r, y - r, r * 2, r * 2);
     };
     const wave = (x: number) => Math.sin((x / W) * 5.2 + 0.6) * H * 0.07;   // the band meanders a little, like the real one
+    // Only tiny points, packed close along a meandering band: thick in the heart, thinning to the edges. No glow, no colour wash.
     c.globalCompositeOperation = 'lighter';
-    const outer = ['21,59,224', '25,69,250', '68,127,255', '38,114,241'];
-    for (let i = 0; i < 260 * (k + 0.3); i += 1) { const x = Math.random() * W; blob(x, mid + wave(x) + gauss() * H * 0.29, rnd(H * 0.12, H * 0.35), outer[(Math.random() * outer.length) | 0], rnd(0.035, 0.092)); }
-    const core = ['123,177,255', '80,142,255', '163,203,255', '219,238,255'];
-    for (let i = 0; i < 160 * (k + 0.3); i += 1) { const x = W * (0.46 + gauss() * 0.23); blob(x, mid + wave(x) + gauss() * H * 0.12, rnd(H * 0.055, H * 0.20), core[(Math.random() * core.length) | 0], rnd(0.045, 0.12)); }
-    c.globalCompositeOperation = 'destination-out'; // dark dust lanes: ragged, branching, mostly just below the middle
-    for (let i = 0; i < 260 * (k + 0.3); i += 1) {
+    const tint = ['238,240,255', '255,244,230', '206,222,255', '255,255,255'];
+    const dots = Math.round(52000 * (k + 0.2));
+    for (let i = 0; i < dots; i += 1) {
       const x = Math.random() * W;
-      const y = mid + wave(x) + H * 0.03 + Math.sin(x * 0.031) * H * 0.035 + gauss() * H * 0.07;
-      blob(x, y, rnd(H * 0.015, H * 0.09), '0,0,0', rnd(0.1, 0.32));
-    }
-    c.globalCompositeOperation = 'lighter';
-    const tint = ['155,196,255', '193,220,255', '230,243,255', '107,155,255'];
-    for (let i = 0; i < 6100 * (k + 0.2); i += 1) {
-      const x = Math.random() * W;
-      const y = mid + wave(x) + gauss() * H * 0.23;
-      c.fillStyle = `rgba(${tint[(Math.random() * tint.length) | 0]},${rnd(0.05, 0.24)})`;
-      const sz = rnd(0.4, 1.4);
+      const heart = Math.exp(-(((x / W) - .5) ** 2) / .09);                  // the bulge is richer than the arms
+      const y = mid + wave(x) + gauss() * H * (.1 + .08 * (1 - heart));
+      c.fillStyle = `rgba(${tint[(Math.random() * tint.length) | 0]},${rnd(0.07, 0.34) * (.45 + .55 * heart)})`;
+      const sz = rnd(0.35, 1.05);
       c.fillRect(x, y, sz, sz);
     }
-    for (let i = 0; i < 70; i += 1) {   // brighter star clumps
-      const x = Math.random() * W, y = mid + wave(x) + gauss() * H * 0.16;
-      for (let j = 0; j < 22; j += 1) { c.fillStyle = `rgba(226,241,255,${rnd(0.35, 0.95)})`; c.fillRect(x + gauss() * H * 0.05, y + gauss() * H * 0.05, rnd(0.8, 1.9), rnd(0.8, 1.9)); }
+    c.globalCompositeOperation = 'destination-out';   // a few thin dust lanes, which show only as missing stars
+    for (let i = 0; i < 130 * (k + 0.3); i += 1) {
+      const x = Math.random() * W;
+      blob(x, mid + wave(x) + H * .02 + Math.sin(x * 0.031) * H * 0.03 + gauss() * H * 0.05, rnd(H * 0.012, H * 0.06), '0,0,0', rnd(0.12, 0.34));
+    }
+    c.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 160; i += 1) {   // a few brighter pin-points
+      const x = Math.random() * W, y = mid + wave(x) + gauss() * H * 0.12;
+      c.fillStyle = `rgba(245,248,255,${rnd(0.4, 0.9)})`; c.fillRect(x, y, rnd(0.7, 1.4), rnd(0.7, 1.4));
     }
     c.globalCompositeOperation = 'destination-in';   // soft ends so the band never shows a hard edge
     const fade = c.createLinearGradient(0, 0, W, 0);
@@ -289,7 +208,7 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
         vec2 q = (gl_FragCoord.xy / uRes - 0.5) * vec2(uRes.x / uRes.y, 1.0);
         vec4 t = texture2D(uMap, vUv);
         float exposure = mix(.56, .90, smoothstep(.12, .88, length(q)));
-        gl_FragColor = vec4(sqrt(max(t.rgb, vec3(0.0))) * vec3(.50, .70, 1.), t.a * exposure);
+        gl_FragColor = vec4(max(t.rgb, vec3(0.0)) * vec3(.95, .96, 1.), t.a * exposure * .92);
       }`,
   });
   const milkyWay = new THREE.Mesh(new THREE.PlaneGeometry(570, 142), mwMat);
@@ -298,8 +217,8 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
   milkyWay.renderOrder = -2;
   sky.add(milkyWay);
   // The band's dust and pinpoints keep their screen positions; only the individual brightness varies.
-  for (const color of ['#a4d8ff', '#668dff', '#e3efff']) {
-    const count = Math.round((weak ? 72 : 215) * Q.particles);
+  for (const color of ['#eef0fa', '#c9d4f0', '#fff4e6']) {
+    const count = Math.round((weak ? 160 : 520) * Q.particles);
     const points = new Float32Array(count * 3);
     const sizes = new Float32Array(count);
     const phases = new Float32Array(count);
@@ -307,14 +226,14 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
       points[i * 3] = rnd(-144, 144);
       points[i * 3 + 1] = Math.sin(points[i * 3] * .035) * 6 + gauss() * 44;
       points[i * 3 + 2] = 2;
-      sizes[i] = rnd(9, 20) + Math.random() ** 5 * 21;
+      sizes[i] = rnd(2.2, 5) + Math.random() ** 6 * 9;
       phases[i] = Math.random();
     }
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.BufferAttribute(points, 3));
     geometry.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
     geometry.setAttribute('aPhase', new THREE.BufferAttribute(phases, 1));
-    const material = makeMat(color, .69, .52, [-1000, 1000], false, 0);
+    const material = makeMat(color, .5, .52, [-1000, 1000], false, 0);
     mats.push(material);
     milkyWay.add(new THREE.Points(geometry, material));
   }
@@ -438,7 +357,12 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
     } catch { /* optional session storage */ }
   }
   const solar = createSolar(THREE, { weak, initial: previousOrbit });
+  // the saved journey (which world each page lands on, which way, how it jumps) is known before the layout arrives
+  try { const saved = localStorage.getItem('jiro-journey'); if (saved) solar.setJourney(normalizeJourney(JSON.parse(saved)), true); } catch { /* optional */ }
   solar.setScene(orbit);
+  let journeySeen = false;
+  const onJourney = (e: Event) => { solar.setJourney(normalizeJourney((e as CustomEvent).detail), !journeySeen); journeySeen = true; };
+  addEventListener('portfolio:journey', onJourney);
   const changeOrbit = () => solar.setScene(document.documentElement.dataset.orbit ?? 'hero');
   addEventListener('portfolio:chapter', changeOrbit);
   const stopPlanetDrag = fine && new URLSearchParams(location.search).get('edit') !== '1'
@@ -477,6 +401,9 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
       { detail: 2, sx: 1.1, sy: 1.0, sz: .85, rough: .34, freq: 1.8, flat: true, facets: 2, tone: ['#26252a', '#7a736c'] },             // fractured chunk
       { detail: 4, sx: .5, sy: .5, sz: 1.9, rough: .3, freq: 1.5, pits: 1, tone: ['#33302f', '#8a6f5a'] },                              // long splinter
       { detail: 3, sx: 1.0, sy: .9, sz: .95, rough: .38, freq: 3.2, flat: true, facets: 3, tone: ['#2d2c30', '#85796d'] },             // rubble pile
+      { detail: 5, sx: 1.7, sy: .72, sz: .78, rough: .12, freq: 1.2, lumps: true, pits: 7, tone: ['#2b2a2d', '#a39a8e'] },              // Itokawa-like peanut
+      { detail: 5, sx: .96, sy: .86, sz: .96, rough: .17, freq: 2.6, pits: 12, tone: ['#1f1f22', '#6c6a69'] },                         // Bennu-like dark spinning top
+      { detail: 5, sx: 2.1, sy: .6, sz: .66, rough: .1, freq: 1.1, pits: 8, tone: ['#34312e', '#b3a592'] },                            // Eros-like elongated saddle
     ];
     const geos = KINDS.map((k, seed) => {
       let g: import('three').BufferGeometry = new THREE.IcosahedronGeometry(1, weak ? Math.min(k.detail, 3) : k.detail);
@@ -503,8 +430,8 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
       g.computeVertexNormals();
       return g;
     });
-    for (let i = 0; i < geos.length; i += 1) {
-      const mesh = new THREE.Mesh(geos[i], mat);
+    for (let i = 0; i < geos.length * (weak ? 1 : 2); i += 1) {
+      const mesh = new THREE.Mesh(geos[i % geos.length], mat);
       mesh.visible = false;
       scene.add(mesh);
       rocks.push({ mesh, on: false, t: 0, dur: 40, from: new THREE.Vector3(), to: new THREE.Vector3(), axis: new THREE.Vector3(0, 1, 0), spin: 0.1 });
@@ -527,10 +454,10 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
     }
     r.axis.set(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).normalize();
     r.spin = rnd(0.06, 0.3);
-    r.dur = rnd(19, 33);
+    r.dur = rnd(16, 34);
     r.t = 0;
     r.rush = 0;
-    r.mesh.scale.setScalar(rnd(.8, 2.5) * (d / 90));
+    r.mesh.scale.setScalar((Math.random() < .2 ? rnd(2.8, 5) : rnd(.45, 2.4)) * (d / 90));
     r.mesh.position.copy(r.from);
     r.mesh.visible = true;
     r.on = true;
@@ -541,8 +468,8 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
     if (rockWait <= 0) {
       const idle = rocks.filter((r) => !r.on);
       const free = idle[Math.floor(Math.random() * idle.length)];
-      if (free && rocks.filter((r) => r.on).length < (weak ? 1 : 3)) spawnRock(free);
-      rockWait = rnd(5, 10);
+      if (free && rocks.filter((r) => r.on).length < (weak ? 2 : 8)) spawnRock(free);
+      rockWait = rnd(1.2, 3.2);
     }
     for (const r of rocks) {
       if (!r.on) continue;
@@ -559,7 +486,7 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
   };
   /* ── 4c. Warp meteors: they come out of the far distance and rush past the viewer, so it feels like flying forward ── */
   const warpRockMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, emissive: '#2a2438', transparent: true, opacity: 0 });
-  const warpRocks = Array.from({ length: weak || Q.particles < .5 ? 14 : 34 }, (_, i) => {
+  const warpRocks = Array.from({ length: weak || Q.particles < .5 ? 22 : 70 }, (_, i) => {
     const mesh = new THREE.Mesh(rocks[i % rocks.length].mesh.geometry, warpRockMat);
     mesh.visible = false;
     scene.add(mesh);
@@ -873,6 +800,7 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
     window.removeEventListener('scroll', onScroll);
     mwTexture.dispose();
     removeEventListener('portfolio:chapter', changeOrbit);
+    removeEventListener('portfolio:journey', onJourney);
     stopPlanetDrag?.();
     lens?.dispose();
     stopPerf();

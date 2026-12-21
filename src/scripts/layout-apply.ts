@@ -102,6 +102,8 @@ addEventListener('portfolio:hole', mirrorHole);
 
 export function applyLayout(layout: Layout, legacyWorks: WorkItem[] | null = null) {
   setSiteAudio(layout.audio.src, layout.audio.volume);
+  try { localStorage.setItem('jiro-journey', JSON.stringify(layout.journey)); } catch { /* optional */ }
+  window.dispatchEvent(new CustomEvent('portfolio:journey', { detail: layout.journey }));
   try { localStorage.setItem('jiro-intro', JSON.stringify(layout.intro)); } catch { /* optional: the next visit starts the opening screen with these videos */ }
   document.querySelectorAll<HTMLElement>('.about-doc').forEach((b) => {
     const url = layout.docs[b.dataset.doc as 'cv' | 'portfolio'] ?? '';

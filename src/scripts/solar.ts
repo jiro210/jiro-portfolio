@@ -1,30 +1,36 @@
 /**
- * The solar system behind the page: Moon, Earth, Mars, Jupiter, Saturn, Uranus and Neptune.
- * Each page ("scene") picks one planet as its destination. Planet sizes keep their real ratios (Earth = 1), and the camera
- * flies from planet to planet in the order of the real solar system: the chosen planet is close, the others hang far behind it
- * and drift slowly around it. Every body is drawn far to near, each with its own depth buffer, so rings and discs never intersect.
+ * The solar system behind the page: the Sun and every planet from Pluto to Mercury, plus the Moon.
+ * The camera travels along the line of the solar system, from planet to planet (inward from Pluto to the Sun, or the other way, as set in the admin).
+ * A world is only on screen while it is ahead of the camera: once passed, it leaves the frame for good. Sizes keep their real ratios (Earth = 1).
+ * Every body is drawn far to near, each with its own depth buffer, so rings and discs never intersect.
  */
 import type * as T from 'three';
 import { poke } from './clock';
 import { warpLevel } from './warp-state';
 import { bodyIds, type BodyId } from './planet-paths';
+import { defaultJourney, SCENE_KEYS, type BodyName, type Journey } from '../lib/journey';
 
-/** The planet each page flies to, and where it sits on screen: x in half-widths, y up in half-heights, r = radius as a fraction of the half-height. */
-type Spot = { body: BodyId; x: number; y: number; r: number };
-export const SCENES: Record<string, Spot> = {
-  hero: { body: 'earth', x: .37, y: -1.96, r: .88 },       // Home: Earth rises from below, the Moon swings beside it
-  models: { body: 'mars', x: .8, y: -.42, r: .4 },
-  gallery: { body: 'jupiter', x: -.9, y: -.8, r: .62 },
-  skills: { body: 'saturn', x: .52, y: -.8, r: .3 },       // About me: reduced and low, in the lower half, so the sky above stays open
-  contact: { body: 'neptune', x: .52, y: -1.5, r: .72 },
+/** Where each world sits on screen when it is the destination: x in half-widths, y up in half-heights, r = radius as a fraction of the screen height. */
+type Spot = { x: number; y: number; r: number };
+const SPOTS: Record<BodyName, Spot> = {
+  pluto: { x: .42, y: -1.0, r: .6 },
+  neptune: { x: .52, y: -1.5, r: .72 },
+  uranus: { x: .5, y: -1.25, r: .62 },
+  saturn: { x: .52, y: -.8, r: .3 },        // reduced and low, in the lower half, so the sky above stays open
+  jupiter: { x: -.9, y: -.8, r: .62 },
+  mars: { x: .8, y: -.42, r: .4 },
+  earth: { x: .37, y: -1.96, r: .88 },      // rises from below, the Moon swings beside it
+  venus: { x: .55, y: -1.35, r: .72 },
+  mercury: { x: .62, y: -.55, r: .36 },
+  sun: { x: .78, y: -1.5, r: .55 },        // a huge limb rising from below, with its corona around it
 };
-export type SolarScene = typeof SCENES;
 
 /** Real radii (Earth = 1) and a compressed distance from the Sun (Earth radii): the order and the gaps are true, the distances are squeezed to fit a screen. */
-const WORLD: Record<Exclude<BodyId, 'moon'>, { R: number; a: number }> = {
-  earth: { R: 1, a: 0 }, mars: { R: .53, a: 36 }, jupiter: { R: 11.2, a: 122 }, saturn: { R: 9.45, a: 190 }, uranus: { R: 4.01, a: 248 }, neptune: { R: 3.88, a: 300 },
+const WORLD: Record<BodyName, { R: number; a: number }> = {
+  sun: { R: 109.1, a: 0 }, mercury: { R: .383, a: 330 }, venus: { R: .949, a: 420 }, earth: { R: 1, a: 520 }, mars: { R: .532, a: 640 },
+  jupiter: { R: 10.97, a: 1050 }, saturn: { R: 9.14, a: 1450 }, uranus: { R: 3.98, a: 1850 }, neptune: { R: 3.86, a: 2200 }, pluto: { R: .186, a: 2450 },
 };
-const ORDER = ['earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune'] as const;
+const WORLDS = Object.keys(WORLD) as BodyName[];
 const TAN = .5;                       // tangent of half the field of view
 const MOON_R = .11;                   // Moon radius / Earth radius on screen (true is .27; smaller keeps it the quiet companion it already is)
 
@@ -59,6 +65,7 @@ export type Solar = {
   update: (dt: number, t: number, reduced: boolean) => void;
   resize: (aspect: number) => void;
   setScene: (name: string) => void;
+  setJourney: (journey: Journey, instant?: boolean) => void;
   hitPlanet: (x: number, y: number) => BodyId | null;
   turnPlanet: (id: BodyId, angle: number) => void;
   releasePlanet: (id: BodyId, velocity: number) => void;
@@ -95,6 +102,33 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
     return t;
   };
 
+  /** A map in up to three sizes: 1k for HD, 2k normally, and 4k only while that world is the destination (it is dropped from video memory again when the camera moves on). */
+  type Tier = { owner: BodyId; stem: string; texture: T.Texture; mid: HTMLImageElement | HTMLCanvasElement | null; state: 0 | 1 | 2 };
+  const tiers: Tier[] = [];
+  const tier = (owner: BodyId, stem: string, max: '1k' | '2k' | '4k' = '4k') => {
+    const t = new THREE.Texture();
+    t.colorSpace = THREE.NoColorSpace;
+    t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.wrapS = THREE.RepeatWrapping;
+    t.anisotropy = 4;
+    const rec: Tier = { owner, stem, texture: t, mid: null, state: 0 };
+    const midName = HD || max === '1k' ? '1k' : '2k';
+    pending[owner].push(() => loader.load(`${base}${stem}-${midName}.webp`, (src) => { rec.mid = src.image; if (rec.state === 0) { t.image = src.image; t.format = src.format; t.needsUpdate = true; poke(900); } }));
+    if (max === '4k' && !HD && !weak) tiers.push(rec);
+    return t;
+  };
+  const wantSharp = (id: BodyId, yes: boolean) => {
+    for (const r of tiers) {
+      if (r.owner !== id) continue;
+      if (yes && r.state === 0 && r.mid) {
+        r.state = 1;
+        loader.load(`${base}${r.stem}-4k.webp`, (src) => { if (r.state !== 1) return; r.texture.dispose(); r.texture.image = src.image; r.texture.needsUpdate = true; r.state = 2; poke(900); });
+      } else if (!yes && r.state !== 0) {
+        r.state = 0;
+        if (r.mid) { r.texture.dispose(); r.texture.image = r.mid; r.texture.needsUpdate = true; }
+      }
+    }
+  };
+
   const common = () => ({ uLight: { value: L }, uRot: { value: 0 }, uExposure: { value: 1 } });
 
   /* ── Earth ── */
@@ -105,7 +139,7 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
     uniforms: {
       ...common(),
       uLight: { value: new THREE.Vector3(-.43, .84, .31).normalize() },
-      uDay: { value: tex('earth', 'earth-blue-marble-2k.webp', true) },
+      uDay: { value: tier('earth', 'earth') },
       ...(HD ? {} : { uNight: { value: tex('earth', 'earth-night.webp') }, uSpec: { value: tex('earth', 'earth-spec.webp') } }),
       uClouds: { value: tex('earth', 'earth-clouds.webp', true) },
       uCloudRot: { value: 0 },
@@ -173,27 +207,29 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
       void main(){ float i = pow(max(0.0, 0.74 - dot(vN, vec3(0.0, 0.0, 1.0))), 3.0) * uK; float side = 0.35 + 0.65 * smoothstep(-0.5, 0.6, dot(normalize(vec3(vN.xy, 0.2)), uLight)); gl_FragColor = vec4(uColor * i * side, i * side * uExposure); }`,
   });
 
-  /* ── Moon: the real photo, plus fine crater noise so it stays sharp when it is large ── */
-  const moonMat = new THREE.ShaderMaterial({
-    uniforms: { ...common(), uMap: { value: tex('moon', 'moon.jpg') }, uTint: { value: new THREE.Vector3(1, 1, 1) } },
+  /* ── Moon and Mercury: the real maps, plus fine crater grain so they stay sharp when they are large ── */
+  const rockyMat = (owner: BodyId, stem: string, tilt: number, tint: [number, number, number], keep: number, grain: number) => new THREE.ShaderMaterial({
+    uniforms: { ...common(), uMap: { value: tier(owner, stem) }, uTint: { value: new THREE.Vector3(...tint) }, uKeep: { value: keep }, uGrain: { value: grain }, uTilt: { value: tilt } },
     vertexShader: VERT,
     fragmentShader: /* glsl */ `
-      uniform sampler2D uMap; uniform vec3 uLight; uniform vec3 uTint; uniform float uRot; uniform float uExposure; varying vec3 vP; varying vec3 vN; ${UV} ${NOISE}
+      uniform sampler2D uMap; uniform vec3 uLight; uniform vec3 uTint; uniform float uRot, uExposure, uKeep, uGrain, uTilt; varying vec3 vP; varying vec3 vN; ${UV} ${NOISE}
       void main(){
         vec3 n = normalize(vN); float ndl = dot(n, uLight);
-        vec2 uv = lonlat(vP, uRot, radians(-1.54));
+        vec2 uv = lonlat(vP, uRot, uTilt);
         vec3 tcol = texture2D(uMap, uv).rgb;
         float g = dot(tcol, vec3(0.333));
-        float fine = 0.95 + 0.1 * fbm(vec3(uv * 22.0, 0.0));
-        vec3 col = tcol * fine * 1.02;
-        col = mix(vec3(g), col, 0.85) * vec3(1.0, 0.985, 0.97);
+        float fine = 0.93 + 0.14 * fbm(vec3(uv * uGrain, 0.0)) + 0.06 * fbm(vec3(uv * uGrain * 4.0, 3.0));
+        vec3 col = tcol * fine * 1.04;
+        col = mix(vec3(g), col, uKeep);
         float diff = pow(max(ndl, 0.0), 0.85);
-        col *= 0.02 + diff * 1.08;
+        col *= 0.02 + diff * 1.1;
         float fr = pow(1.0 - max(n.z, 0.0), 4.0);
         col += vec3(0.5, 0.5, 0.65) * fr * 0.05 * smoothstep(-0.1, 0.4, ndl);
         gl_FragColor = vec4(col * uTint * uExposure, 1.0);
       }`,
   });
+  const moonMat = rockyMat('moon', 'moon', -.0269, [1, .985, .97], .85, 22);
+  const mercuryMat = rockyMat('mercury', 'mercury', .0005, [1.04, .98, .92], .6, 30);
 
   /* ── helpers shared by the gas and ice giants ── */
   const AXIS = /* glsl */ `
@@ -209,7 +245,7 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
 
   /* ── Mars: the real map, dust haze on the limb, thin air, fine grain so it stays sharp at full size ── */
   const marsMat = new THREE.ShaderMaterial({
-    uniforms: { ...common(), uMap: { value: tex('mars', 'mars.webp', true) }, uPole: { value: poleOf(.44, .42) }, uTime },
+    uniforms: { ...common(), uMap: { value: tier('mars', 'mars') }, uPole: { value: poleOf(.44, .42) }, uTime },
     vertexShader: VERT,
     fragmentShader: /* glsl */ `
       uniform sampler2D uMap; uniform vec3 uLight; uniform vec3 uPole; uniform float uRot, uExposure, uTime;
@@ -234,7 +270,7 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
 
   /* ── Jupiter: Cassini mosaic; the belts shear past each other slowly, so the clouds visibly flow ── */
   const jupiterMat = new THREE.ShaderMaterial({
-    uniforms: { ...common(), uMap: { value: tex('jupiter', 'jupiter-cassini.webp', true) }, uTime },
+    uniforms: { ...common(), uMap: { value: tier('jupiter', 'jupiter') }, uTime },
     vertexShader: VERT,
     fragmentShader: /* glsl */ `
       uniform sampler2D uMap; uniform vec3 uLight; uniform float uRot, uExposure, uTime;
@@ -268,7 +304,7 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
     }
   `;
   const saturnMat = new THREE.ShaderMaterial({
-    uniforms: { ...common(), uMap: { value: tex('saturn', 'saturn.webp', true) }, uPole: { value: SAT_POLE }, uTime,
+    uniforms: { ...common(), uMap: { value: tier('saturn', 'saturn', '2k') }, uPole: { value: SAT_POLE }, uTime,
       uRing: { value: tex('saturn', 'saturn-ring.webp') }, uRingN: { value: SAT_POLE }, uRingSpan: { value: new THREE.Vector2(1.24, 2.27) } },
     vertexShader: VERT,
     fragmentShader: /* glsl */ `
@@ -325,7 +361,7 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
   /* ── Uranus: pale methane-cyan haze, tipped on its side, with its faint narrow rings ── */
   const URA_POLE = poleOf(1.18, .28);
   const uranusMat = new THREE.ShaderMaterial({
-    uniforms: { ...common(), uMap: { value: tex('uranus', 'uranus.webp', true) }, uPole: { value: URA_POLE }, uTime },
+    uniforms: { ...common(), uMap: { value: tier('uranus', 'uranus', '2k') }, uPole: { value: URA_POLE }, uTime },
     vertexShader: VERT,
     fragmentShader: /* glsl */ `
       uniform sampler2D uMap; uniform vec3 uLight; uniform vec3 uPole; uniform float uRot, uExposure, uTime;
@@ -350,7 +386,7 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
   /* ── Neptune: deep azure, bright methane cirrus streaks, the dark storm ── */
   const NEP_POLE = poleOf(.3, .4);
   const neptuneMat = new THREE.ShaderMaterial({
-    uniforms: { ...common(), uMap: { value: tex('neptune', 'neptune.webp', true) }, uPole: { value: NEP_POLE }, uTime },
+    uniforms: { ...common(), uMap: { value: tier('neptune', 'neptune', '2k') }, uPole: { value: NEP_POLE }, uTime },
     vertexShader: VERT,
     fragmentShader: /* glsl */ `
       uniform sampler2D uMap; uniform vec3 uLight; uniform vec3 uPole; uniform float uRot, uExposure, uTime;
@@ -380,6 +416,89 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
       }`,
   });
 
+  /* ── Sun: the real surface with churning granulation, darkened and reddened at the limb, inside a wide corona ── */
+  const sunMat = new THREE.ShaderMaterial({
+    uniforms: { ...common(), uMap: { value: tier('sun', 'sun') }, uTime },
+    vertexShader: VERT,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D uMap; uniform float uRot, uExposure, uTime; varying vec3 vP; varying vec3 vN; ${UV} ${AXIS} ${NOISE}
+      void main(){
+        vec3 p = normalize(vP); vec3 n = normalize(vN);
+        vec3 c = texture2D(uMap, lonlat(p, uRot * .6, .12)).rgb;
+        vec3 q = spinY(p, uRot * .6);
+        float g1 = fbm(q * 9.0 + vec3(0.0, 0.0, uTime * .035)), g2 = fbm(q * 34.0 - vec3(uTime * .06, 0.0, 0.0));
+        c *= .72 + .62 * g1;
+        c += vec3(1.0, .52, .16) * pow(g2, 2.2) * .32;
+        float limb = max(n.z, 0.0);
+        c = mix(c * vec3(1.0, .5, .16) * .62, c, pow(limb, .38));          // the rim is cooler: darker and redder
+        c *= 1.5;
+        gl_FragColor = vec4(c * uExposure, 1.0);
+      }`,
+  });
+  const coronaMat = (S: number) => new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.BackSide, blending: THREE.AdditiveBlending,
+    uniforms: { uExposure: { value: 1 }, uTime },
+    vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: /* glsl */ `
+      uniform float uExposure, uTime; varying vec3 vP; ${NOISE}
+      void main(){
+        float rho = length(vP.xy) * ${S.toFixed(3)};
+        float t = clamp((rho - 1.0) / (${S.toFixed(3)} - 1.0), 0.0, 1.0);
+        float ang = atan(vP.y, vP.x);
+        float rays = .8 + .4 * fbm(vec3(cos(ang) * 2.6, sin(ang) * 2.6, uTime * .03));
+        float a = (pow(1.0 - t, 3.2) * .5 + pow(1.0 - t, 10.0) * .9) * rays;
+        vec3 col = mix(vec3(1.0, .78, .42), vec3(1.0, .34, .08), t);
+        gl_FragColor = vec4(col * a * uExposure, a * uExposure);
+      }`,
+  });
+
+  /* ── Venus: an unbroken pale-yellow cloud deck, streaked by the fast winds that wrap it every four days ── */
+  const venusMat = new THREE.ShaderMaterial({
+    uniforms: { ...common(), uTime },
+    vertexShader: VERT,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uLight; uniform float uRot, uExposure, uTime; varying vec3 vP; varying vec3 vN; ${UV} ${AXIS} ${NOISE}
+      void main(){
+        vec3 p = normalize(vP); vec3 n = normalize(vN); float ndl = dot(n, uLight);
+        vec3 q = spinY(p, uRot + uTime * .0012);
+        vec3 w = vec3(q.x * 2.0, q.y * 5.5, q.z * 2.0);
+        float warp = fbm(w * 1.6 + 3.0);
+        float f1 = fbm(w + vec3(warp * 1.7));
+        float f2 = fbm(q * 9.0 + vec3(f1 * 2.5));
+        float chevron = .5 + .5 * sin(abs(q.y) * 19.0 - warp * 5.0 + q.x * 2.0);
+        float v = clamp(f1 * .75 + f2 * .45 + chevron * .12, 0.0, 1.0);
+        vec3 col = mix(vec3(.72, .5, .26), vec3(.99, .92, .7), smoothstep(.22, .78, v));
+        col = mix(col, vec3(.95, .86, .62), .18);
+        float light = smoothstep(-.4, .95, ndl);                              // deep air scatters the light: a soft terminator
+        col *= .03 + light * 1.08;
+        float limb = max(n.z, 0.0);
+        col *= .7 + .3 * pow(limb, .45);
+        col += vec3(1.0, .8, .45) * pow(1.0 - limb, 2.4) * .5 * (.2 + light);
+        gl_FragColor = vec4(col * uExposure, 1.0);
+      }`,
+  });
+
+  /* ── Pluto: the New Horizons map (the bright heart is real), tan ices with a thin blue haze ── */
+  const plutoMat = new THREE.ShaderMaterial({
+    uniforms: { ...common(), uMap: { value: tier('pluto', 'pluto', '1k') } },
+    vertexShader: VERT,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D uMap; uniform vec3 uLight; uniform float uRot, uExposure; varying vec3 vP; varying vec3 vN; ${UV} ${NOISE}
+      void main(){
+        vec3 n = normalize(vN); float ndl = dot(n, uLight);
+        vec2 uv = lonlat(normalize(vP), uRot, -.1);
+        vec3 c = texture2D(uMap, uv).rgb;
+        float g = dot(c, vec3(.333));
+        c = mix(vec3(g), c, .55) * vec3(1.32, 1.02, .78);
+        c *= .86 + .3 * fbm(vec3(uv * 26.0, 1.0)) + .1 * fbm(vec3(uv * 90.0, 6.0));
+        float diff = pow(max(ndl, 0.0), .8);
+        vec3 col = c * (.02 + diff * 1.1);
+        float limb = pow(1.0 - max(n.z, 0.0), 3.2);
+        col += vec3(.45, .6, 1.0) * limb * .26 * smoothstep(-.2, .5, ndl);
+        gl_FragColor = vec4(col * uExposure, 1.0);
+      }`,
+  });
+
   type Body = { id: BodyId; group: T.Group; rot: number; ph: number; mat: T.ShaderMaterial; speed: number; momentum: number; on: boolean; depth: number };
   const bodies: Record<BodyId, Body> = {} as Record<BodyId, Body>;
   const make = (id: BodyId, mat: T.ShaderMaterial, glow: [string, number, number][], speed: number, extra: T.Object3D[] = []) => {
@@ -387,11 +506,16 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
     group.add(new THREE.Mesh(new THREE.SphereGeometry(1, seg, Math.round(seg * 0.66)), mat));
     for (const [color, scale, k] of glow) group.add(new THREE.Mesh(new THREE.SphereGeometry(scale, 48, 32), glowMat(color, k)));
     for (const o of extra) group.add(o);
+    group.visible = false;
     scene.add(group);
     bodies[id] = { id, group, rot: Math.random(), ph: Math.random() * 6.28, mat, speed, momentum: 0, on: false, depth: 0 };
   };
   const satRing = new THREE.Mesh(ringGeometry(SAT_POLE, 1.24, 2.27), ringMaterial(saturnMat.uniforms.uRing.value, SAT_POLE, [1.24, 2.27], 1.05, [1.0, .95, .86]));
   const uraRing = new THREE.Mesh(ringGeometry(URA_POLE, 1.62, 2.05), ringMaterial(tex('uranus', 'uranus-ring.webp'), URA_POLE, [1.62, 2.05], .55, [.8, .92, .95]));
+  const CORONA = 1.75;
+  make('sun', sunMat, [], .0016, [new THREE.Mesh(new THREE.SphereGeometry(CORONA, 48, 32), coronaMat(CORONA))]);
+  make('mercury', mercuryMat, [], .0009);
+  make('venus', venusMat, [['#ffd9a0', 1.04, .42], ['#e8a85a', 1.09, .1]], -.0004);
   make('earth', earthMat, [['#58b9f8', 1.018, .72], ['#396cb5', 1.043, .20]], 0.0062);
   make('moon', moonMat, [['#b8b8d8', 1.03, 0.25]], 0);
   make('mars', marsMat, [['#e9966a', 1.02, .3], ['#b9603a', 1.05, .08]], 0.0058);
@@ -399,6 +523,7 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
   make('saturn', saturnMat, [['#eadbb0', 1.02, .16]], .0068, [satRing]);
   make('uranus', uranusMat, [['#8fe6ee', 1.03, .55], ['#4fa9c4', 1.07, .14]], -.0042, [uraRing]);
   make('neptune', neptuneMat, [['#4d7bff', 1.03, .6], ['#2542c8', 1.07, .2]], .0046);
+  make('pluto', plutoMat, [['#8fb2ff', 1.03, .2]], .0012);
   bodies.jupiter.group.children[0].scale.y = .935;
   bodies.saturn.group.children[0].scale.y = .902;
   bodies.jupiter.rot = .66;
@@ -407,66 +532,82 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
   let cloudDrift = .015;
   let warpSpin = 0;   // extra turns of the Earth while warping; it finishes the last turn so the same face comes back
 
-  /* ── the camera: which planet each page flies to ── */
-  type Planet = (typeof ORDER)[number];
+  /* ── the journey: which world each page lands on, and how the camera gets there ── */
+  let journey: Journey = defaultJourney();
   let aspect = 1.6;
   let elapsed = 0;
-  const duration = 4.2;
-  const spotOf = (p: Planet) => Object.values(SCENES).find((s) => s.body === p);
-  /** Screen anchor of a planet when it is the destination: x, y in half-heights/half-widths-scaled world units, radius in the same units. */
-  const anchor = (p: Planet) => {
-    const s = spotOf(p) ?? { x: .5, y: -.6, r: .5 };
-    const r = s.r > .3 ? s.r * Math.min(1, aspect / 1.15) : s.r;
-    return { x: s.x * aspect, y: s.y + (s.r - r) * 2, rad: r * 2 };
+  let duration = 4.4;
+  const sceneBody = (name: string): BodyName => journey.stops[(SCENE_KEYS as string[]).includes(name) ? (name as keyof Journey['stops']) : 'hero'];
+  const anchor = (p: BodyName) => {
+    const sp = SPOTS[p];
+    const r = sp.r > .3 ? sp.r * Math.min(1, aspect / 1.15) : sp.r;
+    return { x: sp.x * aspect, y: sp.y + (sp.r - r) * 2, rad: r * 2 };
   };
-  const dist = (p: Planet) => WORLD[p].R / (TAN * anchor(p).rad);      // how far the camera hangs from the planet when it is the destination
-  let sceneName = opts.initial && SCENES[opts.initial] ? opts.initial : 'hero';
-  const one = (body: BodyId) => Object.fromEntries(ORDER.map((p) => [p, p === body ? 1 : 0])) as Record<Planet, number>;
-  let w0 = one(SCENES[sceneName].body), w1 = w0, wNow = w0;
+  const dist = (p: BodyName) => WORLD[p].R / (TAN * anchor(p).rad);      // how far the camera hangs from a world when it is the destination
+  let sceneName = opts.initial && SCENE_KEYS.includes(opts.initial as never) ? opts.initial : 'hero';
+  let focus = sceneBody(sceneName);
+  const one = (body: BodyName) => Object.fromEntries(WORLDS.map((p) => [p, p === body ? 1 : 0])) as Record<BodyName, number>;
+  let w0 = one(focus), w1 = w0, wNow = w0;
+  const flyTo = (body: BodyName, announce = true) => {
+    if (body === focus) return;
+    focus = body; w0 = wNow; w1 = one(body); elapsed = 0;
+    const warp = journey.mode === 'warp';
+    duration = warp ? 3.6 : 4.4;
+    // the jump: the hold-to-warp effect (stars streaking, space bent around the middle of the screen) runs for the flight
+    if (warp && announce) window.dispatchEvent(new CustomEvent('portfolio:warp-jump', { detail: { ms: duration * 780 } }));
+  };
   const setScene = (name: string) => {
-    const next = SCENES[name] ? name : 'hero';
-    if (next === sceneName) return;
-    sceneName = next; w0 = wNow; w1 = one(SCENES[next].body); elapsed = 0;
+    if (!(SCENE_KEYS as string[]).includes(name)) name = 'hero';
+    sceneName = name;
+    flyTo(sceneBody(name));
+  };
+  const setJourney = (next: Journey, instant = false) => {
+    journey = next;
+    const b = sceneBody(sceneName);
+    if (instant) { focus = b; w0 = w1 = wNow = one(b); elapsed = duration; return; }
+    flyTo(b, false);
   };
   const ease = (k: number) => { const c = Math.min(1, Math.max(0, k)); return c * c * c * (c * (c * 6 - 15) + 10); };   // smootherstep: a slow start and a soft landing
+  const expo = (k: number) => { const c = Math.min(1, Math.max(0, k)); return c === 0 ? 0 : c === 1 ? 1 : c < .5 ? Math.pow(2, 20 * c - 10) / 2 : (2 - Math.pow(2, -20 * c + 10)) / 2; };   // a launch: nothing, then everything, then a hard brake
   const place = new Map<BodyId, { x: number; y: number; radius: number }>();
+  const spread = new Map<BodyName, number>(WORLDS.map((p, i) => [p, i * 2.39996]));
 
   const update: Solar['update'] = (dt, t, reduced) => {
     uTime.value = t;
     if (!reduced) cloudDrift = wrapTurn(cloudDrift + dt * .0004);
     elapsed = reduced ? duration : Math.min(duration, elapsed + dt);
-    const k = ease(elapsed / duration);
-    const w = {} as Record<Planet, number>;
-    let aF = 0, dF = 0, cx = 0, cy = 0;
-    for (const p of ORDER) {
+    const raw = elapsed / duration;
+    const k = journey.mode === 'warp' && !reduced ? expo(raw) : ease(raw);
+    const sgn = journey.direction === 'outward' ? 1 : -1;
+    const w = {} as Record<BodyName, number>;
+    let aF = 0, dF = 0;
+    for (const p of WORLDS) {
       w[p] = w0[p] + (w1[p] - w0[p]) * k;
-      if (!w[p]) continue;
-      const an = anchor(p);
-      aF += w[p] * WORLD[p].a; dF += w[p] * dist(p); cx += w[p] * an.x; cy += w[p] * an.y;
+      if (w[p]) { aF += w[p] * WORLD[p].a; dF += w[p] * dist(p); }
     }
     wNow = w;
-    ORDER.forEach((p, i) => {
-      const gap = Math.max(Math.abs(WORLD[p].a - aF), 12 * WORLD[p].R) * (1 - w[p]);
-      const D = dF + gap;
-      let radius = WORLD[p].R / (D * TAN);
-      // the others drift slowly around the chosen planet, the near ones on the smaller loops
-      const th = (i * 1.37 + .6) + (reduced ? 0 : t * TAU / (210 + 55 * i));
-      const far = { x: cx * .4 + Math.cos(th) * (.46 + .085 * i) * aspect, y: cy * .3 + Math.sin(th) * (.3 + .055 * i) };
-      const an = anchor(p);
-      let x = far.x + (an.x - far.x) * w[p], y = far.y + (an.y - far.y) * w[p];
-      const wob = reduced ? 0 : THREE.MathUtils.lerp(.007, .02, 1 - w[p]);
-      x += Math.sin(t * .21 + bodies[p].ph) * wob * aspect; y += Math.cos(t * .16 + bodies[p].ph) * wob * .72;
+    const warp = reduced ? 0 : warpLevel();
+    for (const p of WORLDS) {
+      const D = dF + sgn * (WORLD[p].a - aF);          // how far ahead of the camera this world is; negative = already passed
+      const an = anchor(p), d = dist(p);
+      const b = bodies[p];
+      b.depth = D;
+      if (D < .3 * d) { place.set(p, { x: 0, y: 0, radius: 0 }); continue; }   // behind the camera: gone for good
+      // far from its stop, a world hangs a little off the line (so they do not stack in the middle) and drifts slowly around it
+      const off = (6 + .016 * WORLD[p].a) * (1 - w[p]);
+      const ph = spread.get(p)! + (reduced ? 0 : t * .016);
+      const lx = an.x * d * TAN + Math.cos(ph) * off, ly = an.y * d * TAN + Math.sin(ph) * off;
+      const f = 1 / (D * TAN);
+      let radius = WORLD[p].R * f;
       if (w[p] > .999) radius = an.rad;
-      place.set(p, { x, y, radius });
-      bodies[p].depth = D;
-    });
+      place.set(p, { x: w[p] > .999 ? an.x : lx * f, y: w[p] > .999 ? an.y : ly * f, radius });
+    }
     // the Moon swings slowly around the Earth, on its own small loop
     const e = place.get('earth')!;
     const phi = 2.62 + (reduced ? 0 : Math.sin(t * .15) * .3);
     place.set('moon', { x: e.x + Math.cos(phi) * e.radius * 1.4, y: e.y + Math.sin(phi) * e.radius * 1.4, radius: e.radius * MOON_R });
     bodies.moon.depth = bodies.earth.depth * .995;
 
-    const warp = reduced ? 0 : warpLevel();
     if (warp > .03) warpSpin += dt * warp * .14;
     else if (warpSpin) {
       const rest = Math.ceil(warpSpin) - warpSpin;
@@ -481,19 +622,24 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
       }
       b.rot = wrapTurn(b.rot + (reduced ? 0 : dt * b.speed));
       b.mat.uniforms.uRot.value = id === 'earth' ? wrapTurn(b.rot + warpSpin) : b.rot;
-      const focus = id === 'moon' ? (w.earth ?? 0) : (w as Record<string, number>)[id] ?? 0;
-      const exposure = THREE.MathUtils.lerp(.62, 1.06, focus);
+      const fw = id === 'moon' ? w.earth : w[id];
+      // during a jump the worlds in between smear into the streaks; the destination comes back as it lands
+      const dim = 1 - .8 * warp * (1 - fw);
+      const exposure = (id === 'sun' ? THREE.MathUtils.lerp(.7, .92, fw) : THREE.MathUtils.lerp(.62, 1.06, fw)) * dim;
       for (const mesh of b.group.children as T.Mesh<T.BufferGeometry, T.ShaderMaterial>[]) mesh.material.uniforms.uExposure.value = exposure;
       b.group.position.set(s.x, s.y, 0);
       b.group.scale.setScalar(Math.max(.0001, s.radius));
-      b.on = s.radius > .0035 && Math.abs(s.x) < aspect + s.radius * 2.4 && Math.abs(s.y) < 1 + s.radius * 2.4;
-      if (b.on) ensure(id);   // only a planet that is really on screen is worth its textures
+      const gone = id === 'moon' ? bodies.earth.depth < .3 * dist('earth') : b.depth < .3 * dist(id as BodyName);
+      b.on = !gone && s.radius > .003 && Math.abs(s.x) < aspect + s.radius * 2.6 && Math.abs(s.y) < 1 + s.radius * 2.6;
+      if (b.on) ensure(id);   // only a world that is really on screen is worth its textures
+      if (id !== 'moon') wantSharp(id, b.on && w[id as BodyName] > .55);
     }
+    wantSharp('earth', bodies.earth.on && w.earth > .55);
     earthMat.uniforms.uCloudRot.value = wrapTurn(bodies.earth.rot + warpSpin + cloudDrift);
   };
   const resize = (a: number) => { aspect = a; cam.left = -a; cam.right = a; cam.top = 1; cam.bottom = -1; cam.updateProjectionMatrix(); };
   const all = Object.values(bodies);
-  /** Far to near, each body with a fresh depth buffer: a nearer planet always covers a farther one, and rings stay behind or in front of their own globe. */
+  /** Far to near, each body with a fresh depth buffer: a nearer world always covers a farther one, and rings stay behind or in front of their own globe. */
   const render = (renderer: T.WebGLRenderer) => {
     for (const b of [...all].filter((o) => o.on).sort((p, q) => q.depth - p.depth)) {
       for (const o of all) o.group.visible = o === b;
@@ -503,13 +649,13 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
     for (const o of all) o.group.visible = false;
   };
   resize(aspect);
-  // The planets that are not on this page load one by one when the browser has nothing else to do.
+  // The worlds that are not on this page load one by one when the browser has nothing else to do.
   const idle = (cb: () => void) => ('requestIdleCallback' in window ? (window as any).requestIdleCallback(cb, { timeout: 4000 }) : setTimeout(cb, 1500));
   setTimeout(() => bodyIds.forEach((id, i) => idle(() => setTimeout(() => ensure(id), i * 900))), 6000);
   return {
-    render, update, resize, setScene,
+    render, update, resize, setScene, setJourney,
     hitPlanet(x, y) {
-      const id = SCENES[sceneName].body;
+      const id = focus as BodyId;
       const b = bodies[id], s = place.get(id);
       if (!s || !b.on || elapsed < duration) return null;
       return Math.hypot(x * aspect - s.x, y - s.y) <= s.radius * .98 ? id : null;

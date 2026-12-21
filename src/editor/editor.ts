@@ -23,12 +23,13 @@ import { readWorksFromDom } from '../scripts/works-render';
 import type { Ctx } from './ctx';
 import { clamp, clone, el } from './dom';
 import { openIntroDesigner } from './intro-designer';
+import { journeyPanel } from './journey-panel';
 import { button, checkField, colorField, dropZone, hint, numField, rangeField, section, selectField, textArea, textField } from './fields';
 import { localizedPath } from '../lib/localized-path';
 import { currentBody } from '../scripts/character-layers';
 import { musicSource } from '../scripts/site-audio';
 
-type Target = { kind: 'el'; id: string; el: HTMLElement } | { kind: 'char' } | { kind: 'work'; index: number } | { kind: 'gallery'; index: number } | { kind: 'price'; index: number } | { kind: 'space' } | { kind: 'skills' } | { kind: 'channels' } | { kind: 'breakdown' } | { kind: 'audio' } | { kind: 'models' };
+type Target = { kind: 'el'; id: string; el: HTMLElement } | { kind: 'char' } | { kind: 'work'; index: number } | { kind: 'gallery'; index: number } | { kind: 'price'; index: number } | { kind: 'space' } | { kind: 'skills' } | { kind: 'channels' } | { kind: 'breakdown' } | { kind: 'audio' } | { kind: 'models' } | { kind: 'journey' };
 
 export async function startEditor(rt: LayoutRuntime) {
   const route = location.pathname.replace(/^\/vi(?=\/|$)/, '').replace(/\/$/, '') || '/';
@@ -87,6 +88,7 @@ export async function startEditor(rt: LayoutRuntime) {
       page(vi ? 'Về tôi' : 'About me', '/hire'), page('Contact', '/contact', 'contact')),
     el('span', { class: 'ed-bar__group' },
       button(vi ? 'Nhạc nền' : 'Music', () => { setCollapsed(false); select({ kind: 'audio' }); }, 'ed-chip'),
+      button(vi ? '🪐 Hành trình' : '🪐 Journey', () => { setCollapsed(false); select({ kind: 'journey' }); }, 'ed-chip'),
       el('button', { type: 'button', class: 'ed-chip', text: '☄ Space', title: 'Comets and background', onClick: () => select({ kind: 'space' }) })),
     el('span', { class: 'ed-bar__spacer' }),
     statusEl,
@@ -177,7 +179,7 @@ export async function startEditor(rt: LayoutRuntime) {
   function positionBox() {
     if (!sel) return;
     if (sel.kind === 'work' || sel.kind === 'price' || sel.kind === 'gallery') { document.querySelectorAll('.ed-selected').forEach((n) => n.classList.remove('ed-selected')); cardOf(sel)?.classList.add('ed-selected'); box.hidden = true; return; }
-    if (sel.kind === 'space' || sel.kind === 'skills' || sel.kind === 'channels' || sel.kind === 'breakdown' || sel.kind === 'audio') { box.hidden = true; return; }
+    if (sel.kind === 'space' || sel.kind === 'skills' || sel.kind === 'channels' || sel.kind === 'breakdown' || sel.kind === 'audio' || sel.kind === 'journey') { box.hidden = true; return; }
     const ms = members();
     const rs = ms.map((m) => rectOf(m)).filter((r): r is DOMRect => !!r && (!!r.width || !!r.height));
     if (!rs.length) { box.hidden = true; return; }
@@ -587,9 +589,9 @@ export async function startEditor(rt: LayoutRuntime) {
     } else if (group.length > 1) {
       side.append(groupPanel());
     } else {
-      const title = sel.kind === 'el' ? (sel.el.dataset.editLabel ?? sel.id) : { char: 'Character', work: 'Works', gallery: 'Gallery', price: 'Services & pricing', space: 'Space background', skills: 'Skills', channels: 'Channels', breakdown: locale() === 'vi' ? 'Quá trình' : 'Process slider', audio: locale() === 'vi' ? 'Nhạc nền' : 'Music', models: locale() === 'vi' ? 'Mô hình 3D' : '3D Models' }[sel.kind];
+      const title = sel.kind === 'el' ? (sel.el.dataset.editLabel ?? sel.id) : { char: 'Character', work: 'Works', gallery: 'Gallery', price: 'Services & pricing', space: 'Space background', journey: locale() === 'vi' ? 'Hành trình' : 'Journey', skills: 'Skills', channels: 'Channels', breakdown: locale() === 'vi' ? 'Quá trình' : 'Process slider', audio: locale() === 'vi' ? 'Nhạc nền' : 'Music', models: locale() === 'vi' ? 'Mô hình 3D' : '3D Models' }[sel.kind];
       side.append(el('div', { class: 'ed-side__head' }, el('b', { text: title }), button('✕', () => select(null), 'ed-mini')));
-      side.append(sel.kind === 'models' ? modelsPanel(ctx) : sel.kind === 'audio' ? musicPanel() : sel.kind === 'gallery' ? galleryPanel(ctx, sel.index)
+      side.append(sel.kind === 'journey' ? journeyPanel(ctx, locale() === 'vi', renderSide) : sel.kind === 'models' ? modelsPanel(ctx) : sel.kind === 'audio' ? musicPanel() : sel.kind === 'gallery' ? galleryPanel(ctx, sel.index)
         : sel.kind === 'el' ? textInspector(sel) : sel.kind === 'char' ? characterPanel(ctx) : sel.kind === 'work' ? worksPanel(ctx) : sel.kind === 'price' ? pricingPanel(ctx) : sel.kind === 'skills' ? skillsPanel(ctx) : sel.kind === 'channels' ? channelsPanel(ctx) : sel.kind === 'breakdown' ? breakdownPanel(ctx) : spacePanel(ctx));
     }
     side.scrollTop = keep;
