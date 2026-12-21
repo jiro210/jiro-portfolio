@@ -51,6 +51,11 @@ const dots = [{ label: locale === 'vi' ? 'Trang chủ' : 'Home', href: '/' }, ..
       (function () {
         try {
           if (/edit=1/.test(location.search) || /bot|crawl|spider|lighthouse|headless/i.test(navigator.userAgent)) return;   // every visit shows it; never for crawlers or the editor
+          // Only when someone arrives (typed link, search, another site, or a reload) — not when moving between this site's own pages.
+          var nav = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
+          var inside = false;
+          try { inside = !!document.referrer && new URL(document.referrer).host === location.host; } catch (e) {}
+          if (inside && !(nav && nav.type === 'reload')) return;
           var c = JSON.parse(localStorage.getItem('jiro-intro') || 'null');
           if (c && c.enabled === false) return;
           document.documentElement.dataset.intro = 'on';
