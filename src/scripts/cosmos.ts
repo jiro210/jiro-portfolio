@@ -15,6 +15,7 @@ type Layer = { count: number; depth: [number, number]; size: [number, number]; o
 import { createSolar } from './solar';
 import { bindPlanetDrag } from './planet-drag';
 import { createGravityLens } from './gravity-lens';
+import { createPlanetPost } from './planet-post';
 import { isCosmicMotionReduced } from './cosmic-motion';
 import { quality } from './quality';
 import { subscribe, idleFor } from './clock';
@@ -46,6 +47,7 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
   watchContext(canvas);
   renderer.autoClear = false;
   const lens = document.querySelector('[data-blackhole]') && !weak && Q.lens ? createGravityLens(THREE) : null;
+  const post = !weak && Q.lens ? createPlanetPost(THREE) : null;
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 260);
   camera.position.set(0, 0, 10);
@@ -390,8 +392,8 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
   const rocks: Rock[] = [];
   let rockWait = 1.2;
   {
-    scene.add(new THREE.AmbientLight('#646976', .05));
-    const sun = new THREE.DirectionalLight('#efe2d5', .3);
+    scene.add(new THREE.AmbientLight('#646976', .012));
+    const sun = new THREE.DirectionalLight('#efe2d5', .08);
     sun.position.set(-4, 3, 6);
     scene.add(sun);
     const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 });
@@ -668,6 +670,7 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
     const h = window.innerHeight;
     renderer.setSize(w, h, false);
     lens?.resize(renderer, w, h);
+    post?.resize(w, h, renderer.getPixelRatio());
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     skyCamera.aspect = camera.aspect;
@@ -799,7 +802,7 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
     const warped = (document.documentElement.dataset.scene === 'hero' || warpLevel() > .02) && lens?.start(renderer, now, t);
     if (warped) renderer.clear();
     else renderer.clearDepth();
-    solar.render(renderer);
+    if (post) post.run(renderer, t, () => solar.render(renderer)); else solar.render(renderer);
     renderer.clearDepth();
     renderer.render(scene, camera);
     if (warped) lens?.finish(renderer);
@@ -822,6 +825,7 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
     removeEventListener('portfolio:journey', onJourney);
     stopPlanetDrag?.();
     lens?.dispose();
+    post?.dispose();
     stopPerf();
     renderer.dispose();
   };
