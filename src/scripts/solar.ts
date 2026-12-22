@@ -129,6 +129,8 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
     }
   };
 
+  // a film-like grade for every world: deeper shadows, richer colour, a little more bite in the mid-tones
+  const GRADE = 'vec3 GR(vec3 c){ c = pow(max(c, vec3(0.0)), vec3(1.16)) * 1.14; float l = dot(c, vec3(.3, .59, .11)); c = mix(vec3(l), c, 1.22); return mix(vec3(l * .9), c, 1.0); }\n';
   const common = () => ({ uLight: { value: L }, uRot: { value: 0 }, uExposure: { value: 1 } });
 
   /* ── Earth ── */
@@ -147,7 +149,7 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
       uReferenceReady: referenceReady,
     },
     vertexShader: VERT,
-    fragmentShader: /* glsl */ `
+    fragmentShader: /* glsl */ `${GRADE}
       uniform sampler2D uDay; ${HD ? '' : 'uniform sampler2D uNight; uniform sampler2D uSpec;'} uniform sampler2D uClouds;
       uniform vec3 uLight; uniform float uRot, uCloudRot, uExposure;
       uniform sampler2D uReference; uniform float uReferenceReady;
@@ -187,7 +189,7 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
         day += vec3(.015, .066, .142) * ocean;
         float cloud = smoothstep(.04, .89, texture2D(uClouds, uc).a);
         ${HD ? '' : 'float cshadow = texture2D(uClouds, uc + vec2(.0016, -.0022)).a; day *= 1.0 - cshadow * .16 * lit;'}
-        vec3 col = day * (.012 + diff * .87 + lit * .07);
+        vec3 col = day * (.05 + diff * .87 + lit * .07);
         vec3 H = normalize(uLight + V);
         col += vec3(.63, .82, 1.0) * pow(max(dot(n, H), 0.0), 39.0) * ocean * .36 * lit;
         vec3 cc = mix(vec3(.44, .54, .70), vec3(.86, .94, 1.0), lit) * (.036 + diff * 1.05);
@@ -196,14 +198,14 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
         float fr = pow(1.0 - max(dot(n, V), 0.0), 4.7);
         col += vec3(.14, .37, .66) * fr * (.025 + .47 * lit);
         col += vec3(.33, .58, .87) * pow(fr, 2.8) * lit * .14;
-        gl_FragColor = vec4(mix(col, referenceColor, mask) * uExposure, 1.0);
+        gl_FragColor = vec4(GR(mix(col, referenceColor, mask)) * uExposure, 1.0);
       }`,
   });
   const glowMat = (color: string, k: number) => new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.BackSide, blending: THREE.AdditiveBlending,
     uniforms: { uColor: { value: new THREE.Color(color) }, uLight: { value: L }, uK: { value: k }, uExposure: { value: 1 } },
     vertexShader: 'varying vec3 vN; void main(){ vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `uniform vec3 uColor; uniform vec3 uLight; uniform float uK; uniform float uExposure; varying vec3 vN;
+    fragmentShader: `${GRADE}uniform vec3 uColor; uniform vec3 uLight; uniform float uK; uniform float uExposure; varying vec3 vN;
       void main(){ float i = pow(max(0.0, 0.74 - dot(vN, vec3(0.0, 0.0, 1.0))), 3.0) * uK; float side = 0.35 + 0.65 * smoothstep(-0.5, 0.6, dot(normalize(vec3(vN.xy, 0.2)), uLight)); gl_FragColor = vec4(uColor * i * side, i * side * uExposure); }`,
   });
 
@@ -211,7 +213,7 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
   const rockyMat = (owner: BodyId, stem: string, tilt: number, tint: [number, number, number], keep: number, grain: number) => new THREE.ShaderMaterial({
     uniforms: { ...common(), uMap: { value: tier(owner, stem) }, uTint: { value: new THREE.Vector3(...tint) }, uKeep: { value: keep }, uGrain: { value: grain }, uTilt: { value: tilt } },
     vertexShader: VERT,
-    fragmentShader: /* glsl */ `
+    fragmentShader: /* glsl */ `${GRADE}
       uniform sampler2D uMap; uniform vec3 uLight; uniform vec3 uTint; uniform float uRot, uExposure, uKeep, uGrain, uTilt; varying vec3 vP; varying vec3 vN; ${UV} ${NOISE}
       void main(){
         vec3 n = normalize(vN); float ndl = dot(n, uLight);
@@ -225,7 +227,7 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
         col *= 0.02 + diff * 1.1;
         float fr = pow(1.0 - max(n.z, 0.0), 4.0);
         col += vec3(0.5, 0.5, 0.65) * fr * 0.05 * smoothstep(-0.1, 0.4, ndl);
-        gl_FragColor = vec4(col * uTint * uExposure, 1.0);
+        gl_FragColor = vec4(GR(col * uTint) * uExposure, 1.0);
       }`,
   });
   const moonMat = rockyMat('moon', 'moon', -.0269, [1, .985, .97], .85, 22);
@@ -247,7 +249,7 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
   const marsMat = new THREE.ShaderMaterial({
     uniforms: { ...common(), uMap: { value: tier('mars', 'mars') }, uPole: { value: poleOf(.44, .42) }, uTime },
     vertexShader: VERT,
-    fragmentShader: /* glsl */ `
+    fragmentShader: /* glsl */ `${GRADE}
       uniform sampler2D uMap; uniform vec3 uLight; uniform vec3 uPole; uniform float uRot, uExposure, uTime;
       varying vec3 vP; varying vec3 vN; ${UV} ${AXIS} ${NOISE}
       void main(){
@@ -260,11 +262,11 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
         float dust = smoothstep(.55, .85, fbm(spinY(p, uRot * .8 + uTime * .0006) * 3.2 + 9.0));
         c = mix(c, vec3(.82, .52, .34), dust * .22);
         float diff = pow(max(ndl, 0.0), .72);
-        vec3 col = c * (.025 + diff * 1.02);
+        vec3 col = c * (.075 + diff * 1.08);
         float limb = pow(1.0 - max(n.z, 0.0), 3.2);
         col += vec3(.95, .62, .42) * limb * (.02 + .34 * smoothstep(-.25, .6, ndl));
         col = mix(col, col * vec3(.8, .86, 1.12), smoothstep(.2, .0, ndl) * .3);   // the blue sunset haze on the terminator
-        gl_FragColor = vec4(col * uExposure, 1.0);
+        gl_FragColor = vec4(GR(col) * uExposure, 1.0);
       }`,
   });
 
@@ -272,7 +274,7 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
   const jupiterMat = new THREE.ShaderMaterial({
     uniforms: { ...common(), uMap: { value: tier('jupiter', 'jupiter') }, uTime },
     vertexShader: VERT,
-    fragmentShader: /* glsl */ `
+    fragmentShader: /* glsl */ `${GRADE}
       uniform sampler2D uMap; uniform vec3 uLight; uniform float uRot, uExposure, uTime;
       varying vec3 vP; varying vec3 vN; ${UV} ${AXIS} ${NOISE}
       void main(){
@@ -307,7 +309,7 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
     uniforms: { ...common(), uMap: { value: tier('saturn', 'saturn', '2k') }, uPole: { value: SAT_POLE }, uTime,
       uRing: { value: tex('saturn', 'saturn-ring.webp') }, uRingN: { value: SAT_POLE }, uRingSpan: { value: new THREE.Vector2(1.24, 2.27) } },
     vertexShader: VERT,
-    fragmentShader: /* glsl */ `
+    fragmentShader: /* glsl */ `${GRADE}
       uniform sampler2D uMap; uniform vec3 uLight; uniform vec3 uPole; uniform float uRot, uExposure, uTime;
       varying vec3 vP; varying vec3 vN; ${UV} ${AXIS} ${NOISE} ${ringShadow}
       void main(){
@@ -324,11 +326,11 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
         float t = -dot(p, uRingN) / (dot(uLight, uRingN) + sign(dot(uLight, uRingN)) * .0001);
         float shade = t > 0.0 ? ringDensity(p + uLight * t) : 0.0;
         float lit = light * (1.0 - shade * .8);
-        vec3 col = c * (.05 + lit * 1.0);
+        vec3 col = c * (.075 + lit * 1.06);
         float limb = max(n.z, 0.0);
         col *= .6 + .4 * pow(limb, .4);
         col += vec3(1.0, .88, .62) * pow(1.0 - limb, 3.0) * .1 * light;
-        gl_FragColor = vec4(col * uExposure, 1.0);
+        gl_FragColor = vec4(GR(col) * uExposure, 1.0);
       }`,
   });
 
@@ -337,7 +339,7 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
     transparent: true, depthWrite: false, side: THREE.DoubleSide,
     uniforms: { ...common(), uRing: { value: map }, uRingN: { value: pole }, uRingSpan: { value: new THREE.Vector2(span[0], span[1]) }, uGain: { value: gain }, uHue: { value: new THREE.Vector3(...hue) } },
     vertexShader: 'varying vec3 vQ; void main(){ vQ = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: /* glsl */ `
+    fragmentShader: /* glsl */ `${GRADE}
       uniform sampler2D uRing; uniform vec3 uLight; uniform vec3 uRingN; uniform vec2 uRingSpan; uniform float uExposure, uGain; uniform vec3 uHue;
       varying vec3 vQ;
       void main(){
@@ -363,7 +365,7 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
   const uranusMat = new THREE.ShaderMaterial({
     uniforms: { ...common(), uMap: { value: tier('uranus', 'uranus', '2k') }, uPole: { value: URA_POLE }, uTime },
     vertexShader: VERT,
-    fragmentShader: /* glsl */ `
+    fragmentShader: /* glsl */ `${GRADE}
       uniform sampler2D uMap; uniform vec3 uLight; uniform vec3 uPole; uniform float uRot, uExposure, uTime;
       varying vec3 vP; varying vec3 vN; ${UV} ${AXIS} ${NOISE}
       void main(){
@@ -375,11 +377,11 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
         c *= .93 + .12 * sin(lat * 14.0 + fbm(q * 2.4) * 3.0) + .08 * fbm(vec3(q.x * 4.0, q.y * 26.0, q.z * 4.0 + uTime * .002));
         c = mix(c, vec3(.68, .92, .9), smoothstep(.55, 1.0, lat) * .35);                  // brighter haze over the pole facing the sun
         float light = smoothstep(-.14, .92, ndl);
-        vec3 col = c * (.05 + light * 1.02);
+        vec3 col = c * (.075 + light * 1.08);
         float limb = max(n.z, 0.0);
         col *= .72 + .28 * pow(limb, .5);
         col += vec3(.45, .85, .9) * pow(1.0 - limb, 2.6) * .22 * light;
-        gl_FragColor = vec4(col * uExposure, 1.0);
+        gl_FragColor = vec4(GR(col) * uExposure, 1.0);
       }`,
   });
 
@@ -388,7 +390,7 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
   const neptuneMat = new THREE.ShaderMaterial({
     uniforms: { ...common(), uMap: { value: tier('neptune', 'neptune', '2k') }, uPole: { value: NEP_POLE }, uTime },
     vertexShader: VERT,
-    fragmentShader: /* glsl */ `
+    fragmentShader: /* glsl */ `${GRADE}
       uniform sampler2D uMap; uniform vec3 uLight; uniform vec3 uPole; uniform float uRot, uExposure, uTime;
       varying vec3 vP; varying vec3 vN; ${UV} ${AXIS} ${NOISE}
       void main(){
@@ -408,11 +410,11 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
         c *= 1.0 - .38 * smoothstep(.11, .0, length(d * vec2(1.0, 1.6)));
         c = mix(c, vec3(dot(c, vec3(.3, .5, .2))) * vec3(.62, .85, 1.5), .35);
         float light = smoothstep(-.14, .92, ndl);
-        vec3 col = c * (.05 + light * 1.04);
+        vec3 col = c * (.075 + light * 1.08);
         float limb = max(n.z, 0.0);
         col *= .62 + .38 * pow(limb, .5);
         col += vec3(.2, .4, 1.0) * pow(1.0 - limb, 2.6) * .3 * light;
-        gl_FragColor = vec4(col * uExposure, 1.0);
+        gl_FragColor = vec4(GR(col) * uExposure, 1.0);
       }`,
   });
 
@@ -420,7 +422,7 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
   const sunMat = new THREE.ShaderMaterial({
     uniforms: { ...common(), uMap: { value: tier('sun', 'sun') }, uTime },
     vertexShader: VERT,
-    fragmentShader: /* glsl */ `
+    fragmentShader: /* glsl */ `${GRADE}
       uniform sampler2D uMap; uniform float uRot, uExposure, uTime; varying vec3 vP; varying vec3 vN; ${UV} ${AXIS} ${NOISE}
       void main(){
         vec3 p = normalize(vP); vec3 n = normalize(vN);
@@ -435,11 +437,22 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
         gl_FragColor = vec4(c * uExposure, 1.0);
       }`,
   });
+  // a wide, faint pool of the world's own light: it tints the dark around it, stronger the closer the world is
+  const spill = (color: string, k: number) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(7, 7), new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      uniforms: { uColor: { value: new THREE.Color(color) }, uExposure: { value: 1 }, uK: { value: k } },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: 'uniform vec3 uColor; uniform float uExposure, uK; varying vec2 vUv; void main(){ float r = length(vUv - .5) * 2.0; float a = pow(max(0.0, 1.0 - r), 2.4) * .2 * uK * uExposure; gl_FragColor = vec4(uColor * a, a); }',
+    }));
+    m.position.z = -1.5;
+    return m;
+  };
   const coronaMat = (S: number) => new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.BackSide, blending: THREE.AdditiveBlending,
     uniforms: { uExposure: { value: 1 }, uTime },
     vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: /* glsl */ `
+    fragmentShader: /* glsl */ `${GRADE}
       uniform float uExposure, uTime; varying vec3 vP; ${NOISE}
       void main(){
         float rho = length(vP.xy) * ${S.toFixed(3)};
@@ -456,7 +469,7 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
   const venusMat = new THREE.ShaderMaterial({
     uniforms: { ...common(), uTime },
     vertexShader: VERT,
-    fragmentShader: /* glsl */ `
+    fragmentShader: /* glsl */ `${GRADE}
       uniform vec3 uLight; uniform float uRot, uExposure, uTime; varying vec3 vP; varying vec3 vN; ${UV} ${AXIS} ${NOISE}
       void main(){
         vec3 p = normalize(vP); vec3 n = normalize(vN); float ndl = dot(n, uLight);
@@ -474,7 +487,7 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
         float limb = max(n.z, 0.0);
         col *= .7 + .3 * pow(limb, .45);
         col += vec3(1.0, .8, .45) * pow(1.0 - limb, 2.4) * .5 * (.2 + light);
-        gl_FragColor = vec4(col * uExposure, 1.0);
+        gl_FragColor = vec4(GR(col) * uExposure, 1.0);
       }`,
   });
 
@@ -482,20 +495,20 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
   const plutoMat = new THREE.ShaderMaterial({
     uniforms: { ...common(), uMap: { value: tier('pluto', 'pluto', '1k') } },
     vertexShader: VERT,
-    fragmentShader: /* glsl */ `
+    fragmentShader: /* glsl */ `${GRADE}
       uniform sampler2D uMap; uniform vec3 uLight; uniform float uRot, uExposure; varying vec3 vP; varying vec3 vN; ${UV} ${NOISE}
       void main(){
         vec3 n = normalize(vN); float ndl = dot(n, uLight);
         vec2 uv = lonlat(normalize(vP), uRot, -.1);
         vec3 c = texture2D(uMap, uv).rgb;
         float g = dot(c, vec3(.333));
-        c = mix(vec3(g), c, .55) * vec3(1.32, 1.02, .78);
+        c = mix(vec3(g), c, .55) * vec3(1.08, .9, .74);
         c *= .86 + .3 * fbm(vec3(uv * 26.0, 1.0)) + .1 * fbm(vec3(uv * 90.0, 6.0));
         float diff = pow(max(ndl, 0.0), .8);
-        vec3 col = c * (.02 + diff * 1.1);
+        vec3 col = c * (.07 + diff * 1.1);
         float limb = pow(1.0 - max(n.z, 0.0), 3.2);
         col += vec3(.45, .6, 1.0) * limb * .26 * smoothstep(-.2, .5, ndl);
-        gl_FragColor = vec4(col * uExposure, 1.0);
+        gl_FragColor = vec4(GR(col) * uExposure, 1.0);
       }`,
   });
 
@@ -505,6 +518,7 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
     const group = new THREE.Group();
     group.add(new THREE.Mesh(new THREE.SphereGeometry(1, seg, Math.round(seg * 0.66)), mat));
     for (const [color, scale, k] of glow) group.add(new THREE.Mesh(new THREE.SphereGeometry(scale, 48, 32), glowMat(color, k)));
+    group.add(spill(glow[0]?.[0] ?? (id === 'sun' ? '#ffb060' : '#c9b8ff'), id === 'sun' ? 1.6 : 1));
     for (const o of extra) group.add(o);
     group.visible = false;
     scene.add(group);
@@ -548,27 +562,32 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
   let focus = sceneBody(sceneName);
   const one = (body: BodyName) => Object.fromEntries(WORLDS.map((p) => [p, p === body ? 1 : 0])) as Record<BodyName, number>;
   let w0 = one(focus), w1 = w0, wNow = w0;
+  let hops = 1;
   const flyTo = (body: BodyName, announce = true) => {
     if (body === focus) return;
     focus = body; w0 = wNow; w1 = one(body); elapsed = 0;
     const warp = journey.mode === 'warp';
-    duration = warp ? 3.6 : 4.4;
-    // the jump: the hold-to-warp effect (stars streaking, space bent around the middle of the screen) runs for the flight
-    if (warp && announce) window.dispatchEvent(new CustomEvent('portfolio:warp-jump', { detail: { ms: duration * 780 } }));
+    // about 1.5 s per page crossed: skipping two pages takes twice as long as one
+    duration = (warp ? 1.3 : 1.6) * hops;
+    // every jump: the hold-to-warp effect (stars streaking, space bent around the middle of the screen) runs for the flight
+    if (announce) setTimeout(() => window.dispatchEvent(new CustomEvent('portfolio:warp-jump', { detail: { ms: duration * 900 } })), 120);
   };
   const setScene = (name: string) => {
     if (!(SCENE_KEYS as string[]).includes(name)) name = 'hero';
+    hops = Math.max(1, Math.abs((SCENE_KEYS as string[]).indexOf(name) - (SCENE_KEYS as string[]).indexOf(sceneName)));
     sceneName = name;
     flyTo(sceneBody(name));
   };
   const setJourney = (next: Journey, instant = false) => {
     journey = next;
+    hops = 1;
     const b = sceneBody(sceneName);
     if (instant) { focus = b; w0 = w1 = wNow = one(b); elapsed = duration; return; }
     flyTo(b, false);
   };
   const ease = (k: number) => { const c = Math.min(1, Math.max(0, k)); return c * c * c * (c * (c * 6 - 15) + 10); };   // smootherstep: a slow start and a soft landing
   const expo = (k: number) => { const c = Math.min(1, Math.max(0, k)); return c === 0 ? 0 : c === 1 ? 1 : c < .5 ? Math.pow(2, 20 * c - 10) / 2 : (2 - Math.pow(2, -20 * c + 10)) / 2; };   // a launch: nothing, then everything, then a hard brake
+  let vpx = -.5;
   const place = new Map<BodyId, { x: number; y: number; radius: number }>();
   const spread = new Map<BodyName, number>(WORLDS.map((p, i) => [p, i * 2.39996]));
 
@@ -579,6 +598,7 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
     const raw = elapsed / duration;
     const k = journey.mode === 'warp' && !reduced ? expo(raw) : ease(raw);
     const sgn = journey.direction === 'outward' ? 1 : -1;
+    vpx += (-(anchor(focus).x >= 0 ? 1 : -1) * aspect * .42 - vpx) * Math.min(1, dt * 3);
     const w = {} as Record<BodyName, number>;
     let aF = 0, dF = 0;
     for (const p of WORLDS) {
@@ -594,13 +614,17 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
       b.depth = D;
       if (D < .3 * d) { place.set(p, { x: 0, y: 0, radius: 0 }); continue; }   // behind the camera: gone for good
       // far from its stop, a world hangs a little off the line (so they do not stack in the middle) and drifts slowly around it
-      const off = (6 + .016 * WORLD[p].a) * (1 - w[p]);
+      // ...but always on the empty side of the screen: the near world sits at one side, the far ones gather at the other
+      const g = 1 - w[p];
       const ph = spread.get(p)! + (reduced ? 0 : t * .016);
-      const lx = an.x * d * TAN + Math.cos(ph) * off, ly = an.y * d * TAN + Math.sin(ph) * off;
       const f = 1 / (D * TAN);
       let radius = WORLD[p].R * f;
       if (w[p] > .999) radius = an.rad;
-      place.set(p, { x: w[p] > .999 ? an.x : lx * f, y: w[p] > .999 ? an.y : ly * f, radius });
+      place.set(p, {
+        x: w[p] > .999 ? an.x : an.x * d * TAN * f + (vpx + Math.cos(ph) * .2) * g,
+        y: w[p] > .999 ? an.y : an.y * d * TAN * f + (.14 + Math.sin(ph) * .16) * g,
+        radius,
+      });
     }
     // the Moon swings slowly around the Earth, on its own small loop
     const e = place.get('earth')!;

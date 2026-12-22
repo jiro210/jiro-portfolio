@@ -143,6 +143,17 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
     scene.add(new THREE.Points(geo, mat));
   }
 
+  // a few nearer worlds that shine faintly on their own, among the far pin-pricks (warm dwarf, pale ice giant, rose gas giant)
+  for (const [color, n] of [['#ffb27a', 2], ['#9fd4ff', 2], ['#ff9fc0', 1]] as [string, number][]) {
+    const pos = new Float32Array(n * 3), size = new Float32Array(n).fill(0), ph = new Float32Array(n);
+    for (let i = 0; i < n; i += 1) { const z = rnd(-52, -34); pos.set([rnd(-1, 1) * 30, rnd(-.8, .8) * 17, z], i * 3); size[i] = rnd(22, 40); ph[i] = Math.random(); }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aSize', new THREE.BufferAttribute(size, 1)); g.setAttribute('aPhase', new THREE.BufferAttribute(ph, 1));
+    const m = makeMat(color, .6, 0, [-52, -34], false, .5);
+    mats.push(m);
+    scene.add(new THREE.Points(g, m));
+  }
+
   const turning: { obj: import('three').Object3D; speed: number }[] = [];   // (the old spiral and mandala rings are gone: only stars now)
 
   /* ── 3. Milky Way band, painted once to a texture: cobalt outer glow, an icy core, dark dust lanes and a dense fine star field ── */
@@ -370,14 +381,21 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
 
   /* ── 4b. Far-away rocks drifting across the sky at random (slow, dim, tumbling) ── */
   type Rock = { mesh: import('three').Mesh; on: boolean; t: number; dur: number; from: import('three').Vector3; to: import('three').Vector3; axis: import('three').Vector3; spin: number; rush?: number };
+  // out here a rock is nearly black: only a thin rim of light catches its edge
+  const rimLight = (m: import('three').MeshStandardMaterial) => {
+    m.onBeforeCompile = (sh) => {
+      sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', 'float rimF = pow(1.0 - clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0.0, 1.0), 3.2); outgoingLight += vec3(.52, .5, .72) * rimF * .55;\n#include <opaque_fragment>');
+    };
+  };
   const rocks: Rock[] = [];
   let rockWait = 1.2;
   {
-    scene.add(new THREE.AmbientLight('#646976', .68));
-    const sun = new THREE.DirectionalLight('#efe2d5', 2.05);
+    scene.add(new THREE.AmbientLight('#646976', .05));
+    const sun = new THREE.DirectionalLight('#efe2d5', .3);
     sun.position.set(-4, 3, 6);
     scene.add(sun);
     const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 });
+    rimLight(mat);
     const dark = new THREE.Color('#353438');
     const light = new THREE.Color('#8f877b');
     const tone = new THREE.Color();
@@ -468,7 +486,7 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
     if (rockWait <= 0) {
       const idle = rocks.filter((r) => !r.on);
       const free = idle[Math.floor(Math.random() * idle.length)];
-      if (free && rocks.filter((r) => r.on).length < (weak ? 2 : 8)) spawnRock(free);
+      if (free && warpLevel() < .08 && rocks.filter((r) => r.on).length < (weak ? 2 : 8)) spawnRock(free);
       rockWait = rnd(1.2, 3.2);
     }
     for (const r of rocks) {
@@ -485,8 +503,9 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
     }
   };
   /* ── 4c. Warp meteors: they come out of the far distance and rush past the viewer, so it feels like flying forward ── */
-  const warpRockMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, emissive: '#2a2438', transparent: true, opacity: 0 });
-  const warpRocks = Array.from({ length: weak || Q.particles < .5 ? 22 : 70 }, (_, i) => {
+  const warpRockMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, transparent: true, opacity: 0 });
+  rimLight(warpRockMat);
+  const warpRocks = Array.from({ length: weak || Q.particles < .5 ? 4 : 10 }, (_, i) => {
     const mesh = new THREE.Mesh(rocks[i % rocks.length].mesh.geometry, warpRockMat);
     mesh.visible = false;
     scene.add(mesh);

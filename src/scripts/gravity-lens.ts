@@ -63,16 +63,19 @@ export function createGravityLens(THREE: typeof Three) {
         // Hold to warp: everything away from the centre is dragged outward in streaks (radial zoom blur, strongest at the rim),
         // the rim goes dark and the middle glows, as if the camera were rushing down a tunnel.
         vec2 q = view - .5;
+        float sw = warp * (.55 + .5 * length(q));              // the whole sky twists into the tunnel
+        float cs = cos(sw * length(q) * 2.2), sn = sin(sw * length(q) * 2.2);
+        q = mat2(cs, -sn, sn, cs) * q;
         float rn = length(q * vec2(viewport.x / viewport.y, 1.)) * 1.15;
         float edge = smoothstep(.12, 1., rn);
         vec4 acc = vec4(0.);
         for (int i = 0; i < 9; i++) {
           float t = float(i) / 8.;
-          float k = 1. - warp * (.05 + .30 * edge) * t;
+          float k = 1. - warp * (.10 + .62 * edge) * t;
           acc += lensed(clamp(.5 + q * k, vec2(.001), vec2(.999)));
         }
         vec4 col = acc / 9.;
-        col.rgb *= 1. - warp * .62 * smoothstep(.30, 1.05, rn);                 // dark rim
+        col.rgb *= 1. - warp * .75 * smoothstep(.26, 1.0, rn);                 // dark rim
         col.rgb += vec3(.38, .55, 1.) * warp * .16 * exp(-rn * rn * 7.) * col.a;   // bright, slightly blue centre
         gl_FragColor = col;
       }`,
