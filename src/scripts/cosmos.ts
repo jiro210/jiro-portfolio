@@ -391,16 +391,18 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
   // out here a rock is nearly black: only a thin rim of light catches its edge
   const rimLight = (m: import('three').MeshStandardMaterial) => {
     m.onBeforeCompile = (sh) => {
-      sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', 'float rimF = pow(1.0 - clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0.0, 1.0), 3.2); outgoingLight += vec3(.52, .5, .72) * rimF * .55;\n#include <opaque_fragment>');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', 'float rimF = pow(1.0 - clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0.0, 1.0), 3.2); outgoingLight += vec3(.4, .4, .55) * rimF * .22;\n#include <opaque_fragment>');
     };
   };
+  let rockSun: import('three').DirectionalLight | null = null;
   const rocks: Rock[] = [];
   let rockWait = 1.2;
   {
-    scene.add(new THREE.AmbientLight('#646976', .012));
-    const sun = new THREE.DirectionalLight('#efe2d5', .08);
-    sun.position.set(-4, 3, 6);
+    scene.add(new THREE.AmbientLight('#000000', 0));
+    const sun = new THREE.DirectionalLight('#ffffff', .3);
+    sun.position.set(4, -2, 3);
     scene.add(sun);
+    rockSun = sun;
     const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 });
     rimLight(mat);
     const dark = new THREE.Color('#353438');
@@ -802,6 +804,7 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
     }
 
     solar.update(dt, t, reduced);
+    if (rockSun) { const li = solar.light(); rockSun.color.setRGB(li.r, li.g, li.b); rockSun.position.set(li.x * 6, li.y * 4, 3); rockSun.intensity = .34; }   // the rocks only catch the glow of the world that is near
     renderer.clear();
     renderer.render(sky, skyCamera);
     const warped = (document.documentElement.dataset.scene === 'hero' || warpLevel() > .02) && lens?.start(renderer, now, t);

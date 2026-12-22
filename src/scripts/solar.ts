@@ -69,6 +69,8 @@ export type Solar = {
   hitPlanet: (x: number, y: number) => BodyId | null;
   turnPlanet: (id: BodyId, angle: number) => void;
   releasePlanet: (id: BodyId, velocity: number) => void;
+  /** the colour and side of the light the near world throws on the dark around it (used to faintly light the rocks) */
+  light: () => { r: number; g: number; b: number; x: number; y: number };
   setShading: (s: import('../lib/shading').Shading) => void;
 };
 
@@ -566,6 +568,11 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
   const one = (body: BodyName) => Object.fromEntries(WORLDS.map((p) => [p, p === body ? 1 : 0])) as Record<BodyName, number>;
   let w0 = one(focus), w1 = w0, wNow = w0;
   let exposureGain = 1;
+  const LIGHT: Record<BodyName, [number, number, number]> = {
+    sun: [1, .72, .42], mercury: [.8, .77, .72], venus: [1, .85, .6], earth: [.55, .75, 1], mars: [1, .55, .38], jupiter: [.92, .78, .6],
+    saturn: [.94, .86, .68], uranus: [.62, .9, .93], neptune: [.4, .55, 1], pluto: [.9, .78, .68],
+  };
+  const lightNow = { r: .5, g: .5, b: .6, x: 0, y: 0 };
   let hops = 1;
   const flyTo = (body: BodyName, announce = true) => {
     if (body === focus) return;
@@ -583,6 +590,7 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
     flyTo(sceneBody(name));
   };
   const setJourney = (next: Journey, instant = false) => {
+    if (JSON.stringify(next) === JSON.stringify(journey)) return;   // the same plan arriving again (saved copy, then the layout) must not cut a flight short
     journey = next;
     hops = 1;
     const b = sceneBody(sceneName);
@@ -610,6 +618,8 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
       if (w[p]) { aF += w[p] * WORLD[p].a; dF += w[p] * dist(p); }
     }
     wNow = w;
+    lightNow.r = lightNow.g = lightNow.b = lightNow.x = lightNow.y = 0;
+    for (const p of WORLDS) if (w[p] > .001) { const c = LIGHT[p], an = anchor(p); lightNow.r += c[0] * w[p]; lightNow.g += c[1] * w[p]; lightNow.b += c[2] * w[p]; lightNow.x += an.x * w[p]; lightNow.y += an.y * w[p]; }
     const warp = reduced ? 0 : warpLevel();
     for (const p of WORLDS) {
       const D = dF + sgn * (WORLD[p].a - aF);          // how far ahead of the camera this world is; negative = already passed
@@ -682,6 +692,7 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
   setTimeout(() => bodyIds.forEach((id, i) => idle(() => setTimeout(() => ensure(id), i * 900))), 6000);
   return {
     render, update, resize, setScene, setJourney,
+    light: () => lightNow,
     setShading(sh) { gradeU.value.set(sh.contrast, sh.saturation, sh.selfGlow); spillU.value = sh.spill; exposureGain = sh.exposure / 1.05; },
     hitPlanet(x, y) {
       const id = focus as BodyId;
