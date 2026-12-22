@@ -80,8 +80,6 @@ function normalizeCollections(raw: unknown): Collection[] {
   return collections.map((entry) => entry.id === gallery.id ? gallery : entry);
 }
 export type PriceItem = { id: string; name: string; nameVi: string; summary: string; summaryVi: string; price: string; priceVi: string; icon: number; href?: string; detail?: string; detailVi?: string };
-export type CometCfg = { enabled: boolean; lifeMin: number; lifeMax: number; gapMin: number; gapMax: number; speed: number; tail: number; brightness: number; max: number };
-export const defaultComets = (): CometCfg => ({ enabled: true, lifeMin: 7, lifeMax: 15, gapMin: 1, gapMax: 4, speed: 1, tail: 1.2, brightness: 1, max: 6 });
 export type PortraitRig = { body: string; head: string; eyes: string; blink: string; neck: number };
 export const emptyPortraitRig = (): PortraitRig => ({ body: '', head: '', eyes: '', blink: '', neck: 46 });
 function normalizePortraitRig(raw: Partial<PortraitRig> | null): PortraitRig {
@@ -119,9 +117,6 @@ export type CharMotion = { mouse: boolean; scroll: boolean; breathe: boolean; st
 /** Everything that depends on the screen: position / size / visibility of elements, the character's placement, camera and fade. */
 export type Geo = { elements: Record<string, ElOverride>; character: Record<string, Placement>; fade: Record<string, Fade> };
 export const emptyGeo = (): Geo => ({ elements: {}, character: {}, fade: {} });
-import { defaultJourney, normalizeJourney, type Journey } from './journey';
-import { DEFAULT_SHADING, normalizeShading, type Shading } from './shading';
-export type { Journey };
 export type IntroFrame = { x: number; y: number; z: number };   // where the video sits in the screen (percent) and how far it is zoomed
 export type IntroConfig = { enabled: boolean; loop: string; reveal: string; pc: IntroFrame; mobile: IntroFrame; logo: boolean; logoText: string; font: 'serif' | 'sans' | 'mono'; logoScale: number; meter: 'both' | 'number' | 'line' | 'none' };
 export const defaultIntro = (): IntroConfig => ({ enabled: true, loop: '', reveal: '', pc: { x: 50, y: 50, z: 1 }, mobile: { x: 50, y: 50, z: 1 }, logo: true, logoText: 'JIRO', font: 'serif', logoScale: 1, meter: 'both' });
@@ -133,11 +128,8 @@ export type Layout = {
   channels: { items: ChannelItem[] | null; linktree?: string };   // null = the list in src/data/hire.ts
   works: { items: WorkItem[] | null; collections: Collection[] };      // null = not customised yet (legacy `works` setting / samples are used)
   pricing: { items: PriceItem[] | null };   // null = built-in four service cards
-  cosmos: { comets: CometCfg };
   audio: { src: string; volume: number };
   intro: IntroConfig;
-  shading: Shading;   // look of the planets: bloom, contrast, glow, detail
-  journey: Journey;   // opening screen: a looping video while the site loads, then a reveal video that dissolves into the page
   galleryLayout: 'mosaic' | 'grid' | 'wide';
   galleryFrames: GalleryGeometry;
   elements: Record<string, ElOverride>;
@@ -156,9 +148,9 @@ export const SECTIONS: { id: string; label: string }[] = [
 ];
 export const defaultFx = (): Fx => ({ enter: 'none', exit: 'none', edge: 40, shape: 'classic', duration: 820, distance: 72 });
 export const emptyLayout = (): Layout => ({
-  mobile: emptyGeo(), motion: { mouse: false, scroll: true, breathe: true, strength: 1, pageSpeed: 1 }, skills: { items: null }, channels: { items: null }, works: { items: null, collections: defaultCollections() }, pricing: { items: null }, cosmos: { comets: defaultComets() },
+  mobile: emptyGeo(), motion: { mouse: false, scroll: true, breathe: true, strength: 1, pageSpeed: 1 }, skills: { items: null }, channels: { items: null }, works: { items: null, collections: defaultCollections() }, pricing: { items: null }, 
   elements: {}, character: {}, fade: {}, docs: { cv: '', portfolio: '' }, breakdown: { items: defaultBreakdown() }, audio: { src: '', volume: .28 }, intro: defaultIntro(),
-  shading: { ...DEFAULT_SHADING }, journey: defaultJourney(), galleryLayout: 'mosaic',
+  galleryLayout: 'mosaic',
   galleryFrames: { desktop: {}, mobile: {} },
   hero2d: { rig: emptyPortraitRig(), media: {}, fx: {}, auto: {}, script: { ts: '', js: '' } },
 });
@@ -175,9 +167,7 @@ export function normalizeLayout(raw: any): Layout {
     },
     skills: { items: Array.isArray(l.skills?.items) ? l.skills.items.filter((x: any) => x && typeof x.name === 'string').map((x: any, i: number) => ({ id: String(x.id ?? `skill-${i}`), name: String(x.name), category: String(x.category ?? ''), categoryVi: x.categoryVi ? String(x.categoryVi) : undefined, level: typeof x.level === 'number' ? Math.max(0, Math.min(100, x.level)) : null, note: x.note ? String(x.note) : undefined, noteVi: x.noteVi ? String(x.noteVi) : undefined, icon: typeof x.icon === 'string' ? x.icon : undefined, proficiency: (PROFICIENCY as readonly string[]).includes(x.proficiency) ? x.proficiency : undefined, pipeline: Array.isArray(x.pipeline) ? x.pipeline.filter((g: unknown) => typeof g === 'string' && g.trim()).map((g: string) => g.trim().slice(0, 40)).slice(0, 8) : undefined })) : null , pipelineOptions: Array.isArray(l.skills?.pipelineOptions) ? [...new Set<string>(l.skills.pipelineOptions.filter((g: unknown) => typeof g === 'string' && g.trim()).map((g: string) => g.trim().slice(0, 40)))].slice(0, 16) : [] },
     works: { items: Array.isArray(l.works?.items) ? sortGalleryUploads(l.works.items) : null, collections: normalizeCollections(l.works?.collections) }, pricing: { items: Array.isArray(l.pricing?.items) ? l.pricing.items : null },
-    cosmos: { comets: { ...defaultComets(), ...(l.cosmos?.comets ?? {}) } },
     intro: normalizeIntro(l.intro),
-    shading: normalizeShading(l.shading), journey: normalizeJourney(l.journey),
     audio: { src: typeof l.audio?.src === 'string' ? l.audio.src : '', volume: Number.isFinite(l.audio?.volume) ? Math.min(1, Math.max(0, l.audio.volume)) : .28 },
     galleryLayout: l.galleryLayout === 'grid' || l.galleryLayout === 'wide' ? l.galleryLayout : 'mosaic',
     galleryFrames: { desktop: normalizeGalleryFrames(l.galleryFrames?.desktop), mobile: normalizeGalleryFrames(l.galleryFrames?.mobile) },

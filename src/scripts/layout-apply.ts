@@ -91,21 +91,8 @@ export function applyEl(el: HTMLElement, o: ElOverride | undefined, m?: ElOverri
   if (!hidden && (geo || g?.rot || (g?.scale && g.scale !== 1)) && getComputedStyle(el).display === 'inline') el.style.display = 'inline-block';
 }
 
-/** The black hole is two canvases (the shader and its particle trails): the trails follow whatever the editor does to the main one */
-export function mirrorHole() {
-  const hole = document.querySelector<HTMLElement>('[data-edit="site.hole"]');
-  const trails = document.querySelector<HTMLElement>('.blackhole__particles');
-  if (!hole || !trails) return;
-  trails.style.translate = hole.style.translate; trails.style.rotate = hole.style.rotate; trails.style.scale = hole.style.scale; trails.style.display = hole.style.display;
-}
-addEventListener('portfolio:hole', mirrorHole);
-
 export function applyLayout(layout: Layout, legacyWorks: WorkItem[] | null = null) {
   setSiteAudio(layout.audio.src, layout.audio.volume);
-  try { localStorage.setItem('jiro-journey', JSON.stringify(layout.journey)); } catch { /* optional */ }
-  window.dispatchEvent(new CustomEvent('portfolio:journey', { detail: layout.journey }));
-  try { localStorage.setItem('jiro-shading', JSON.stringify(layout.shading)); } catch { /* optional */ }
-  window.dispatchEvent(new CustomEvent('portfolio:shading', { detail: layout.shading }));
   try { localStorage.setItem('jiro-intro', JSON.stringify(layout.intro)); } catch { /* optional: the next visit starts the opening screen with these videos */ }
   document.querySelectorAll<HTMLElement>('.about-doc').forEach((b) => {
     const url = layout.docs[b.dataset.doc as 'cv' | 'portfolio'] ?? '';
@@ -122,6 +109,5 @@ export function applyLayout(layout: Layout, legacyWorks: WorkItem[] | null = nul
   renderPricing(layout.pricing.items);
   renderBreakdown(layout.breakdown.items);
   applyLayerVars(layout);
-  mirrorHole();
   window.dispatchEvent(new Event('portfolio:layout'));
 }

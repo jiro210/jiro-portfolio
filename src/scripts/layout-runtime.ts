@@ -21,7 +21,6 @@ export function startLayoutRuntime(): LayoutRuntime {
     layout: emptyLayout(), legacyWorks: null, hero,
     set(next, opts) {
       rt.layout = next;
-      (window as any).__cosmosCfg = next.cosmos.comets;
       (window as any).__charMotion = next.motion;
       applyLayout(next, rt.legacyWorks);
       const js = next.hero2d.script.js;

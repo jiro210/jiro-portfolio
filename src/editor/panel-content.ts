@@ -1,5 +1,5 @@
 /** Inspector panels for the Works cards, the Pricing cards and the space background. */
-import { defaultBreakdown, defaultComets, defaultSkills, PIPELINE_GROUPS, PROFICIENCY, GALLERY_COLLECTION_ID, type BreakdownStep, type PriceItem, type SkillItem, type WorkItem } from '../lib/layout';
+import { defaultBreakdown, defaultSkills, PIPELINE_GROUPS, PROFICIENCY, GALLERY_COLLECTION_ID, type BreakdownStep, type PriceItem, type SkillItem, type WorkItem } from '../lib/layout';
 import { ICON_NAMES } from '../scripts/pricing-render';
 import { normalizeUrl } from '../lib/url';
 import { hire } from '../data/hire';
@@ -124,27 +124,6 @@ export function pricingPanel(ctx: Ctx): HTMLElement {
       el('div', { class: 'ed-row' }, el('span', { class: 'ed-row__label', text: 'Tiếng Việt' }), textArea(p.detailVi ?? '', (v) => set('detailVi')(v), { rows: 6 }))),
     section('Look', selectField('Icon', String(p.icon % 4), ICON_NAMES.map((n, i) => ({ value: String(i), label: n })), (v) => set('icon')(Number(v)))));
   return root;
-}
-
-/* ───────── Space background ───────── */
-export function spacePanel(ctx: Ctx): HTMLElement {
-  const c = ctx.layout.cosmos.comets;
-  const set = <K extends keyof typeof c>(k: K) => (v: (typeof c)[K]) => ctx.commit((l) => { l.cosmos.comets[k] = v; }, { coalesce: `comet-${String(k)}` });
-  const s = (n: number) => `${Math.round(n * 10) / 10}s`;
-  return el('div', { class: 'ed-panel' },
-    section('Comets',
-      checkField('Show comets', c.enabled, set('enabled')),
-      hint('Each comet lives for a random time between the two values below, then a new one appears after a random gap.'),
-      rangeField('Life min', c.lifeMin, (v) => { set('lifeMin')(v); }, { min: 2, max: 30, step: 0.5 }, s),
-      rangeField('Life max', c.lifeMax, (v) => { set('lifeMax')(v); }, { min: 2, max: 40, step: 0.5 }, s),
-      rangeField('Gap min', c.gapMin, set('gapMin'), { min: 0.2, max: 20, step: 0.1 }, s),
-      rangeField('Gap max', c.gapMax, set('gapMax'), { min: 0.2, max: 30, step: 0.1 }, s),
-      rangeField('Speed', c.speed, set('speed'), { min: 0.4, max: 3, step: 0.05 }, (n) => `×${Math.round(n * 100) / 100}`),
-      rangeField('Tail life', c.tail, set('tail'), { min: 0.4, max: 4, step: 0.1 }, s),
-      rangeField('Brightness', c.brightness, set('brightness'), { min: 0.2, max: 2, step: 0.05 }, (n) => `${Math.round(n * 100)}%`),
-      numField('Max at once', c.max, (v) => set('max')(Math.max(1, Math.min(10, Math.round(v)))), { min: 1, max: 10 }),
-      hint('Speed = how far the head travels during its life (higher = faster). Tail life = how long each dust particle glows (longer tail).'),
-      el('div', { class: 'ed-actions' }, button('☄ Spawn one now', () => (window as any).__cosmosSpawn?.(), 'is-primary'), button('Reset', () => { ctx.commit((l) => { l.cosmos.comets = defaultComets(); }); ctx.rerender(); }))));
 }
 
 /* ───────── Skills ───────── */

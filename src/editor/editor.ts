@@ -14,7 +14,7 @@ import { modelsPanel } from './panel-models';
 import { galleryPanel, moveGalleryTile } from './panel-gallery';
 import { startGalleryResize } from './gallery-resize';
 import { edgeAt, markEdge, resetCrop, startEdgeCrop } from './gallery-crop';
-import { breakdownPanel, pickPrice, pickChannel, channelsPanel, pickSkill, pickWork, pricingPanel, skillsPanel, spacePanel, worksPanel } from './panel-content';
+import { breakdownPanel, pickPrice, pickChannel, channelsPanel, pickSkill, pickWork, pricingPanel, skillsPanel, worksPanel } from './panel-content';
 import { mountInbox } from './inbox';
 import { alignTargets, union, type AlignOp, type Box } from './align';
 import { readinessCard, readinessItems } from './panel-ready';
@@ -23,14 +23,12 @@ import { readWorksFromDom } from '../scripts/works-render';
 import type { Ctx } from './ctx';
 import { clamp, clone, el } from './dom';
 import { openIntroDesigner } from './intro-designer';
-import { journeyPanel } from './journey-panel';
-import { shadingPanel } from './shading-panel';
 import { button, checkField, colorField, dropZone, hint, numField, rangeField, section, selectField, textArea, textField } from './fields';
 import { localizedPath } from '../lib/localized-path';
 import { currentBody } from '../scripts/character-layers';
 import { musicSource } from '../scripts/site-audio';
 
-type Target = { kind: 'el'; id: string; el: HTMLElement } | { kind: 'char' } | { kind: 'work'; index: number } | { kind: 'gallery'; index: number } | { kind: 'price'; index: number } | { kind: 'space' } | { kind: 'skills' } | { kind: 'channels' } | { kind: 'breakdown' } | { kind: 'audio' } | { kind: 'models' } | { kind: 'journey' } | { kind: 'shading' };
+type Target = { kind: 'el'; id: string; el: HTMLElement } | { kind: 'char' } | { kind: 'work'; index: number } | { kind: 'gallery'; index: number } | { kind: 'price'; index: number } | { kind: 'skills' } | { kind: 'channels' } | { kind: 'breakdown' } | { kind: 'audio' } | { kind: 'models' };
 
 export async function startEditor(rt: LayoutRuntime) {
   const route = location.pathname.replace(/^\/vi(?=\/|$)/, '').replace(/\/$/, '') || '/';
@@ -88,10 +86,7 @@ export async function startEditor(rt: LayoutRuntime) {
       page('Home', '/', 'hero'), page('Works', '/', 'selected-work'), page('Models', '/models'), page('Gallery', '/gallery'),
       page(vi ? 'Về tôi' : 'About me', '/hire'), page('Contact', '/contact', 'contact')),
     el('span', { class: 'ed-bar__group' },
-      button(vi ? 'Nhạc nền' : 'Music', () => { setCollapsed(false); select({ kind: 'audio' }); }, 'ed-chip'),
-      button(vi ? '🪐 Hành trình' : '🪐 Journey', () => { setCollapsed(false); select({ kind: 'journey' }); }, 'ed-chip'),
-      button(vi ? '🎞 Đồ họa' : '🎞 Shading', () => { setCollapsed(false); select({ kind: 'shading' }); }, 'ed-chip'),
-      el('button', { type: 'button', class: 'ed-chip', text: '☄ Space', title: 'Comets and background', onClick: () => select({ kind: 'space' }) })),
+      button(vi ? 'Nhạc nền' : 'Music', () => { setCollapsed(false); select({ kind: 'audio' }); }, 'ed-chip')),
     el('span', { class: 'ed-bar__spacer' }),
     statusEl,
     el('span', { class: 'ed-bar__group' },
@@ -181,7 +176,7 @@ export async function startEditor(rt: LayoutRuntime) {
   function positionBox() {
     if (!sel) return;
     if (sel.kind === 'work' || sel.kind === 'price' || sel.kind === 'gallery') { document.querySelectorAll('.ed-selected').forEach((n) => n.classList.remove('ed-selected')); cardOf(sel)?.classList.add('ed-selected'); box.hidden = true; return; }
-    if (sel.kind === 'space' || sel.kind === 'skills' || sel.kind === 'channels' || sel.kind === 'breakdown' || sel.kind === 'audio' || sel.kind === 'journey' || sel.kind === 'shading') { box.hidden = true; return; }
+    if (sel.kind === 'skills' || sel.kind === 'channels' || sel.kind === 'breakdown' || sel.kind === 'audio') { box.hidden = true; return; }
     const ms = members();
     const rs = ms.map((m) => rectOf(m)).filter((r): r is DOMRect => !!r && (!!r.width || !!r.height));
     if (!rs.length) { box.hidden = true; return; }
@@ -210,13 +205,6 @@ export async function startEditor(rt: LayoutRuntime) {
     if (skill) { pickSkill(Number(skill.dataset.skillIndex)); return { kind: 'skills' }; }
     const chan = (target as HTMLElement | null)?.closest?.<HTMLElement>('[data-channel-index]');
     if (chan) { pickChannel(Number(chan.dataset.channelIndex)); return { kind: 'channels' }; }
-    // the black hole has pointer-events: none, so it is picked by where its glowing disc is (only when nothing more specific is under the pointer)
-    const hole = document.querySelector<HTMLElement>('[data-edit="site.hole"]');
-    if (hole && (!e || (e.dataset.editAuto && e.dataset.edit!.startsWith('auto.') && e.getBoundingClientRect().height > innerHeight * 0.5))) {
-      const hr = hole.getBoundingClientRect();
-      const nx = (x - (hr.left + hr.width / 2)) / (hr.width * 0.22), ny = (y - (hr.top + hr.height * 0.14)) / (hr.height * 0.34);
-      if (hr.width && nx * nx + ny * ny <= 1) return { kind: 'el', id: 'site.hole', el: hole };
-    }
     const c = charEl()?.getBoundingClientRect();
     const onChar = !!c && x >= c.left + c.width * 0.18 && x <= c.right - c.width * 0.18 && y >= c.top && y <= c.bottom;
     // auto-tagged sections cover the whole page: the character wins where they overlap, hand-tagged text still wins over the character
@@ -573,7 +561,6 @@ export async function startEditor(rt: LayoutRuntime) {
       group(vi ? 'Thành phần trang (nav, lỗ đen, footer…)' : 'Site elements (nav, black hole, footer…)', all.filter((node) => node.dataset.edit?.startsWith('site.')).map((node) =>
         button(node.dataset.editLabel ?? node.dataset.edit!, () => { node.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' }); select({ kind: 'el', id: node.dataset.edit!, el: node }); })), true);
       group('Settings', [
-        button('Space background', () => select({ kind: 'space' })),
         button('Background music', () => { setCollapsed(false); select({ kind: 'audio' }); }),
       ]);
       const labels: Record<string, string> = {
@@ -591,10 +578,10 @@ export async function startEditor(rt: LayoutRuntime) {
     } else if (group.length > 1) {
       side.append(groupPanel());
     } else {
-      const title = sel.kind === 'el' ? (sel.el.dataset.editLabel ?? sel.id) : { char: 'Character', work: 'Works', gallery: 'Gallery', price: 'Services & pricing', space: 'Space background', journey: locale() === 'vi' ? 'Hành trình' : 'Journey', shading: locale() === 'vi' ? 'Đồ họa hành tinh' : 'Planet shading', skills: 'Skills', channels: 'Channels', breakdown: locale() === 'vi' ? 'Quá trình' : 'Process slider', audio: locale() === 'vi' ? 'Nhạc nền' : 'Music', models: locale() === 'vi' ? 'Mô hình 3D' : '3D Models' }[sel.kind];
+      const title = sel.kind === 'el' ? (sel.el.dataset.editLabel ?? sel.id) : { char: 'Character', work: 'Works', gallery: 'Gallery', price: 'Services & pricing', journey: locale() === 'vi' ? 'Hành trình' : 'Journey', shading: locale() === 'vi' ? 'Đồ họa hành tinh' : 'Planet shading', skills: 'Skills', channels: 'Channels', breakdown: locale() === 'vi' ? 'Quá trình' : 'Process slider', audio: locale() === 'vi' ? 'Nhạc nền' : 'Music', models: locale() === 'vi' ? 'Mô hình 3D' : '3D Models' }[sel.kind];
       side.append(el('div', { class: 'ed-side__head' }, el('b', { text: title }), button('✕', () => select(null), 'ed-mini')));
-      side.append(sel.kind === 'shading' ? shadingPanel(ctx, locale() === 'vi', renderSide) : sel.kind === 'journey' ? journeyPanel(ctx, locale() === 'vi', renderSide) : sel.kind === 'models' ? modelsPanel(ctx) : sel.kind === 'audio' ? musicPanel() : sel.kind === 'gallery' ? galleryPanel(ctx, sel.index)
-        : sel.kind === 'el' ? textInspector(sel) : sel.kind === 'char' ? characterPanel(ctx) : sel.kind === 'work' ? worksPanel(ctx) : sel.kind === 'price' ? pricingPanel(ctx) : sel.kind === 'skills' ? skillsPanel(ctx) : sel.kind === 'channels' ? channelsPanel(ctx) : sel.kind === 'breakdown' ? breakdownPanel(ctx) : spacePanel(ctx));
+      side.append( sel.kind === 'models' ? modelsPanel(ctx) : sel.kind === 'audio' ? musicPanel() : sel.kind === 'gallery' ? galleryPanel(ctx, sel.index)
+        : sel.kind === 'el' ? textInspector(sel) : sel.kind === 'char' ? characterPanel(ctx) : sel.kind === 'work' ? worksPanel(ctx) : sel.kind === 'price' ? pricingPanel(ctx) : sel.kind === 'skills' ? skillsPanel(ctx) : sel.kind === 'channels' ? channelsPanel(ctx) : sel.kind === 'breakdown' ? breakdownPanel(ctx) : el('div'));
     }
     side.scrollTop = keep;
   }

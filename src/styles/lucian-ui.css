@@ -139,12 +139,6 @@ html[data-cosmic-motion="off"] { [data-hw-heading] .hw > span { animation: none;
 /* ═════════ Hold-to-warp starfield (#330) ═════════ */
 .warp-cv { position: fixed; inset: 0; z-index: 0; width: 100%; height: 100%; pointer-events: none; opacity: 0; mix-blend-mode: screen; }
 .warp-vignette { position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: 0; background: radial-gradient(ellipse 72% 72% at 50% 50%, transparent 42%, rgb(0 0 0 / 34%) 74%, rgb(0 0 0 / 68%) 100%); }
-.hero-cta .warp-btn { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; gap: 8px; transition: background-color .2s, transform .2s, border-color .2s, color .2s; }
-.hero-cta .warp-btn::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: currentColor; box-shadow: 0 0 0 0 rgb(77 171 247 / 0%); }
-.hero-cta .warp-btn.is-warp { background: rgb(77 171 247 / 32%); border-color: rgb(120 190 255 / 70%); color: #fff; transform: scale(.96); }
-.hero-cta .warp-btn.is-warp::before { background: #4DABF7; box-shadow: 0 0 14px 3px rgb(77 171 247 / 60%); }
-html.is-warping .hero-copy > :not(.hero-cta) { transition: translate .5s ease, opacity .5s ease; opacity: .55; }
-@media (max-width: 600px) { .hero-cta .warp-btn { flex: 1 1 100%; } }
 
 /* ═════════ Cursor-lit glowing card borders (#228) ═════════ */
 .glow-edge { position: absolute; inset: 0; z-index: 3; border-radius: inherit; padding: 1.5px; pointer-events: none; --gx: -500px; --gy: -500px; --go: 0;

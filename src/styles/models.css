@@ -14,7 +14,6 @@
 .vm-empty{margin:24px 0 0;max-width:52ch;color:var(--muted)}
 
 .vm-open body{overflow:hidden}
-.vm-open .cosmos,.vm-open .blackhole{visibility:hidden}
 .vm-modal{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:clamp(8px,2vw,28px)}
 .vm-modal[hidden]{display:none}
 .vm-backdrop{position:absolute;inset:0;background:rgb(4 4 7 / 82%);backdrop-filter:blur(8px)}
@@ -237,7 +236,7 @@ html[data-cosmic-motion="off"] { .vm-bones, .vm-bones-tab { transition: none; } 
 @media (max-width: 900px) { .vm-stage:has(.vm-bones-tab:not([hidden])) .vm-modes, .vm-stage:has(.vm-bones.is-open) .vm-modes { margin-left: 0; } .vm-bones-tab { top: 62px; } .vm-bones { top: 56px; } }
 
 /* ── smoothness: while the viewer is open nothing behind it should be painted or blurred ── */
-html.vm-open .site-header, html.vm-open .scene-rail, html.vm-open .page-dots, html.vm-open .chat__bubbles, html.vm-open .blackhole,
+html.vm-open .site-header, html.vm-open .scene-rail, html.vm-open .page-dots, html.vm-open .chat__bubbles,
 html.vm-open .character-stage, html.vm-open canvas:not(.vm-modal *, .uvv *) { visibility: hidden; }   /* the full-screen UV window sits outside the dialog */
 html.vm-open .vm-backdrop { backdrop-filter: none; background: rgb(5 5 8 / 94%); }
 html.vm-open .vm-modes, html.vm-open .vm-channel, html.vm-open .vm-tools button, html.vm-open .vm-pop, html.vm-open .vm-bones, html.vm-open .vm-bones-tab { backdrop-filter: none; }

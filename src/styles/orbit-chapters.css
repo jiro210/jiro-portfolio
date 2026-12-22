@@ -177,15 +177,6 @@ html[data-cosmic-motion="off"] { .portrait-rig__blink { animation: none; } }
   }
   .scene-hero .hero-copy { text-shadow: 0 2px 15px #080510, 0 0 30px #080510; }
 }
-.blackhole { position: fixed; }
-.blackhole.is-fallback {
-  --h: var(--horizon, 120px);
-  background:
-    radial-gradient(circle at 50% calc(var(--h) * -.23), transparent calc(var(--h) * .83),
-      #6531bf7a calc(var(--h) * .94), #e0b5ff calc(var(--h) * .98), #f9ebff var(--h),
-      #b163fba8 calc(var(--h) * 1.08), #6824bd60 calc(var(--h) * 1.27), transparent calc(var(--h) * 1.9)),
-    radial-gradient(ellipse 50% 7% at 50% 9%, #a75aea83, transparent 95%);
-}
 .cursor[data-gravity="pull"] svg,
 .cursor[data-gravity="caught"] svg,
 .cursor[data-gravity="ejected"] svg,
@@ -195,12 +186,6 @@ html[data-cosmic-motion="off"] { .portrait-rig__blink { animation: none; } }
 }
 .skill-card__top { display: flex; align-items: center; gap: 13px; }
 .skill-card__icon { display: block; flex: none; width: 40px; height: 40px; object-fit: contain; }
-@media (pointer: fine) {
-  html.planet-grab { cursor: grab; }
-  html.planet-drag { cursor: grabbing; }
-  html:is(.planet-grab,.planet-drag) .cursor { visibility: hidden; }
-  html.planet-drag { user-select: none; }
-}
 
 @media (max-height: 570px) {
   :is([data-orbit="gallery"], [data-orbit="work"]) .site-header { padding-bottom: 27px; }
@@ -316,7 +301,6 @@ html[data-cosmic-motion="off"] { .pv-title, .pv-title span { animation: none !im
 .button--primary, .hero-cta .button:first-child { border-color: var(--accent); }
 
 /* Quieter hole: less neon, same shape. */
-.blackhole { filter: saturate(.55) brightness(.92); }
 
 /* One butterfly only, far from text; none on phones. */
 .fly--1, .fly--2, .fly--3, .fly--5 { display: none; }
@@ -396,8 +380,8 @@ html[data-cosmic-motion="off"] { [data-stage-scroll], .character-stage__portrait
 #selected-work .section-heading, #selected-work .wc { transition: opacity .8s cubic-bezier(.2, .7, .2, 1), transform .8s cubic-bezier(.2, .7, .2, 1); }
 
 /* Opening a work: the black hole and the bar stay underneath the viewer and stop reacting */
-.blackhole, .nav-pill { transition: opacity .45s ease; }
-html.wc-open .blackhole, html.wc-open .nav-pill { opacity: 0; pointer-events: none; }
+.nav-pill { transition: opacity .45s ease; }
+html.wc-open .nav-pill { opacity: 0; pointer-events: none; }
 
 /* Home: "View 3D Models" sits right under the "A character waiting to be born?" title instead of a full screen below */
 #services.hire-teaser { min-height: 0; padding-bottom: 8px; }

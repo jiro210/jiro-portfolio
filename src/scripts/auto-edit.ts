@@ -42,7 +42,7 @@ export function tagAutoElements() {
   for (const [sel, id, name] of [
     ['.brand', 'site.brand', 'Logo'], ['.nav-pill', 'site.nav', 'Nav bar'], ['.nav-tools', 'site.tools', 'Effects · sound · language'], ['.lang', 'site.lang', 'Language'],
     ['.nav-social', 'site.social', 'Social icons'], ['.page-dots', 'site.dots', 'Page dots'], ['.chat__bubbles', 'site.chat', 'Chat button'],
-    ['.blackhole:not(.blackhole__particles)', 'site.hole', 'Black hole'], ['.scene-rail', 'site.rail', 'Section rail'],
+    ['.scene-rail', 'site.rail', 'Section rail'],
     ['.character-stage__coordinate', 'site.coord', 'Coordinate text'], ['.site-footer', 'site.footer', 'Footer'],
   ] as const) {
     const el = document.querySelector<HTMLElement>(sel); if (el) tag(el, id, name);

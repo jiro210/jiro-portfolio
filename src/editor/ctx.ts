@@ -11,6 +11,6 @@ export type Ctx = {
   scene(): string;
   seedWorks(): import('../lib/layout').WorkItem[];
   seedPricing(): import('../lib/layout').PriceItem[];
-  select(target: { kind: 'work' | 'gallery' | 'price' | 'space' | 'char' | 'skills' | 'channels' | 'breakdown'; index?: number }): void;
+  select(target: { kind: 'work' | 'gallery' | 'price' | 'char' | 'skills' | 'channels' | 'breakdown'; index?: number }): void;
   upload(file: File, folder: string, onProgress?: (fraction: number) => void): Promise<string>;
 };

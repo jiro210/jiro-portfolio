@@ -43,7 +43,6 @@ const serviceCopy: Record<string, { en: string; vi: string }> = {
       <div class="hero-cta" data-reveal data-reveal-delay="3">
         {hire.showreel.src && <button type="button" class="button button--bright hero-cta__main" data-showreel-open>{locale === 'vi' ? 'Xem Showreel' : 'Showreel'} <span class="arrow" aria-hidden="true">▶</span></button>}
         <a class={hire.showreel.src ? 'button' : 'button button--bright hero-cta__main'} href={href('/hire')}>{locale === 'vi' ? 'Về tôi' : 'About me'} <span class="arrow" aria-hidden="true">→</span></a>
-        <button type="button" class="button warp-btn" data-warp aria-pressed="false">{locale === 'vi' ? 'Giữ để bay' : 'Hold to warp'}</button>
       </div>
     </div>
 
@@ -103,7 +102,6 @@ const serviceCopy: Record<string, { en: string; vi: string }> = {
     import '../scripts/doc-open';
     import '../scripts/hero-reel';
     import '../scripts/hero-words';
-    import '../scripts/lucian-warp';
     import '../scripts/lucian-parallax';
     import '../scripts/float';
   </script>
