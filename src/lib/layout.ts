@@ -120,6 +120,7 @@ export type CharMotion = { mouse: boolean; scroll: boolean; breathe: boolean; st
 export type Geo = { elements: Record<string, ElOverride>; character: Record<string, Placement>; fade: Record<string, Fade> };
 export const emptyGeo = (): Geo => ({ elements: {}, character: {}, fade: {} });
 import { defaultJourney, normalizeJourney, type Journey } from './journey';
+import { DEFAULT_SHADING, normalizeShading, type Shading } from './shading';
 export type { Journey };
 export type IntroFrame = { x: number; y: number; z: number };   // where the video sits in the screen (percent) and how far it is zoomed
 export type IntroConfig = { enabled: boolean; loop: string; reveal: string; pc: IntroFrame; mobile: IntroFrame; logo: boolean; logoText: string; font: 'serif' | 'sans' | 'mono'; logoScale: number; meter: 'both' | 'number' | 'line' | 'none' };
@@ -135,6 +136,7 @@ export type Layout = {
   cosmos: { comets: CometCfg };
   audio: { src: string; volume: number };
   intro: IntroConfig;
+  shading: Shading;   // look of the planets: bloom, contrast, glow, detail
   journey: Journey;   // opening screen: a looping video while the site loads, then a reveal video that dissolves into the page
   galleryLayout: 'mosaic' | 'grid' | 'wide';
   galleryFrames: GalleryGeometry;
@@ -156,7 +158,7 @@ export const defaultFx = (): Fx => ({ enter: 'none', exit: 'none', edge: 40, sha
 export const emptyLayout = (): Layout => ({
   mobile: emptyGeo(), motion: { mouse: false, scroll: true, breathe: true, strength: 1, pageSpeed: 1 }, skills: { items: null }, channels: { items: null }, works: { items: null, collections: defaultCollections() }, pricing: { items: null }, cosmos: { comets: defaultComets() },
   elements: {}, character: {}, fade: {}, docs: { cv: '', portfolio: '' }, breakdown: { items: defaultBreakdown() }, audio: { src: '', volume: .28 }, intro: defaultIntro(),
-  journey: defaultJourney(), galleryLayout: 'mosaic',
+  shading: { ...DEFAULT_SHADING }, journey: defaultJourney(), galleryLayout: 'mosaic',
   galleryFrames: { desktop: {}, mobile: {} },
   hero2d: { rig: emptyPortraitRig(), media: {}, fx: {}, auto: {}, script: { ts: '', js: '' } },
 });
@@ -175,7 +177,7 @@ export function normalizeLayout(raw: any): Layout {
     works: { items: Array.isArray(l.works?.items) ? sortGalleryUploads(l.works.items) : null, collections: normalizeCollections(l.works?.collections) }, pricing: { items: Array.isArray(l.pricing?.items) ? l.pricing.items : null },
     cosmos: { comets: { ...defaultComets(), ...(l.cosmos?.comets ?? {}) } },
     intro: normalizeIntro(l.intro),
-    journey: normalizeJourney(l.journey),
+    shading: normalizeShading(l.shading), journey: normalizeJourney(l.journey),
     audio: { src: typeof l.audio?.src === 'string' ? l.audio.src : '', volume: Number.isFinite(l.audio?.volume) ? Math.min(1, Math.max(0, l.audio.volume)) : .28 },
     galleryLayout: l.galleryLayout === 'grid' || l.galleryLayout === 'wide' ? l.galleryLayout : 'mosaic',
     galleryFrames: { desktop: normalizeGalleryFrames(l.galleryFrames?.desktop), mobile: normalizeGalleryFrames(l.galleryFrames?.mobile) },

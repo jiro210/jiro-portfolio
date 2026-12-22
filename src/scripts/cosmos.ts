@@ -21,6 +21,7 @@ import { quality } from './quality';
 import { subscribe, idleFor } from './clock';
 import { warpLevel } from './warp-state';
 import { normalizeJourney } from '../lib/journey';
+import { DEFAULT_SHADING, normalizeShading } from '../lib/shading';
 
 export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void> {
   let reduced = isCosmicMotionReduced();
@@ -376,6 +377,10 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
   let journeySeen = false;
   const onJourney = (e: Event) => { solar.setJourney(normalizeJourney((e as CustomEvent).detail), !journeySeen); journeySeen = true; };
   addEventListener('portfolio:journey', onJourney);
+  const applyShading = (raw: unknown) => { const sh = normalizeShading(raw); solar.setShading(sh); post?.setShading(sh); };
+  const onShading = (e: Event) => applyShading((e as CustomEvent).detail);
+  try { const saved = localStorage.getItem('jiro-shading'); applyShading(saved ? JSON.parse(saved) : DEFAULT_SHADING); } catch { applyShading(DEFAULT_SHADING); }
+  addEventListener('portfolio:shading', onShading);
   const changeOrbit = () => solar.setScene(document.documentElement.dataset.orbit ?? 'hero');
   addEventListener('portfolio:chapter', changeOrbit);
   const stopPlanetDrag = fine && new URLSearchParams(location.search).get('edit') !== '1'
@@ -823,6 +828,7 @@ export async function mountCosmos(canvas: HTMLCanvasElement): Promise<() => void
     mwTexture.dispose();
     removeEventListener('portfolio:chapter', changeOrbit);
     removeEventListener('portfolio:journey', onJourney);
+    removeEventListener('portfolio:shading', onShading);
     stopPlanetDrag?.();
     lens?.dispose();
     post?.dispose();

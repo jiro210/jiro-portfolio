@@ -69,6 +69,7 @@ export type Solar = {
   hitPlanet: (x: number, y: number) => BodyId | null;
   turnPlanet: (id: BodyId, angle: number) => void;
   releasePlanet: (id: BodyId, velocity: number) => void;
+  setShading: (s: import('../lib/shading').Shading) => void;
 };
 
 export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: string; initial?: string }): Solar {
@@ -130,8 +131,10 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
   };
 
   // a film-like grade for every world: deeper shadows, richer colour, a little more bite in the mid-tones
-  const GRADE = 'vec3 GR(vec3 c){ c = pow(max(c, vec3(0.0)), vec3(1.16)) * 1.14; float l = dot(c, vec3(.3, .59, .11)); c = mix(vec3(l), c, 1.22); return mix(vec3(l * .9), c, 1.0); }\n';
-  const common = () => ({ uLight: { value: L }, uRot: { value: 0 }, uExposure: { value: 1 } });
+  const GRADE = 'uniform vec3 uGrade;\nvec3 GR(vec3 c){ c = pow(max(c, vec3(0.0)), vec3(uGrade.x)) * 1.14; float l = dot(c, vec3(.3, .59, .11)); return mix(vec3(l * .9), c, uGrade.y); }\n';
+  const gradeU = { value: new THREE.Vector3(1.16, 1.22, .075) };   // contrast, saturation, night-side glow (set from the admin)
+  const spillU = { value: .2 };
+  const common = () => ({ uLight: { value: L }, uRot: { value: 0 }, uExposure: { value: 1 }, uGrade: gradeU });
 
   /* ── Earth ── */
   const referenceReady = { value: 0 };
@@ -189,7 +192,7 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
         day += vec3(.015, .066, .142) * ocean;
         float cloud = smoothstep(.04, .89, texture2D(uClouds, uc).a);
         ${HD ? '' : 'float cshadow = texture2D(uClouds, uc + vec2(.0016, -.0022)).a; day *= 1.0 - cshadow * .16 * lit;'}
-        vec3 col = day * (.05 + diff * .87 + lit * .07);
+        vec3 col = day * (uGrade.z * .7 + diff * .87 + lit * .07);
         vec3 H = normalize(uLight + V);
         col += vec3(.63, .82, 1.0) * pow(max(dot(n, H), 0.0), 39.0) * ocean * .36 * lit;
         vec3 cc = mix(vec3(.44, .54, .70), vec3(.86, .94, 1.0), lit) * (.036 + diff * 1.05);
@@ -203,7 +206,7 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
   });
   const glowMat = (color: string, k: number) => new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.BackSide, blending: THREE.AdditiveBlending,
-    uniforms: { uColor: { value: new THREE.Color(color) }, uLight: { value: L }, uK: { value: k }, uExposure: { value: 1 } },
+    uniforms: { uGrade: gradeU, uColor: { value: new THREE.Color(color) }, uLight: { value: L }, uK: { value: k }, uExposure: { value: 1 } },
     vertexShader: 'varying vec3 vN; void main(){ vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: `${GRADE}uniform vec3 uColor; uniform vec3 uLight; uniform float uK; uniform float uExposure; varying vec3 vN;
       void main(){ float i = pow(max(0.0, 0.74 - dot(vN, vec3(0.0, 0.0, 1.0))), 3.0) * uK; float side = 0.35 + 0.65 * smoothstep(-0.5, 0.6, dot(normalize(vec3(vN.xy, 0.2)), uLight)); gl_FragColor = vec4(uColor * i * side, i * side * uExposure); }`,
@@ -262,7 +265,7 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
         float dust = smoothstep(.55, .85, fbm(spinY(p, uRot * .8 + uTime * .0006) * 3.2 + 9.0));
         c = mix(c, vec3(.82, .52, .34), dust * .22);
         float diff = pow(max(ndl, 0.0), .72);
-        vec3 col = c * (.075 + diff * 1.08);
+        vec3 col = c * (uGrade.z + diff * 1.08);
         float limb = pow(1.0 - max(n.z, 0.0), 3.2);
         col += vec3(.95, .62, .42) * limb * (.02 + .34 * smoothstep(-.25, .6, ndl));
         col = mix(col, col * vec3(.8, .86, 1.12), smoothstep(.2, .0, ndl) * .3);   // the blue sunset haze on the terminator
@@ -326,7 +329,7 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
         float t = -dot(p, uRingN) / (dot(uLight, uRingN) + sign(dot(uLight, uRingN)) * .0001);
         float shade = t > 0.0 ? ringDensity(p + uLight * t) : 0.0;
         float lit = light * (1.0 - shade * .8);
-        vec3 col = c * (.075 + lit * 1.06);
+        vec3 col = c * (uGrade.z + lit * 1.06);
         float limb = max(n.z, 0.0);
         col *= .6 + .4 * pow(limb, .4);
         col += vec3(1.0, .88, .62) * pow(1.0 - limb, 3.0) * .1 * light;
@@ -377,7 +380,7 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
         c *= .93 + .12 * sin(lat * 14.0 + fbm(q * 2.4) * 3.0) + .08 * fbm(vec3(q.x * 4.0, q.y * 26.0, q.z * 4.0 + uTime * .002));
         c = mix(c, vec3(.68, .92, .9), smoothstep(.55, 1.0, lat) * .35);                  // brighter haze over the pole facing the sun
         float light = smoothstep(-.14, .92, ndl);
-        vec3 col = c * (.075 + light * 1.08);
+        vec3 col = c * (uGrade.z + light * 1.08);
         float limb = max(n.z, 0.0);
         col *= .72 + .28 * pow(limb, .5);
         col += vec3(.45, .85, .9) * pow(1.0 - limb, 2.6) * .22 * light;
@@ -410,7 +413,7 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
         c *= 1.0 - .38 * smoothstep(.11, .0, length(d * vec2(1.0, 1.6)));
         c = mix(c, vec3(dot(c, vec3(.3, .5, .2))) * vec3(.62, .85, 1.5), .35);
         float light = smoothstep(-.14, .92, ndl);
-        vec3 col = c * (.075 + light * 1.08);
+        vec3 col = c * (uGrade.z + light * 1.08);
         float limb = max(n.z, 0.0);
         col *= .62 + .38 * pow(limb, .5);
         col += vec3(.2, .4, 1.0) * pow(1.0 - limb, 2.6) * .3 * light;
@@ -441,16 +444,16 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
   const spill = (color: string, k: number) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(7, 7), new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-      uniforms: { uColor: { value: new THREE.Color(color) }, uExposure: { value: 1 }, uK: { value: k } },
+      uniforms: { uGrade: gradeU, uColor: { value: new THREE.Color(color) }, uExposure: { value: 1 }, uK: { value: k }, uSpill: spillU },
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: 'uniform vec3 uColor; uniform float uExposure, uK; varying vec2 vUv; void main(){ float r = length(vUv - .5) * 2.0; float a = pow(max(0.0, 1.0 - r), 2.4) * .2 * uK * uExposure; gl_FragColor = vec4(uColor * a, a); }',
+      fragmentShader: 'uniform vec3 uColor; uniform float uExposure, uK, uSpill; varying vec2 vUv; void main(){ float r = length(vUv - .5) * 2.0; float a = pow(max(0.0, 1.0 - r), 2.4) * uSpill * uK * uExposure; gl_FragColor = vec4(uColor * a, a); }',
     }));
     m.position.z = -1.5;
     return m;
   };
   const coronaMat = (S: number) => new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.BackSide, blending: THREE.AdditiveBlending,
-    uniforms: { uExposure: { value: 1 }, uTime },
+    uniforms: { uGrade: gradeU, uExposure: { value: 1 }, uTime },
     vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: /* glsl */ `${GRADE}
       uniform float uExposure, uTime; varying vec3 vP; ${NOISE}
@@ -505,7 +508,7 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
         c = mix(vec3(g), c, .55) * vec3(1.08, .9, .74);
         c *= .86 + .3 * fbm(vec3(uv * 26.0, 1.0)) + .1 * fbm(vec3(uv * 90.0, 6.0));
         float diff = pow(max(ndl, 0.0), .8);
-        vec3 col = c * (.07 + diff * 1.1);
+        vec3 col = c * (uGrade.z + diff * 1.1);
         float limb = pow(1.0 - max(n.z, 0.0), 3.2);
         col += vec3(.45, .6, 1.0) * limb * .26 * smoothstep(-.2, .5, ndl);
         gl_FragColor = vec4(GR(col) * uExposure, 1.0);
@@ -562,6 +565,7 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
   let focus = sceneBody(sceneName);
   const one = (body: BodyName) => Object.fromEntries(WORLDS.map((p) => [p, p === body ? 1 : 0])) as Record<BodyName, number>;
   let w0 = one(focus), w1 = w0, wNow = w0;
+  let exposureGain = 1;
   let hops = 1;
   const flyTo = (body: BodyName, announce = true) => {
     if (body === focus) return;
@@ -649,7 +653,7 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
       const fw = id === 'moon' ? w.earth : w[id];
       // during a jump the worlds in between smear into the streaks; the destination comes back as it lands
       const dim = 1 - .8 * warp * (1 - fw);
-      const exposure = (id === 'sun' ? THREE.MathUtils.lerp(.7, .92, fw) : THREE.MathUtils.lerp(.62, 1.06, fw)) * dim;
+      const exposure = (id === 'sun' ? THREE.MathUtils.lerp(.7, .92, fw) : THREE.MathUtils.lerp(.62, 1.06, fw)) * dim * exposureGain;
       for (const mesh of b.group.children as T.Mesh<T.BufferGeometry, T.ShaderMaterial>[]) mesh.material.uniforms.uExposure.value = exposure;
       b.group.position.set(s.x, s.y, 0);
       b.group.scale.setScalar(Math.max(.0001, s.radius));
@@ -678,6 +682,7 @@ export function createSolar(THREE: typeof T, opts: { weak: boolean; basePath?: s
   setTimeout(() => bodyIds.forEach((id, i) => idle(() => setTimeout(() => ensure(id), i * 900))), 6000);
   return {
     render, update, resize, setScene, setJourney,
+    setShading(sh) { gradeU.value.set(sh.contrast, sh.saturation, sh.selfGlow); spillU.value = sh.spill; exposureGain = sh.exposure / 1.05; },
     hitPlanet(x, y) {
       const id = focus as BodyId;
       const b = bodies[id], s = place.get(id);
