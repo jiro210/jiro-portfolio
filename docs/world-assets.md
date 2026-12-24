@@ -50,7 +50,7 @@ Nếu nhân vật quay sai hướng, đổi `character.faceOffset` (đơn vị r
 
 ## Xuất từ Blender
 `File → Export → glTF 2.0 (.glb)`: bật **Apply Modifiers**, **Lights** (Punctual), **Animation** (nhân vật), nén **Draco** hoặc dùng meshopt cho nhẹ. Texture nên ≤ 2048 px.
-Dung lượng gợi ý: phòng ≤ 15 MB, nhân vật ≤ 8 MB.
+Dung lượng gợi ý: hành lang ≤ 15 MB, nhân vật ≤ 8 MB.
 
 ## Điều khiển
 `W` đi tới (về phía xa), `S` lùi, `A` `D` nhích ngang, `Shift` chạy (cũng dùng được phím mũi tên). Click vào điểm sáng hoặc nhấn `E` khi đứng gần để tương tác, nhân vật tự đi tới điểm đó.
