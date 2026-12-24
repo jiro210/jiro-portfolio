@@ -1,0 +1,1 @@
+Put room.glb, character.glb and (optionally) intro.mp4 here. See docs/world-assets.md
