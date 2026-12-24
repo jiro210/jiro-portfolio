@@ -1,5 +1,5 @@
 ---
-// Workspace for the interactive 3D room. Put room.glb and character.glb in public/world/ (see docs/world-assets.md).
+// Workspace for the interactive 3D hall. Put corridor.glb and character.glb in public/world/ (see docs/world-assets.md).
 ---
 <!doctype html>
 <html lang="vi">
@@ -16,7 +16,15 @@
       .w-fade { position: absolute; inset: 0; background: #000; opacity: 1; pointer-events: none; transition: opacity 1.1s ease; }
       .w-fade.is-on { opacity: 1; transition-duration: .55s; }
       .w-fade:not(.is-on) { opacity: 0; }
-      .w-loading { position: absolute; inset: 0; display: grid; place-items: center; background: #05050a; color: #8c8a99; font: 12px/1 ui-monospace, monospace; letter-spacing: .25em; transition: opacity .8s ease; }
+      .w-loading { position: absolute; inset: 0; z-index: 8; display: grid; place-content: center; justify-items: center; gap: 22px; background: radial-gradient(ellipse at 50% 60%, #14101f 0%, #05050a 70%); color: #e9e6f5; transition: opacity .9s ease; }
+      .w-loading.is-gone { opacity: 0; pointer-events: none; }
+      .w-load__logo { font: 400 clamp(34px, 8vw, 84px)/1 'Instrument Serif', Georgia, serif; letter-spacing: .32em; padding-left: .32em; text-shadow: 0 0 40px rgb(150 120 255 / 45%); }
+      .w-load__tag { font-size: 13px; letter-spacing: .3em; text-transform: uppercase; opacity: .65; }
+      .w-load__count { font: 400 clamp(44px, 9vw, 110px)/1 'Instrument Serif', Georgia, serif; font-variant-numeric: tabular-nums; }
+      .w-load__count::after { content: '%'; font-size: .24em; margin-left: .12em; opacity: .7; }
+      .w-load__bar { display: block; width: min(46vw, 460px); height: 2px; background: rgb(255 255 255 / 16%); border-radius: 2px; }
+      .w-load__bar b { display: block; height: 100%; border-radius: 2px; background: linear-gradient(90deg, #7c6cff, #ffd7a8); transform-origin: left; transform: scaleX(0); box-shadow: 0 0 14px rgb(160 130 255 / 70%); }
+      .w-load__note { font: 13px/1 ui-monospace, monospace; letter-spacing: .12em; color: #8c8a99; }
       .w-loading.is-gone { opacity: 0; pointer-events: none; }
       .w-hint { position: absolute; left: 50%; bottom: 28px; translate: -50% 0; display: flex; gap: 18px; padding: 10px 18px; border-radius: 999px; background: rgb(12 12 18 / 62%); border: 1px solid rgb(255 255 255 / 10%); backdrop-filter: blur(10px); font-size: 13px; color: #cfcde0; opacity: 0; transition: opacity .6s; pointer-events: none; white-space: nowrap; }
       .w-hint.is-on { opacity: 1; }
@@ -24,7 +32,7 @@
       .w-tags { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
       .w-tag { position: absolute; left: 0; top: 0; opacity: 0; padding: 6px 12px; border-radius: 999px; border: 1px solid rgb(255 210 150 / 45%); background: rgb(18 14 10 / 72%); color: #ffe7c7; font: 13px/1 inherit; cursor: pointer; transition: opacity .3s, background-color .2s, border-color .2s; white-space: nowrap; }
       .w-tag.is-hot { background: rgb(255 196 120 / 24%); border-color: rgb(255 226 190 / 85%); }
-      .w-skip { position: absolute; z-index: 6; top: 18px; left: 50%; translate: -50% 0; padding: 9px 18px; border-radius: 999px; border: 1px solid rgb(255 255 255 / 24%); background: rgb(12 12 18 / 58%); backdrop-filter: blur(10px); color: #e6e3f2; text-decoration: none; font: 13px/1 inherit; letter-spacing: .02em; transition: background-color .2s, border-color .2s; }
+      .w-skip { position: absolute; z-index: 9; top: 18px; left: 50%; translate: -50% 0; padding: 9px 18px; border-radius: 999px; border: 1px solid rgb(255 255 255 / 24%); background: rgb(12 12 18 / 58%); backdrop-filter: blur(10px); color: #e6e3f2; text-decoration: none; font: 13px/1 inherit; letter-spacing: .02em; transition: background-color .2s, border-color .2s; }
       .w-skip:hover { background: rgb(255 255 255 / 14%); border-color: rgb(255 255 255 / 50%); }
       .w-view { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; background: rgb(0 0 0 / 78%); backdrop-filter: blur(6px); opacity: 0; transition: opacity .3s; cursor: zoom-out; }
       .w-view.is-on { opacity: 1; }
@@ -44,17 +52,17 @@
     <main class="world" data-world>
       <div class="w-vignette"></div>
       <div class="w-tags" data-w-tags></div>
-      <div class="w-hint" data-w-hint><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> di chuyển · move</span><span><kbd>Shift</kbd> chạy · run</span><span>Click / <kbd>E</kbd> tương tác · interact</span></div>
+      <div class="w-hint" data-w-hint></div>
       <a class="w-skip" href="/" data-w-skip>Vào web chính · Skip ›</a>
       <div class="w-view" data-w-view hidden><figure><img alt="" /><figcaption><h2></h2><p></p></figcaption></figure><span class="w-view__x">✕</span></div>
       <div class="w-toast" data-w-toast></div>
       <div class="w-fade is-on" data-w-fade></div>
-      <div class="w-loading" data-w-loading>LOADING</div>
+      <div class="w-loading" data-w-loading><div class="w-load__logo">JIRO</div><div class="w-load__tag">He hears colors</div><div class="w-load__count" data-w-count>0</div><i class="w-load__bar"><b data-w-bar></b></i><div class="w-load__note" data-w-note>LOADING WORLD</div></div>
     </main>
     <script>
       import { startWorld } from '../world/world';
       const host = document.querySelector<HTMLElement>('[data-world]')!;
-      startWorld(host).then((w) => { (window as unknown as { __world: typeof w }).__world = w; }).catch((e) => { console.error(e); host.querySelector('[data-w-loading]')!.textContent = 'WebGL error'; });
+      startWorld(host).then((w) => { (window as unknown as { __world: typeof w }).__world = w; }).catch((e) => { console.error(e); host.querySelector('[data-w-loading]')!.textContent = 'WebGL error · bấm Skip để vào web'; });
     </script>
   </body>
 </html>

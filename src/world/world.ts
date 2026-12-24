@@ -8,10 +8,9 @@ import { quality } from '../scripts/quality';
 import { WORLD, type HotspotId } from './config';
 import { loadCharacter, placeholderCharacter, type Rig } from './character';
 import { loadRoom } from './room';
-import { placeholderRoom, placeholderCorridor, type Item, type SceneData } from './placeholder';
+import { placeholderCorridor, type Item, type SceneData } from './placeholder';
 
 type Spot = Item & { marker: THREE.Sprite; hit: THREE.Mesh; tag: HTMLElement; glow: number };
-type SceneId = 'corridor' | 'room';
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const damp = (a: number, b: number, k: number, dt: number) => a + (b - a) * (1 - Math.exp(-k * dt));
@@ -29,13 +28,30 @@ function markerTexture() {
 
 export async function startWorld(host: HTMLElement) {
   const q = quality();
-  const vi = document.documentElement.lang === 'vi' || new URLSearchParams(location.search).get('lang') === 'vi';
-  const nav = new URLSearchParams(location.search).get('nav') !== '0';
+  const qs = new URLSearchParams(location.search);
+  const vi = qs.get('lang') ? qs.get('lang') === 'vi' : document.documentElement.lang === 'vi';
+  const nav = qs.get('nav') !== '0';
+  const localize = (h: string) => (vi && !h.startsWith('/vi') ? `/vi${h === '/' ? '/' : h}` : h);
+  const homeHref = localize(WORLD.skipHref);
   const $ = <T extends HTMLElement>(s: string) => host.querySelector<T>(s)!;
   const hint = $('[data-w-hint]'), fade = $('[data-w-fade]'), skipBtn = $<HTMLAnchorElement>('[data-w-skip]'), loading = $('[data-w-loading]'), tags = $('[data-w-tags]'), toast = $('[data-w-toast]');
   const viewer = $('[data-w-view]'), viewImg = viewer.querySelector('img')!, viewTitle = viewer.querySelector('h2')!, viewText = viewer.querySelector('p')!;
-  skipBtn.href = WORLD.skipHref;
+  skipBtn.href = homeHref;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // ───────── the second loading screen: the real work (renderer, character, hall, first compile) fills the counter
+  const loadCount = host.querySelector<HTMLElement>('[data-w-count]'), loadBar = host.querySelector<HTMLElement>('[data-w-bar]');
+  const bornAt = performance.now(); let loadGoal = 4, loadShown = 0, loadReady: () => void = () => {};
+  const loadDone = new Promise<void>((r) => { loadReady = r; });
+  const setGoal = (v: number) => { loadGoal = Math.max(loadGoal, v); };
+  const loadTick = () => {
+    const cap = Math.min(loadGoal, (performance.now() - bornAt) / 2200 * 100);   // never faster than 2.2 s: the screen is seen
+    loadShown += Math.max(0.25, (cap - loadShown) * 0.1); if (loadShown > cap) loadShown = cap;
+    if (loadCount) loadCount.textContent = String(Math.round(loadShown)); if (loadBar) loadBar.style.transform = `scaleX(${loadShown / 100})`;
+    if (loadShown >= 99.5) { if (loadCount) loadCount.textContent = '100'; if (loadBar) loadBar.style.transform = 'scaleX(1)'; loadReady(); return; }
+    requestAnimationFrame(loadTick);
+  };
+  requestAnimationFrame(loadTick);
 
   // ───────── renderer, scene, camera
   const renderer = new THREE.WebGLRenderer({ antialias: q.model.antialias, powerPreference: 'high-performance' });
@@ -47,7 +63,7 @@ export async function startWorld(host: HTMLElement) {
   renderer.domElement.className = 'w-canvas';
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x05050a);
-  scene.fog = new THREE.FogExp2(0x05050a, 0.028);
+  scene.fog = new THREE.FogExp2(0x05050a, 0.022);
   const pmrem = new THREE.PMREMGenerator(renderer);
   const envTex = studioEnvironment();
   scene.environment = pmrem.fromEquirectangular(envTex).texture; envTex.dispose();
@@ -66,43 +82,37 @@ export async function startWorld(host: HTMLElement) {
   let lampOn = 0;           // 0..1 how bright the bulb is
   const applyLight = () => {
     hemi.intensity = 0.5 * level; key.intensity = 1.7 * level; rim.intensity = 1.1 * level; scene.environmentIntensity = 0.45 * level;
-    lampLight.intensity = WORLD.light.lampIntensity * lampOn * (sceneId === 'corridor' ? 1.25 : 1);
+    lampLight.intensity = WORLD.light.lampIntensity * lampOn * 1.25;
   };
 
   // ───────── the character, and the two scenes (your own files if they exist, otherwise the stand-ins)
   const lang: 'vi' | 'en' = vi ? 'vi' : 'en';
+  setGoal(14);
   const rig: Rig = (await loadCharacter()) ?? placeholderCharacter();
+  setGoal(52);
   scene.add(rig.root);
   const tex = markerTexture();
-  const cache: Partial<Record<SceneId, SceneData>> = {};
-  const getScene = async (id: SceneId) => (cache[id] ??= id === 'corridor' ? ((await loadRoom(WORLD.corridor.src, lang)) ?? placeholderCorridor(lang)) : ((await loadRoom(WORLD.room.src, lang)) ?? placeholderRoom()));
-  let room!: SceneData, sceneId: SceneId = 'corridor', spots: Spot[] = [], bulbMat: THREE.MeshStandardMaterial | undefined, levelGoal = 0.2;
+  let room!: SceneData, spots: Spot[] = [], bulbMat: THREE.MeshStandardMaterial | undefined, levelGoal = 0.3;
   const pos = rig.root.position;
   let holding = false;
 
-  const itemsOf = (d: SceneData): Item[] => d.items ?? [...d.hotspots].flatMap(([id, p]) => {
-    const def = (WORLD.hotspots as Record<string, (typeof WORLD.hotspots)[HotspotId]>)[id];
-    return def ? [{ id, kind: 'nav' as const, pos: p, stand: d.stands.get(id)!, label: vi ? def.label.vi : def.label.en, href: def.href }] : [];
-  });
-  async function mount(id: SceneId, at?: THREE.Vector3) {
-    if (room) { scene.remove(room.group); for (const sp of spots) { scene.remove(sp.marker, sp.hit); sp.tag.remove(); } spots = []; }
-    sceneId = id; room = await getScene(id); scene.add(room.group);
-    if (holding) room.lamp.visible = false;
+  async function mount() {
+    room = (await loadRoom(WORLD.corridor.src, lang)) ?? placeholderCorridor(lang);
+    scene.add(room.group);
     bulbMat = room.bulb?.material as THREE.MeshStandardMaterial | undefined;
-    if (bulbMat && 'emissive' in bulbMat && !holding) { bulbMat.emissive = new THREE.Color(WORLD.light.lampColor); bulbMat.emissiveIntensity = lampOn * 3.2; }
-    pos.copy(at ?? room.spawn); pos.y = 0;
-    for (const it of itemsOf(room)) {
+    if (bulbMat && 'emissive' in bulbMat) { bulbMat.emissive = new THREE.Color(WORLD.light.lampColor); bulbMat.emissiveIntensity = 0; }
+    pos.copy(room.spawn); pos.y = 0;
+    for (const it of room.items ?? []) {
       const marker = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, opacity: 0 }));
       marker.position.copy(it.pos); marker.scale.setScalar(0.5); marker.renderOrder = 10;
       const hit = new THREE.Mesh(new THREE.SphereGeometry(it.kind === 'paint' ? 0.8 : 0.55, 10, 8), new THREE.MeshBasicMaterial({ visible: false })); hit.position.copy(it.pos);
       const tag = document.createElement('button'); tag.type = 'button'; tag.className = 'w-tag'; tag.textContent = it.label; tags.append(tag);
       scene.add(marker, hit); spots.push({ ...it, marker, hit, tag, glow: 0 });
     }
-    hint.innerHTML = id === 'corridor'
-      ? (vi ? '<span><kbd>A</kbd><kbd>D</kbd> đi dọc hành lang</span><span>Click tranh để xem</span><span>Đi tới cuối để mở cửa</span>' : '<span><kbd>A</kbd><kbd>D</kbd> walk the hall</span><span>Click a painting to view it</span><span>Reach the end to open the door</span>')
-      : (vi ? '<span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> di chuyển</span><span><kbd>Shift</kbd> chạy</span><span>Click / <kbd>E</kbd> tương tác</span>' : '<span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move</span><span><kbd>Shift</kbd> run</span><span>Click / <kbd>E</kbd> interact</span>');
+    hint.innerHTML = vi
+      ? '<span><kbd>W</kbd> đi tới · <kbd>S</kbd> lùi · <kbd>A</kbd><kbd>D</kbd> nhích ngang</span><span><kbd>Shift</kbd> chạy</span><span>Tranh, điện thoại, cửa: bấm nếu muốn</span>'
+      : '<span><kbd>W</kbd> walk ahead · <kbd>S</kbd> back · <kbd>A</kbd><kbd>D</kbd> sidestep</span><span><kbd>Shift</kbd> run</span><span>Paintings, phone, door: click if you like</span>';
   }
-  const lightMul = () => (sceneId === 'corridor' ? 0.6 : 1);
 
   // ───────── post: a little bloom on Full quality
   let composer: EffectComposer | null = null, bloom: UnrealBloomPass | null = null;
@@ -142,7 +152,7 @@ export async function startWorld(host: HTMLElement) {
   tags.addEventListener('click', (e) => { const t = (e.target as HTMLElement).closest('.w-tag'); const s = spots.find((x) => x.tag === t); if (s && controllable()) activate(s); });
 
   // ───────── state
-  let yaw = 0, speed = 0, locked = true, target: THREE.Vector3 | null = null, arrive: (() => void) | null = null;
+  let yaw = Math.PI, faceGoal: number | null = null, speed = 0, locked = true, target: THREE.Vector3 | null = null, arrive: (() => void) | null = null;
   const timers: { t: number; r: () => void }[] = [];
   const sleep = (s: number) => new Promise<void>((r) => timers.push({ t: s, r }));
   const controllable = () => !locked && !target;
@@ -176,21 +186,22 @@ export async function startWorld(host: HTMLElement) {
     if (locked) return; locked = true; hint.classList.remove('is-on');
     if (floorDist(pos, s.stand) > 0.5) await walkTo(s.stand);
     if (s.kind === 'paint') {
-      yaw = Math.PI; viewTitle.textContent = s.label; viewText.textContent = s.caption ?? ''; viewImg.src = s.image ?? '';
+      yaw = s.face ?? yaw; viewTitle.textContent = s.label; viewText.textContent = s.caption ?? ''; viewImg.src = s.image ?? '';
       viewer.hidden = false; requestAnimationFrame(() => viewer.classList.add('is-on')); viewing = true; return;
     }
     face(s.pos); rig.play('interact'); await sleep(0.8);
     if (s.kind === 'door') {
       await doorOpen(1, 1.3); await sleep(0.3);
-      ghost = true; yaw = Math.PI; await walkTo(new THREE.Vector3(s.stand.x, 0, -1.55));
+      ghost = true; yaw = Math.PI; await walkTo(new THREE.Vector3(s.stand.x, 0, s.pos.z - 1.4));
       fade.classList.add('is-on'); await sleep(0.7); ghost = false;
-      try { sessionStorage.setItem('jiro-world-stage', 'room'); } catch { /* optional */ }
-      await mount('room'); levelGoal = 1; yaw = 0; camX = pos.x; camDist = WORLD.camera.room.distance; camLookX = pos.x;
-      fade.classList.remove('is-on'); locked = false; hint.classList.add('is-on'); return;
+      try { sessionStorage.setItem('jiro-world-seen', '1'); } catch { /* optional */ }
+      if (nav) { location.assign(homeHref); return; }
+      toast.textContent = `→ ${homeHref}  (nav=0)`; toast.classList.add('is-on'); await sleep(1.6); toast.classList.remove('is-on');
+      await doorOpen(0, 0.1); pos.copy(s.stand); fade.classList.remove('is-on'); locked = false; hint.classList.add('is-on'); return;
     }
     fade.classList.add('is-on'); await sleep(0.55);
-    if (nav) location.assign(s.href!);
-    else { toast.textContent = `→ ${s.href}  (nav=0)`; toast.classList.add('is-on'); fade.classList.remove('is-on'); await sleep(1.6); toast.classList.remove('is-on'); locked = false; hint.classList.add('is-on'); }
+    if (nav) location.assign(localize(s.href!));
+    else { toast.textContent = `→ ${localize(s.href!)}  (nav=0)`; toast.classList.add('is-on'); fade.classList.remove('is-on'); await sleep(1.6); toast.classList.remove('is-on'); locked = false; hint.classList.add('is-on'); }
   }
 
   // ───────── the intro: a dark hall, the bulb lights, the character walks to it and takes the lamp
@@ -204,24 +215,24 @@ export async function startWorld(host: HTMLElement) {
   let intro = 0;   // bumped when finished so the script stops
   async function runIntro() {
     const id = ++intro, alive = () => id === intro;
-    fade.classList.remove('is-on'); loading.classList.add('is-gone');
+    fade.classList.remove('is-on');
     await sleep(1.0); if (!alive()) return;
     for (const [on, wait] of [[1, 0.09], [0, 0.12], [1, 0.07], [0.3, 0.1], [1, 0.0]] as const) { lampOn = on; if (bulbMat) bulbMat.emissiveIntensity = 3.2 * on; await sleep(wait); if (!alive()) return; }
     await sleep(0.6); if (!alive()) return;
-    levelGoal = 0.2;
-    const lp = lampWorld(); await walkTo(new THREE.Vector3(lp.x - 0.15, 0, lp.z + 0.75)); if (!alive()) return;
+    const lp = lampWorld(), lamp = new THREE.Vector3(lp.x, 0, lp.z);
+    await walkTo(new THREE.Vector3(lamp.x + 0.95, 0, lamp.z)); if (!alive()) return;
     face(lp); camPush = 1; rig.play('interact'); await sleep(0.55); if (!alive()) return;
     takeLamp(); await sleep(0.9); if (!alive()) return;
     camPush = 0; finishIntro();
   }
   function finishIntro() {
-    intro++; lampOn = 1; levelGoal = sceneId === 'room' ? 1 : 0.2; takeLamp(); target = null; arrive = null; camPush = 0; locked = false;
+    intro++; lampOn = 1; levelGoal = 0.3; takeLamp(); target = null; arrive = null; camPush = 0; locked = false; faceGoal = Math.PI;
     try { sessionStorage.setItem('jiro-world-seen', '1'); } catch { /* optional */ }
     hint.classList.add('is-on');
   }
 
   // ───────── frame loop
-  const clock = new THREE.Clock(); let camX = 0, camDist = 3, camLookX = 0, camSway = 0; const camLook = new THREE.Vector3();
+  const clock = new THREE.Clock(); let camX = 0, camZ = 0, camDist = 3, camLookZ = 0, camSway = 0; const camLook = new THREE.Vector3();
   let raf = 0, hidden = false;
   let stuck = 0, lastD = 0;
   const frame = () => {
@@ -246,26 +257,29 @@ export async function startWorld(host: HTMLElement) {
     } else if (!locked && (ix || iz)) { const l = Math.hypot(ix, iz); ix /= l; iz /= l; want = run ? WORLD.move.run : WORLD.move.walk; }
     if (rig.busy()) want = 0;
     speed = damp(speed, want, 10, dt);
+    if (want > 0) faceGoal = null;
+    if (faceGoal !== null) { yaw += angleDiff(yaw, faceGoal) * (1 - Math.exp(-7 * dt)); if (Math.abs(angleDiff(yaw, faceGoal)) < 0.02) faceGoal = null; }
     if (want > 0 && (ix || iz)) { const ty = Math.atan2(ix, iz); yaw += angleDiff(yaw, ty) * (1 - Math.exp(-WORLD.move.turn * dt)); }
     if (speed > 0.02) move(ix * speed * dt, iz * speed * dt);
     rig.root.position.y = 0; rig.root.rotation.y = yaw;
     rig.play(speed > 0.15 ? (speed > WORLD.move.walk * 1.4 ? 'run' : 'walk') : 'idle');
     rig.update(dt, speed);
 
+    key.position.set(pos.x - 3, 5, pos.z + 5); key.target.position.set(pos.x, 0, pos.z); rim.position.set(pos.x + 4, 3, pos.z - 5);
     // the lamp light follows the lamp
     const lp = lampWorld(); lampLight.position.set(lp.x, lp.y + (holding ? 0.35 : 0.42), lp.z);
 
     // camera: eye level, third person, follows sideways, drifts with the mouse, breathes with movement
-    const C = { ...WORLD.camera, ...WORLD.camera[sceneId] }, nearSpot = nearest();
+    const C = { ...WORLD.camera, ...WORLD.camera.corridor }, nearSpot = nearest();
     if (Math.abs(camera.fov - C.fov) > 0.01) { camera.fov = damp(camera.fov, C.fov, 2, dt); camera.updateProjectionMatrix(); }
-    camX = damp(camX, pos.x * C.follow, C.damping, dt);
-    camX = clamp(camX, room.bounds.min.x + C.margin, room.bounds.max.x - C.margin);
-    const wantDist = C.distance + (speed > 0.15 ? C.zoomMoving * Math.min(1, speed / WORLD.move.run * 1.6) : 0) - (nearSpot && !locked ? C.zoomNear : 0) - camPush * 0.8;
+    const wantDist = C.distance + (speed > 0.15 ? C.zoomMoving * Math.min(1, speed / WORLD.move.run * 1.6) : 0) - (nearSpot && !locked ? C.zoomNear : 0) - camPush * 0.9;
+    camX = clamp(damp(camX, pos.x * C.follow, C.damping, dt), room.bounds.min.x * 0.6, room.bounds.max.x * 0.6);
+    camZ = damp(camZ, pos.z, C.damping, dt);
     camDist = damp(camDist, wantDist, 2.2, dt);
     camSway = damp(camSway, ptr.x * C.sway, 2, dt);
-    camLookX = damp(camLookX, pos.x + Math.sin(yaw) * C.lookAhead * Math.min(1, speed), 2.4, dt);
-    camera.position.set(camX + camSway, C.eye + ptr.y * -0.04, pos.z * 0.5 + camDist);
-    camLook.set(camLookX * 0.7 + camX * 0.3, C.eye - 0.2 - camPush * 0.1, pos.z * 0.5);
+    camLookZ = damp(camLookZ, pos.z - C.lookAhead * (0.45 + 0.55 * Math.min(1, speed)), 2.4, dt);
+    camera.position.set(camX + camSway, C.eye + ptr.y * -0.04, Math.min(camZ + camDist, room.bounds.max.z + C.margin));
+    camLook.set(camX * 0.5 + pos.x * 0.5, C.eye - 0.25 - camPush * 0.12, camLookZ);
     camera.lookAt(camLook);
 
     // spots: glow near, highlight under the pointer, labels follow
@@ -290,28 +304,26 @@ export async function startWorld(host: HTMLElement) {
   document.addEventListener('visibilitychange', vis);
   frame();
 
-  // start: optional intro video, then the story (corridor, door, room). Coming back in the same visit lands in the room.
-  let stage = ''; try { stage = sessionStorage.getItem('jiro-world-stage') ?? ''; } catch { /* optional */ }
-  const forceIntro = new URLSearchParams(location.search).has('intro');
+  // start: load the hall, then the story: dark hall, the bulb, the lamp, free walking. Coming back in the same visit skips the cinematic.
+  let seen = false; try { seen = sessionStorage.getItem('jiro-world-seen') === '1'; } catch { /* optional */ }
+  const forceIntro = qs.has('intro') || qs.get('from') === 'intro';
   const begin = async () => {
-    if (!forceIntro && (stage === 'room' || reduced)) {
-      await mount('room'); takeLamp(); levelGoal = 1; level = 1; lampOn = 1; applyLight(); camX = pos.x; camLookX = pos.x; camDist = WORLD.camera.room.distance;
-      loading.classList.add('is-gone'); fade.classList.remove('is-on'); finishIntro(); return;
-    }
-    await mount('corridor'); camX = pos.x; camLookX = pos.x; camDist = WORLD.camera.corridor.distance; void runIntro();
+    setGoal(60); await mount(); setGoal(86);
+    camX = 0; camZ = pos.z; camLookZ = pos.z; camDist = WORLD.camera.distance + 0.4; faceGoal = null; yaw = Math.PI;
+    try { renderer.compile(scene, camera); } catch { /* optional */ }
+    setGoal(100); await loadDone;
+    loading.classList.add('is-gone');
+    if (!forceIntro && (seen || reduced)) { takeLamp(); levelGoal = 0.3; level = 0.3; lampOn = 1; applyLight(); fade.classList.remove('is-on'); finishIntro(); return; }
+    void runIntro();
   };
-  const startAll = () => { void begin(); };
-  if (WORLD.introVideo && !stage) {
-    const v = document.createElement('video'); v.className = 'w-video'; v.src = WORLD.introVideo; v.muted = true; v.playsInline = true; v.autoplay = true;
-    host.append(v); const done = () => { v.remove(); startAll(); }; v.addEventListener('ended', done); v.addEventListener('error', done); v.play().catch(done);
-  } else startAll();
+  void begin();
 
   const api = {
     dispose() {
       cancelAnimationFrame(raf); ro.disconnect(); removeEventListener('keydown', kd); removeEventListener('keyup', ku); document.removeEventListener('visibilitychange', vis);
       composer?.dispose(); renderer.dispose(); scene.environment?.dispose();
     },
-    debug: { pos, camera, get spots() { return spots; }, get locked() { return locked; }, get scene() { return sceneId; }, keys },
+    debug: { pos, camera, get spots() { return spots; }, get locked() { return locked; }, get scene() { return 'corridor'; }, keys },
   };
   return api;
 }

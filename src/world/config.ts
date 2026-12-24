@@ -8,11 +8,9 @@ export type HotspotDef = {
 };
 
 export const WORLD = {
-  /** Optional video shown first (the loading video). Leave '' to go straight into the room. */
-  introVideo: '' as string,
-  room: { src: '/world/room.glb' },
+  /** the hall: walk away from the camera (W), paintings on both walls, a desk phone (contact), a door at the far end = back to the main site */
   corridor: { src: '/world/corridor.glb' },
-  /** the button at the top that jumps straight to the main website */
+  /** the top button, and the door at the end of the hall, lead here (Vietnamese visitors get /vi/ automatically) */
   skipHref: '/',
   character: {
     src: '/world/character.glb',
@@ -29,18 +27,17 @@ export const WORLD = {
   move: { walk: 1.7, run: 3.1, turn: 11, radius: 0.32 },
   /** Close third-person, like a game lobby: the camera stays near the character. Each scene may override any value. */
   camera: {
-    fov: 34,
-    eye: 1.4,             // camera height (eye level)
-    distance: 3.1,        // metres between camera and character
-    follow: 1,            // 0 = fixed camera, 1 = locked on the character (sideways)
+    fov: 38,
+    eye: 1.45,            // camera height (eye level)
+    distance: 3.2,        // metres between camera and character
+    follow: 0.4,          // 0 = camera stays in the middle of the hall, 1 = follows the character sideways
     damping: 4.2,
     sway: 0.12,           // gentle sideways drift with the mouse
     zoomMoving: 0.25,     // pulls back a little while walking
     zoomNear: 0.5,        // pushes in near something interactive
-    lookAhead: 0.35,
-    margin: 0.4,          // keeps the camera this far (m) inside the ends of the walkable area
-    corridor: { distance: 2.9, eye: 1.4, fov: 33, margin: 0.6, lookAhead: 1.0 },
-    room: { distance: 3.7, eye: 1.45, fov: 36, margin: 3.0 },
+    lookAhead: 1.6,       // looks this far (m) ahead of the character, down the hall
+    margin: 1.9,          // how far (m) behind the start of the walkable area the camera may go
+    corridor: {},
   },
   light: {
     exposure: 1.0,
@@ -60,7 +57,7 @@ export const WORLD = {
   /** how close (metres, on the floor) you must be for an interaction */
   interactRange: 2.0,
   /**
-   * Paintings along the corridor, left to right. src = image in public/world/art/ (leave '' for a stand-in picture).
+   * Paintings along the hall, from the start to the far end, alternating left and right wall. src = image in public/world/art/ (leave '' for a stand-in picture).
    * With your own corridor.glb, name empties PT_1, PT_2… in the same order.
    */
   paintings: [

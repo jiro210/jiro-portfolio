@@ -1107,6 +1107,14 @@ html[data-intro="on"] .intro { position: fixed; }
 }
 .intro__skip { position: absolute; z-index: 4; right: clamp(12px, 3cqw, 40px); top: clamp(12px, 3cqh, 36px); font: inherit; font-size: 14px; color: inherit; background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .22); border-radius: 999px; padding: 8px 16px; cursor: pointer; }
 .intro__skip:hover { background: rgba(255, 255, 255, .16); }
+.intro__enter { position: absolute; z-index: 4; left: 50%; bottom: clamp(24px, 9cqh, 90px); transform: translate(-50%, 12px); font: inherit; font-size: clamp(14px, 1.5cqw, 18px); letter-spacing: .34em; padding: 16px 12px 16px calc(34px + .34em); text-transform: uppercase; color: #fff; background: rgba(255, 255, 255, .07); border: 1px solid rgba(255, 255, 255, .42); border-radius: 999px; backdrop-filter: blur(8px); cursor: pointer; opacity: 0; pointer-events: none; transition: opacity .7s ease, transform .7s ease, background-color .2s, border-color .2s; white-space: nowrap; padding-right: 34px; }
+.intro__enter:hover, .intro__enter:focus-visible { background: rgba(255, 255, 255, .16); border-color: #fff; outline: none; }
+.intro--ready .intro__meter { opacity: 0; pointer-events: none; }
+.intro--ready .intro__enter { opacity: 1; pointer-events: auto; transform: translate(-50%, 0); animation: intro-breathe 2.6s ease-in-out .7s infinite; }
+@keyframes intro-breathe { 0%, 100% { box-shadow: 0 0 0 0 rgba(160, 130, 255, 0); } 50% { box-shadow: 0 0 28px 2px rgba(160, 130, 255, .45); } }
+.intro--leave::after { content: ''; position: absolute; inset: 0; z-index: 10; background: #000; opacity: 0; animation: intro-black .65s ease forwards; }
+@keyframes intro-black { to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .intro--ready .intro__enter { animation: none; } }
 /* the dissolve mask exists only while leaving: a mask at rest would leave a hole in the middle */
 html[data-intro="on"] .intro--out { -webkit-mask-image: radial-gradient(circle at 50% 50%, transparent var(--intro-r), #000 calc(var(--intro-r) + 16%)); mask-image: radial-gradient(circle at 50% 50%, transparent var(--intro-r), #000 calc(var(--intro-r) + 16%)); animation: intro-dissolve 1.4s cubic-bezier(.5, 0, .2, 1) forwards; }
 @keyframes intro-dissolve { 0% { --intro-r: 0%; filter: blur(0); opacity: 1; } 70% { opacity: 1; } 100% { --intro-r: 150%; filter: blur(14px); opacity: 0; } }

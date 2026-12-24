@@ -1,25 +1,24 @@
 # Câu chuyện 3D tương tác (`/world`)
 
-Cốt truyện: hành lang tối → bóng đèn sáng → nhân vật nhặt đèn → đi dọc hành lang xem tranh trên tường → tới cuối mở cửa → vào căn phòng lớn (có các điểm tương tác dẫn sang tab của web). Nút **Vào web chính · Skip** ở trên cùng nhảy thẳng về trang chủ (`WORLD.skipHref`).
-Trong cùng một lần truy cập, quay lại `/world` sẽ vào thẳng căn phòng lớn. Muốn xem lại từ đầu: thêm `?intro`.
+Luồng đầy đủ: màn hình loading của web → chạy tới 100% → nút **Nhấn để vào / Press to enter** → **màn hình loading thứ hai** (nạp thế giới 3D) → hành lang tối, bóng đèn sáng, nhân vật nhặt đèn → đi thẳng dọc hành lang (W) → tranh hai bên tường, điện thoại bàn (Liên hệ), cánh cửa cuối hành lang = ra web chính.
+Nút **Vào web chính · Skip** ở trên cùng và cánh cửa đều dẫn về trang chủ (`WORLD.skipHref`). Nút **Bỏ qua** ở màn hình loading đầu thì vào thẳng web, không qua thế giới 3D.
+Chỉ trang chủ có nút "Nhấn để vào"; thêm `?world=0` để tắt. Quay lại `/world` trong cùng một lần truy cập thì bỏ qua đoạn nhặt đèn (thêm `?intro` để xem lại).
 
 
 Trang thử: `https://www.jiro.id.vn/world/` (hoặc `localhost:4321/world/` khi chạy `pnpm dev`).
-Chưa có file của bạn thì trang dùng **phòng tạm + nhân vật tạm** để thử camera, đi lại, va chạm, tương tác.
+Chưa có file của bạn thì trang dùng **hành lang tạm + nhân vật tạm** để thử camera, đi lại, va chạm, tương tác.
 
 ## Bỏ file vào đâu
 | File | Chỗ để | Ghi chú |
 |---|---|---|
-| Hành lang | `public/world/corridor.glb` | cùng quy ước với phòng, thêm `PT_1…` (đứng trước mỗi bức tranh, theo thứ tự trái → phải), `DOOR` (cánh cửa, gốc xoay đặt ở bản lề), `HS_door` (chỗ dùng cửa), `LAMP`, `SPAWN`, `BOUNDS`, `COL_*` |
+| Hành lang | `public/world/corridor.glb` | 1 file `.glb`, đơn vị **mét**, trục **Y hướng lên**, hành lang chạy dọc **Z** (xem bảng đặt tên bên dưới) |
 | Tranh | `public/world/art/xxx.webp` | điền đường dẫn và tiêu đề vào `WORLD.paintings` trong `config.ts` (để trống `src` thì dùng tranh tạm) |
-| Phòng | `public/world/room.glb` | 1 file `.glb` duy nhất, đơn vị **mét**, trục **Y hướng lên**, mặt trước nhìn về **+Z** |
 | Nhân vật | `public/world/character.glb` | có rig + animation, tự co về cao 1,7 m (đổi trong `src/world/config.ts`) |
-| Video mở đầu (tuỳ chọn) | `public/world/intro.mp4` | rồi điền đường dẫn vào `WORLD.introVideo` trong `config.ts` |
 
 Có file thì trang tự dùng, không cần sửa code. Không có thì dùng bản tạm.
 
-## Cách đặt tên trong Blender (phòng)
-Đặt đúng tên, xuất ra `.glb`, trang sẽ tự nhận:
+## Cách đặt tên trong Blender (hành lang)
+Hành lang chạy dọc theo trục **Z**: chỗ bắt đầu ở **+Z** (gần camera), cánh cửa ở đầu **−Z** (xa). Đặt đúng tên, xuất `.glb`, trang sẽ tự nhận:
 
 | Tên object | Là gì | Tác dụng |
 |---|---|---|
@@ -27,8 +26,14 @@ Có file thì trang tự dùng, không cần sửa code. Không có thì dùng b
 | `BOUNDS` | 1 hộp | vùng nhân vật được đi (tự ẩn) |
 | `SPAWN` | empty | chỗ nhân vật đứng lúc bắt đầu |
 | `LAMP` | object | cây đèn nhân vật đi lại nhặt lên. Con của nó tên `BULB` là phần bóng đèn sáng |
-| `HS_works` `HS_models` `HS_gallery` `HS_about` `HS_contact` | empty | điểm tương tác, đặt ngay vật thể (tủ sách, cửa, kệ…). Mỗi cái dẫn sang một tab |
-| `STAND_models`… | empty (tuỳ chọn) | chỗ nhân vật đứng khi dùng điểm đó. Bỏ trống thì đứng phía trước 1,2 m |
+| `PT_1`, `PT_2`… | empty | đặt ngay giữa mỗi bức tranh, theo thứ tự từ gần tới xa. Tranh thứ n lấy ảnh và tiêu đề ở `WORLD.paintings[n-1]` |
+| `HS_contact` | empty | đặt ngay chiếc **điện thoại bàn** → trang Liên hệ |
+| `HS_works` `HS_models` `HS_gallery` `HS_about` | empty (tuỳ chọn) | điểm tương tác khác dẫn sang tab tương ứng |
+| `STAND_contact`… | empty (tuỳ chọn) | chỗ nhân vật đứng khi dùng điểm đó |
+| `DOOR` | object | cánh cửa cuối hành lang. Gốc xoay (origin) đặt ở bản lề, cửa mở quanh trục Y |
+| `HS_door` | empty | chỗ bấm cửa. Bấm vào thì cửa mở, nhân vật đi qua và ra **web chính** |
+
+Mọi thứ đều **không bắt buộc**: người xem cứ đi thẳng (W) rồi ra cửa, không bị ép chạm vào tranh hay điện thoại.
 
 Đèn của Blender (point, spot, sun) xuất theo `KHR_lights_punctual`. Nếu quá sáng hoặc quá tối, đổi `light.glbLightGain` trong `config.ts`.
 Bóng đổ: bật **Cast/Receive Shadow** tự động cho mọi mesh. Muốn đẹp thì bake lightmap vào texture trước.
@@ -48,11 +53,11 @@ Nếu nhân vật quay sai hướng, đổi `character.faceOffset` (đơn vị r
 Dung lượng gợi ý: phòng ≤ 15 MB, nhân vật ≤ 8 MB.
 
 ## Điều khiển
-`W A S D` hoặc phím mũi tên để đi, `Shift` chạy, click vào điểm sáng hoặc nhấn `E` khi đứng gần để tương tác. Nhân vật tự đi tới điểm đó rồi mới chuyển trang.
+`W` đi tới (về phía xa), `S` lùi, `A` `D` nhích ngang, `Shift` chạy (cũng dùng được phím mũi tên). Click vào điểm sáng hoặc nhấn `E` khi đứng gần để tương tác, nhân vật tự đi tới điểm đó.
 Thêm `?nav=0` vào đường dẫn để thử mà không bị chuyển trang, `?intro` để xem lại cảnh mở đầu.
 
 ## Cảnh mở đầu
-Hành lang tối → bóng đèn nhấp nháy rồi sáng → phòng sáng dần → nhân vật đi tới nhặt đèn → bắt đầu cho điều khiển. Có nút **Skip**, tự bỏ qua nếu đã xem trong phiên hoặc máy bật giảm chuyển động.
+Hành lang tối → bóng đèn nhấp nháy rồi sáng → nhân vật đi tới nhặt đèn → bắt đầu cho điều khiển. Có nút **Skip**, tự bỏ qua nếu đã xem trong phiên hoặc máy bật giảm chuyển động.
 
 ## Chỉnh nhanh
 Mọi thứ nằm trong `src/world/config.ts`: tốc độ đi, độ cao và khoảng cách camera, độ bám theo, độ zoom, bloom, màu đèn, tên các điểm tương tác và đích đến.

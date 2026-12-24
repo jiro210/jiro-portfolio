@@ -27,7 +27,10 @@ if (root && html.dataset.intro === 'on') {   // look and loop: see the inline sc
   addEventListener('portfolio:layout', () => { flags.layout = true; }, { once: true });
   setTimeout(() => { flags.layout = true; }, 3500);   // the settings request never holds the opening up for long
 
-  let shown = 0, done = false, raf = 0;
+  // On the home page the opening ends at a "Press to enter" button that leads into the 3D hall (/world). Elsewhere it simply dissolves.
+  const toWorld = /^\/(vi\/?)?$/.test(location.pathname) && !/[?&]world=0/.test(location.search);
+  const enter = root.querySelector<HTMLElement>('[data-intro-enter]');
+  let shown = 0, done = false, raf = 0, ready = false;
   const goal = () => {
     const t = performance.now() - born;
     const steps = (flags.dom ? 25 : 8) + (flags.load ? 30 : 0) + (flags.fonts ? 20 : 0) + (flags.layout ? 20 : 0);
@@ -50,24 +53,37 @@ if (root && html.dataset.intro === 'on') {   // look and loop: see the inline sc
     if (!stage.classList.contains('intro--reveal')) stage.classList.add('intro--lift');   // no reveal video: the screen lifts away instead
     setTimeout(() => { stage.remove(); delete html.dataset.intro; dispatchEvent(new Event('portfolio:intro-done')); }, 1500);
   };
+  const finish = () => {
+    if (!toWorld || !enter) { dissolve(); return; }
+    if (ready || done) return; ready = true;
+    stage.classList.remove('intro--reveal'); stage.classList.add('intro--ready');
+    enter.focus({ preventScroll: true });
+  };
+  const go = () => {
+    if (!ready || done) return; done = true; cancelAnimationFrame(raf);
+    stage.classList.add('intro--leave');
+    setTimeout(() => location.assign(`/world/?from=intro&lang=${html.lang === 'vi' ? 'vi' : 'en'}`), 700);
+  };
+  enter?.addEventListener('click', go);
+  addEventListener('keydown', (e) => { if (ready && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); go(); } });
   let playing = false;
   async function play() {
     if (playing) return; playing = true;
     cfg = saved();   // the very first visit gets its settings late: read them again now
     if (cfg.reveal && !reveal.getAttribute('src') && !saver) { reveal.src = cfg.reveal; reveal.load(); }
-    if (!cfg.reveal || !reveal.getAttribute('src') || saver) { dissolve(); return; }
+    if (!cfg.reveal || !reveal.getAttribute('src') || saver) { finish(); return; }
     if (reveal.readyState < 2) await new Promise<void>((ok) => { reveal.addEventListener('canplay', () => ok(), { once: true }); setTimeout(ok, 1500); });
-    if (reveal.readyState < 2) { dissolve(); return; }
+    if (reveal.readyState < 2) { finish(); return; }
     try {
       stage.classList.add('intro--reveal');
       reveal.classList.add('is-on');
-      reveal.addEventListener('ended', dissolve, { once: true });
-      reveal.addEventListener('error', dissolve, { once: true });
-      setTimeout(dissolve, 14000);              // a reveal clip never keeps the visitor out
+      reveal.addEventListener('ended', finish, { once: true });
+      reveal.addEventListener('error', finish, { once: true });
+      setTimeout(finish, 14000);              // a reveal clip never keeps the visitor out
       await reveal.play();
-    } catch { dissolve(); }
+    } catch { finish(); }
   }
-  skip.addEventListener('click', () => { playing = true; dissolve(); });
-  addEventListener('keydown', (e) => { if (e.key === 'Escape') { playing = true; dissolve(); } });
+  skip.addEventListener('click', () => { playing = true; ready = false; dissolve(); });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') { playing = true; ready = false; dissolve(); } });
   raf = requestAnimationFrame(tick);
 }

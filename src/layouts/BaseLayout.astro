@@ -88,6 +88,7 @@ const dots = [{ label: locale === 'vi' ? 'Trang chủ' : 'Home', href: '/' }, ..
       <video class="intro__video intro__video--reveal" data-intro-reveal muted playsinline preload="auto"></video>
       <div class="intro__mark"><span class="intro__logo">JIRO</span><span class="intro__tag">He hears colors</span></div>
       <div class="intro__meter"><span class="intro__count" data-intro-count>0</span><span class="intro__pct">%</span><i class="intro__bar"><b data-intro-bar></b></i></div>
+      <button type="button" class="intro__enter" data-intro-enter>{locale === 'vi' ? 'Nhấn để vào' : 'Press to enter'}</button>
       <button type="button" class="intro__skip" data-intro-skip>{locale === 'vi' ? 'Bỏ qua' : 'Skip'}</button>
     </div>
     <script is:inline define:vars={{ SUPABASE_URL, SUPABASE_KEY }}>
