@@ -1,4 +1,8 @@
-# Phòng 3D tương tác (`/world`)
+# Câu chuyện 3D tương tác (`/world`)
+
+Cốt truyện: hành lang tối → bóng đèn sáng → nhân vật nhặt đèn → đi dọc hành lang xem tranh trên tường → tới cuối mở cửa → vào căn phòng lớn (có các điểm tương tác dẫn sang tab của web). Nút **Vào web chính · Skip** ở trên cùng nhảy thẳng về trang chủ (`WORLD.skipHref`).
+Trong cùng một lần truy cập, quay lại `/world` sẽ vào thẳng căn phòng lớn. Muốn xem lại từ đầu: thêm `?intro`.
+
 
 Trang thử: `https://www.jiro.id.vn/world/` (hoặc `localhost:4321/world/` khi chạy `pnpm dev`).
 Chưa có file của bạn thì trang dùng **phòng tạm + nhân vật tạm** để thử camera, đi lại, va chạm, tương tác.
@@ -6,6 +10,8 @@ Chưa có file của bạn thì trang dùng **phòng tạm + nhân vật tạm**
 ## Bỏ file vào đâu
 | File | Chỗ để | Ghi chú |
 |---|---|---|
+| Hành lang | `public/world/corridor.glb` | cùng quy ước với phòng, thêm `PT_1…` (đứng trước mỗi bức tranh, theo thứ tự trái → phải), `DOOR` (cánh cửa, gốc xoay đặt ở bản lề), `HS_door` (chỗ dùng cửa), `LAMP`, `SPAWN`, `BOUNDS`, `COL_*` |
+| Tranh | `public/world/art/xxx.webp` | điền đường dẫn và tiêu đề vào `WORLD.paintings` trong `config.ts` (để trống `src` thì dùng tranh tạm) |
 | Phòng | `public/world/room.glb` | 1 file `.glb` duy nhất, đơn vị **mét**, trục **Y hướng lên**, mặt trước nhìn về **+Z** |
 | Nhân vật | `public/world/character.glb` | có rig + animation, tự co về cao 1,7 m (đổi trong `src/world/config.ts`) |
 | Video mở đầu (tuỳ chọn) | `public/world/intro.mp4` | rồi điền đường dẫn vào `WORLD.introVideo` trong `config.ts` |
@@ -46,7 +52,7 @@ Dung lượng gợi ý: phòng ≤ 15 MB, nhân vật ≤ 8 MB.
 Thêm `?nav=0` vào đường dẫn để thử mà không bị chuyển trang, `?intro` để xem lại cảnh mở đầu.
 
 ## Cảnh mở đầu
-Phòng tối → bóng đèn nhấp nháy rồi sáng → phòng sáng dần → nhân vật đi tới nhặt đèn → bắt đầu cho điều khiển. Có nút **Skip**, tự bỏ qua nếu đã xem trong phiên hoặc máy bật giảm chuyển động.
+Hành lang tối → bóng đèn nhấp nháy rồi sáng → phòng sáng dần → nhân vật đi tới nhặt đèn → bắt đầu cho điều khiển. Có nút **Skip**, tự bỏ qua nếu đã xem trong phiên hoặc máy bật giảm chuyển động.
 
 ## Chỉnh nhanh
 Mọi thứ nằm trong `src/world/config.ts`: tốc độ đi, độ cao và khoảng cách camera, độ bám theo, độ zoom, bloom, màu đèn, tên các điểm tương tác và đích đến.

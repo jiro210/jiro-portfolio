@@ -117,3 +117,80 @@ export function placeholderRoom(): RoomData {
     spawn: new THREE.Vector3(1.2, 0, 1.4),
   };
 }
+
+/** Something you can use in a scene: open a page, look at a painting, open the door. */
+export type Item = { id: string; kind: 'nav' | 'paint' | 'door'; pos: THREE.Vector3; stand: THREE.Vector3; label: string; href?: string; image?: string; caption?: string };
+export type DoorData = { pivot: THREE.Object3D; open: number; glow: THREE.Light | null; panel: THREE.Object3D | null };
+export type SceneData = RoomData & { items?: Item[]; door?: DoorData };
+
+const paintingCanvas = (i: number, title: string) => {
+  const w = 640, h = 800, c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d')!;
+  const hue = (i * 67 + 210) % 360;
+  const bg = g.createLinearGradient(0, 0, w, h); bg.addColorStop(0, `hsl(${hue} 55% 22%)`); bg.addColorStop(1, `hsl(${(hue + 50) % 360} 60% 52%)`);
+  g.fillStyle = bg; g.fillRect(0, 0, w, h);
+  for (let k = 0; k < 9; k++) { g.globalAlpha = 0.12 + Math.random() * 0.2; g.fillStyle = `hsl(${(hue + k * 24) % 360} 70% ${40 + Math.random() * 30}%)`; g.beginPath(); g.arc(Math.random() * w, Math.random() * h, 60 + Math.random() * 170, 0, Math.PI * 2); g.fill(); }
+  g.globalAlpha = 1; g.fillStyle = 'rgba(255,255,255,.82)'; g.font = '600 40px sans-serif'; g.textAlign = 'center'; g.fillText(title, w / 2, h - 52);
+  return c;
+};
+
+/** A long, dim hall with paintings on the back wall and a door at the far end. Stand-in until your own corridor.glb exists. */
+export function placeholderCorridor(lang: 'vi' | 'en'): SceneData {
+  const group = new THREE.Group(), colliders: THREE.Box3[] = [];
+  const mat = (color: number, rough = 0.9, metal = 0) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal });
+  const box = (w: number, h: number, d: number, m: THREE.Material, x: number, y: number, z: number) => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); mesh.position.set(x, y, z); mesh.castShadow = true; mesh.receiveShadow = true; group.add(mesh); return mesh;
+  };
+  const wood = canvasTex(512, 512, (g) => {
+    for (let i = 0; i < 8; i++) { g.fillStyle = `hsl(22 30% ${14 + Math.random() * 7}%)`; g.fillRect(i * 64, 0, 62, 512); g.fillStyle = 'rgba(0,0,0,.4)'; g.fillRect(i * 64 + 62, 0, 2, 512); }
+  }, [14, 1]);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(36, 3.4), new THREE.MeshStandardMaterial({ map: wood, roughness: 0.5 }));
+  floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0, 0.3); floor.receiveShadow = true; group.add(floor);
+  const wall = mat(0x2a2d3a, 0.95);
+  box(36, 3.4, 0.2, wall, 0, 1.7, -1.5);                                    // back wall (paintings)
+  box(36, 0.2, 3.4, mat(0x181a22), 0, 3.4, 0.3);                           // ceiling
+  box(0.2, 3.4, 3.4, wall, -17.9, 1.7, 0.3); box(0.2, 3.4, 3.4, wall, 17.9, 1.7, 0.3);
+  box(36, 0.16, 0.06, mat(0x14151b), 0, 0.08, -1.37);                      // skirting
+  box(36, 0.07, 0.07, mat(0x14151b), 0, 2.2, -1.38);                       // picture rail
+  const runner = new THREE.Mesh(new THREE.PlaneGeometry(23, 1.1), mat(0x4a2230, 1)); runner.rotation.x = -Math.PI / 2; runner.position.set(0, 0.006, 0.1); runner.receiveShadow = true; group.add(runner);
+  for (let i = -3; i <= 3; i++) box(0.22, 3.4, 0.14, mat(0x1d1f29), i * 3.2 + 1.6, 1.7, -1.4);   // pilasters between the paintings
+
+  const items: Item[] = [];
+  const paintings = WORLD.paintings, n = paintings.length;
+  paintings.forEach((p, i) => {
+    const x = (i - (n - 1) / 2) * 3.2 + 0.2, y = 1.55, title = lang === 'vi' ? p.title.vi : p.title.en;
+    const cv = paintingCanvas(i, title);
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+    box(1.34, 1.64, 0.06, mat(0x0f0f14, 0.4), x, y, -1.4);
+    const art = new THREE.Mesh(new THREE.PlaneGeometry(1.14, 1.44), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.55 })); art.position.set(x, y, -1.365); art.receiveShadow = true; art.name = `ART_${i + 1}`; group.add(art);
+    items.push({ id: `paint${i + 1}`, kind: 'paint', pos: new THREE.Vector3(x, 0.95, -1.2), stand: new THREE.Vector3(x, 0, 0.1), label: title, image: p.src || cv.toDataURL('image/jpeg', 0.85), caption: lang === 'vi' ? p.caption.vi : p.caption.en });
+  });
+
+  // the lamp at the start, on a small table
+  const lx = -9.0, lz = -0.7;
+  box(0.7, 0.05, 0.5, mat(0x4a3322, 0.55), lx, 0.7, lz); for (const [dx, dz] of [[-0.3, -0.2], [0.3, -0.2], [-0.3, 0.2], [0.3, 0.2]]) box(0.05, 0.7, 0.05, mat(0x4a3322, 0.55), lx + dx, 0.35, lz + dz);
+  colliders.push(new THREE.Box3(new THREE.Vector3(lx - 0.38, 0, lz - 0.28), new THREE.Vector3(lx + 0.38, 0.8, lz + 0.28)));
+  const lamp = new THREE.Group(); lamp.name = 'LAMP'; lamp.position.set(lx, 0.725, lz); group.add(lamp);
+  const brass = mat(0xb08a4a, 0.35, 0.9);
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.04, 24), brass); base.position.y = 0.02;
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.3, 10), brass); stem.position.y = 0.19;
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.06, 20, 16), new THREE.MeshStandardMaterial({ color: 0x332a20, emissive: WORLD.light.lampColor, emissiveIntensity: 0, roughness: 0.3 })); bulb.position.y = 0.4; bulb.name = 'BULB';
+  const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.17, 0.2, 24, 1, true), new THREE.MeshStandardMaterial({ color: 0xc9b99a, roughness: 0.9, side: THREE.DoubleSide, emissive: 0x2a1c0e, emissiveIntensity: 0.2 })); shade.position.y = 0.45;
+  lamp.add(base, stem, bulb, shade); lamp.traverse((o) => { o.castShadow = false; });
+
+  // the door at the far end: frame, a bright space behind it, and a panel that swings away
+  const dx = 10.3;
+  box(1.5, 2.55, 0.12, mat(0x0d0b0a), dx, 1.275, -1.42);
+  const glowPlane = new THREE.Mesh(new THREE.PlaneGeometry(1.14, 2.3), new THREE.MeshBasicMaterial({ color: 0xffe2b8 })); glowPlane.position.set(dx, 1.15, -1.5); group.add(glowPlane);
+  const pivot = new THREE.Group(); pivot.position.set(dx + 0.57, 0, -1.34); group.add(pivot);
+  const panel = new THREE.Mesh(new THREE.BoxGeometry(1.14, 2.3, 0.07), mat(0x5a3a22, 0.6)); panel.position.set(-0.57, 1.15, 0); panel.castShadow = true; pivot.add(panel);
+  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.035, 12, 10), mat(0xd8b46a, 0.3, 1)); knob.position.set(-1.0, 1.05, 0.06); pivot.add(knob);
+  const doorLight = new THREE.PointLight(0xffd9a0, 0, 7, 2); doorLight.position.set(dx, 1.5, -0.9); group.add(doorLight);
+  items.push({ id: 'door', kind: 'door', pos: new THREE.Vector3(dx, 1.35, -1.2), stand: new THREE.Vector3(dx, 0, 0.0), label: lang === 'vi' ? 'Mở cửa' : 'Open the door' });
+
+  return {
+    group, colliders, bulb, lamp, hotspots: new Map(), stands: new Map(), items,
+    door: { pivot, open: 0, glow: doorLight, panel },
+    bounds: new THREE.Box3(new THREE.Vector3(-10.9, 0, -0.7), new THREE.Vector3(10.9, 3, 0.95)),
+    spawn: new THREE.Vector3(-10.4, 0, 0.1),
+  };
+}

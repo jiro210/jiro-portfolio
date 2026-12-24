@@ -24,9 +24,16 @@
       .w-tags { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
       .w-tag { position: absolute; left: 0; top: 0; opacity: 0; padding: 6px 12px; border-radius: 999px; border: 1px solid rgb(255 210 150 / 45%); background: rgb(18 14 10 / 72%); color: #ffe7c7; font: 13px/1 inherit; cursor: pointer; transition: opacity .3s, background-color .2s, border-color .2s; white-space: nowrap; }
       .w-tag.is-hot { background: rgb(255 196 120 / 24%); border-color: rgb(255 226 190 / 85%); }
-      .w-skip { position: absolute; right: 22px; bottom: 26px; padding: 8px 14px; border-radius: 999px; border: 1px solid rgb(255 255 255 / 22%); background: rgb(12 12 18 / 55%); color: #cfcde0; font: 13px/1 inherit; cursor: pointer; transition: opacity .4s; }
-      .w-skip.is-gone { opacity: 0; pointer-events: none; }
-      .w-back { position: absolute; left: 22px; top: 20px; color: #cfcde0; text-decoration: none; font-size: 13px; padding: 8px 14px; border-radius: 999px; border: 1px solid rgb(255 255 255 / 16%); background: rgb(12 12 18 / 55%); }
+      .w-skip { position: absolute; z-index: 6; top: 18px; left: 50%; translate: -50% 0; padding: 9px 18px; border-radius: 999px; border: 1px solid rgb(255 255 255 / 24%); background: rgb(12 12 18 / 58%); backdrop-filter: blur(10px); color: #e6e3f2; text-decoration: none; font: 13px/1 inherit; letter-spacing: .02em; transition: background-color .2s, border-color .2s; }
+      .w-skip:hover { background: rgb(255 255 255 / 14%); border-color: rgb(255 255 255 / 50%); }
+      .w-view { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; background: rgb(0 0 0 / 78%); backdrop-filter: blur(6px); opacity: 0; transition: opacity .3s; cursor: zoom-out; }
+      .w-view.is-on { opacity: 1; }
+      .w-view[hidden] { display: none; }
+      .w-view figure { margin: 0; max-width: min(88vw, 760px); display: grid; gap: 14px; justify-items: center; }
+      .w-view img { max-height: 76vh; max-width: 100%; object-fit: contain; border-radius: 6px; box-shadow: 0 20px 80px rgb(0 0 0 / 70%); }
+      .w-view h2 { margin: 0; font: 500 18px/1.3 inherit; color: #fff; text-align: center; }
+      .w-view p { margin: 4px 0 0; color: #b9b6c9; text-align: center; font-size: 14px; }
+      .w-view__x { position: absolute; top: 18px; right: 22px; font-size: 20px; color: #ccc; }
       .w-toast { position: absolute; top: 24px; left: 50%; translate: -50% 0; padding: 8px 14px; border-radius: 10px; background: rgb(12 12 18 / 80%); font: 12px ui-monospace, monospace; opacity: 0; transition: opacity .3s; }
       .w-toast.is-on { opacity: 1; }
       .w-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #000; z-index: 4; }
@@ -37,9 +44,9 @@
     <main class="world" data-world>
       <div class="w-vignette"></div>
       <div class="w-tags" data-w-tags></div>
-      <a class="w-back" href="/">← Home</a>
       <div class="w-hint" data-w-hint><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> di chuyển · move</span><span><kbd>Shift</kbd> chạy · run</span><span>Click / <kbd>E</kbd> tương tác · interact</span></div>
-      <button class="w-skip" type="button" data-w-skip>Skip ›</button>
+      <a class="w-skip" href="/" data-w-skip>Vào web chính · Skip ›</a>
+      <div class="w-view" data-w-view hidden><figure><img alt="" /><figcaption><h2></h2><p></p></figcaption></figure><span class="w-view__x">✕</span></div>
       <div class="w-toast" data-w-toast></div>
       <div class="w-fade is-on" data-w-fade></div>
       <div class="w-loading" data-w-loading>LOADING</div>
