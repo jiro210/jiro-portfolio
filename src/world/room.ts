@@ -15,7 +15,7 @@ import type { DoorData, Item, SceneData } from './placeholder';
  *   STAND_<id> optional empty: where the character stands to use HS_<id>
  */
 const clampTo = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
-export async function loadRoom(src: string = WORLD.corridor.src, lang: 'vi' | 'en' = 'vi'): Promise<SceneData | null> {
+export async function loadRoom(src: string = WORLD.corridor.src, lang: 'vi' | 'en' = 'vi', doorTo: 'room' | 'site' = 'room'): Promise<SceneData | null> {
   let gltf;
   try { gltf = await makeLoader().loadAsync(src); } catch { return null; }
   const group = gltf.scene;
@@ -38,7 +38,7 @@ export async function loadRoom(src: string = WORLD.corridor.src, lang: 'vi' | 'e
       if (p) pts.push({ i, at, p });
     }
     else if (/^DOOR$/i.test(n)) door = { pivot: o, open: 0, glow: null, panel: o };
-    else if (/^HS_door$/i.test(n)) items.push({ id: 'door', kind: 'door', pos: wp(), stand: new THREE.Vector3(wp().x, 0, wp().z + 1.2), label: lang === 'vi' ? 'Ra web chính' : 'Enter the main site' });
+    else if (/^HS_(door|exit)$/i.test(n)) items.push({ id: 'door', kind: 'door', to: doorTo, pos: wp(), stand: new THREE.Vector3(wp().x, 0, wp().z + 1.2), label: doorTo === 'site' ? (lang === 'vi' ? 'Ra web chính' : 'Enter the main site') : (lang === 'vi' ? 'Vào phòng' : 'Enter the room') });
     else if (/^HS_/i.test(n)) hotspots.set(n.slice(3).toLowerCase(), wp());
     else if (/^STAND_/i.test(n)) { const p = wp(); p.y = 0; stands.set(n.slice(6).toLowerCase(), p); }
     const mesh = o as THREE.Mesh;

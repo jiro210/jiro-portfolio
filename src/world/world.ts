@@ -8,9 +8,11 @@ import { quality } from '../scripts/quality';
 import { WORLD, type HotspotId } from './config';
 import { loadCharacter, placeholderCharacter, type Rig } from './character';
 import { loadRoom } from './room';
-import { placeholderCorridor, type Item, type SceneData } from './placeholder';
+import { placeholderCorridor, placeholderRoom, type Item, type SceneData } from './placeholder';
 
 type Spot = Item & { marker: THREE.Sprite; hit: THREE.Mesh; tag: HTMLElement; glow: number };
+
+type SceneId = 'corridor' | 'room';
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const damp = (a: number, b: number, k: number, dt: number) => a + (b - a) * (1 - Math.exp(-k * dt));
@@ -82,7 +84,7 @@ export async function startWorld(host: HTMLElement) {
   let lampOn = 0;           // 0..1 how bright the bulb is
   const applyLight = () => {
     hemi.intensity = 0.5 * level; key.intensity = 1.7 * level; rim.intensity = 1.1 * level; scene.environmentIntensity = 0.45 * level;
-    lampLight.intensity = WORLD.light.lampIntensity * lampOn * 1.25;
+    lampLight.intensity = WORLD.light.lampIntensity * lampOn * (sceneId === 'corridor' ? 1.25 : 1);
   };
 
   // ───────── the character, and the two scenes (your own files if they exist, otherwise the stand-ins)
@@ -92,15 +94,18 @@ export async function startWorld(host: HTMLElement) {
   setGoal(52);
   scene.add(rig.root);
   const tex = markerTexture();
-  let room!: SceneData, spots: Spot[] = [], bulbMat: THREE.MeshStandardMaterial | undefined, levelGoal = 0.3;
+  const cache: Partial<Record<SceneId, Promise<SceneData>>> = {};
+  const getScene = (id: SceneId) => (cache[id] ??= id === 'corridor' ? loadRoom(WORLD.corridor.src, lang, 'room').then((d) => d ?? placeholderCorridor(lang)) : loadRoom(WORLD.room.src, lang, 'site').then((d) => d ?? placeholderRoom(lang)));
+  let room!: SceneData, sceneId: SceneId = 'corridor', spots: Spot[] = [], bulbMat: THREE.MeshStandardMaterial | undefined, levelGoal = 0.3;
   const pos = rig.root.position;
   let holding = false;
 
-  async function mount() {
-    room = (await loadRoom(WORLD.corridor.src, lang)) ?? placeholderCorridor(lang);
-    scene.add(room.group);
+  async function mount(id: SceneId) {
+    if (room) { scene.remove(room.group); for (const sp of spots) { scene.remove(sp.marker, sp.hit); sp.tag.remove(); } spots = []; }
+    sceneId = id; room = await getScene(id); scene.add(room.group);
+    if (holding) room.lamp.visible = false;
     bulbMat = room.bulb?.material as THREE.MeshStandardMaterial | undefined;
-    if (bulbMat && 'emissive' in bulbMat) { bulbMat.emissive = new THREE.Color(WORLD.light.lampColor); bulbMat.emissiveIntensity = 0; }
+    if (bulbMat && 'emissive' in bulbMat && !holding) { bulbMat.emissive = new THREE.Color(WORLD.light.lampColor); bulbMat.emissiveIntensity = lampOn * 3.2; }
     pos.copy(room.spawn); pos.y = 0;
     for (const it of room.items ?? []) {
       const marker = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, opacity: 0 }));
@@ -109,9 +114,9 @@ export async function startWorld(host: HTMLElement) {
       const tag = document.createElement('button'); tag.type = 'button'; tag.className = 'w-tag'; tag.textContent = it.label; tags.append(tag);
       scene.add(marker, hit); spots.push({ ...it, marker, hit, tag, glow: 0 });
     }
-    hint.innerHTML = vi
-      ? '<span><kbd>W</kbd> đi tới · <kbd>S</kbd> lùi · <kbd>A</kbd><kbd>D</kbd> nhích ngang</span><span><kbd>Shift</kbd> chạy</span><span>Tranh, điện thoại, cửa: bấm nếu muốn</span>'
-      : '<span><kbd>W</kbd> walk ahead · <kbd>S</kbd> back · <kbd>A</kbd><kbd>D</kbd> sidestep</span><span><kbd>Shift</kbd> run</span><span>Paintings, phone, door: click if you like</span>';
+    hint.innerHTML = id === 'corridor'
+      ? (vi ? '<span><kbd>W</kbd> đi tới · <kbd>S</kbd> lùi · <kbd>A</kbd><kbd>D</kbd> nhích ngang</span><span><kbd>Shift</kbd> chạy</span><span>Tranh: bấm để xem nếu muốn · đi hết hành lang để vào phòng</span>' : '<span><kbd>W</kbd> walk ahead · <kbd>S</kbd> back · <kbd>A</kbd><kbd>D</kbd> sidestep</span><span><kbd>Shift</kbd> run</span><span>Click a painting if you like · walk to the end to enter the room</span>')
+      : (vi ? '<span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> di chuyển</span><span><kbd>Shift</kbd> chạy</span><span>Click / <kbd>E</kbd> tương tác · cửa bên phải ra web chính</span>' : '<span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move</span><span><kbd>Shift</kbd> run</span><span>Click / <kbd>E</kbd> interact · the door on the right leads to the site</span>');
   }
 
   // ───────── post: a little bloom on Full quality
@@ -194,6 +199,11 @@ export async function startWorld(host: HTMLElement) {
       await doorOpen(1, 1.3); await sleep(0.3);
       ghost = true; yaw = Math.PI; await walkTo(new THREE.Vector3(s.stand.x, 0, s.pos.z - 1.4));
       fade.classList.add('is-on'); await sleep(0.7); ghost = false;
+      if (s.to === 'room') {
+        try { sessionStorage.setItem('jiro-world-stage', 'room'); } catch { /* optional */ }
+        await mount('room'); levelGoal = 1; yaw = Math.PI / 2; camX = pos.x; camLookX = pos.x; camZ = pos.z; camDist = WORLD.camera.room.distance;
+        fade.classList.remove('is-on'); locked = false; hint.classList.add('is-on'); return;
+      }
       try { sessionStorage.setItem('jiro-world-seen', '1'); } catch { /* optional */ }
       if (nav) { location.assign(homeHref); return; }
       toast.textContent = `→ ${homeHref}  (nav=0)`; toast.classList.add('is-on'); await sleep(1.6); toast.classList.remove('is-on');
@@ -226,13 +236,13 @@ export async function startWorld(host: HTMLElement) {
     camPush = 0; finishIntro();
   }
   function finishIntro() {
-    intro++; lampOn = 1; levelGoal = 0.3; takeLamp(); target = null; arrive = null; camPush = 0; locked = false; faceGoal = Math.PI;
+    intro++; lampOn = 1; levelGoal = sceneId === 'room' ? 1 : 0.3; takeLamp(); target = null; arrive = null; camPush = 0; locked = false; faceGoal = sceneId === 'room' ? Math.PI / 2 : Math.PI;
     try { sessionStorage.setItem('jiro-world-seen', '1'); } catch { /* optional */ }
     hint.classList.add('is-on');
   }
 
   // ───────── frame loop
-  const clock = new THREE.Clock(); let camX = 0, camZ = 0, camDist = 3, camLookZ = 0, camSway = 0; const camLook = new THREE.Vector3();
+  const clock = new THREE.Clock(); let camX = 0, camZ = 0, camDist = 3, camLookX = 0, camLookZ = 0, camSway = 0; const camLook = new THREE.Vector3();
   let raf = 0, hidden = false;
   let stuck = 0, lastD = 0;
   const frame = () => {
@@ -270,16 +280,23 @@ export async function startWorld(host: HTMLElement) {
     const lp = lampWorld(); lampLight.position.set(lp.x, lp.y + (holding ? 0.35 : 0.42), lp.z);
 
     // camera: eye level, third person, follows sideways, drifts with the mouse, breathes with movement
-    const C = { ...WORLD.camera, ...WORLD.camera.corridor }, nearSpot = nearest();
+    const C = { ...WORLD.camera, ...WORLD.camera[sceneId] }, nearSpot = nearest();
     if (Math.abs(camera.fov - C.fov) > 0.01) { camera.fov = damp(camera.fov, C.fov, 2, dt); camera.updateProjectionMatrix(); }
     const wantDist = C.distance + (speed > 0.15 ? C.zoomMoving * Math.min(1, speed / WORLD.move.run * 1.6) : 0) - (nearSpot && !locked ? C.zoomNear : 0) - camPush * 0.9;
-    camX = clamp(damp(camX, pos.x * C.follow, C.damping, dt), room.bounds.min.x * 0.6, room.bounds.max.x * 0.6);
-    camZ = damp(camZ, pos.z, C.damping, dt);
     camDist = damp(camDist, wantDist, 2.2, dt);
     camSway = damp(camSway, ptr.x * C.sway, 2, dt);
-    camLookZ = damp(camLookZ, pos.z - C.lookAhead * (0.45 + 0.55 * Math.min(1, speed)), 2.4, dt);
-    camera.position.set(camX + camSway, C.eye + ptr.y * -0.04, Math.min(camZ + camDist, room.bounds.max.z + C.margin));
-    camLook.set(camX * 0.5 + pos.x * 0.5, C.eye - 0.25 - camPush * 0.12, camLookZ);
+    if (sceneId === 'room') {   // the wide room: the camera slides sideways with the character
+      camX = clamp(damp(camX, pos.x * C.follow, C.damping, dt), room.bounds.min.x + C.margin, room.bounds.max.x - C.margin);
+      camLookX = damp(camLookX, pos.x + Math.sin(yaw) * C.lookAhead * Math.min(1, speed), 2.4, dt);
+      camera.position.set(camX + camSway, C.eye + ptr.y * -0.04, pos.z * 0.5 + camDist);
+      camLook.set(camLookX * 0.7 + camX * 0.3, C.eye - 0.2 - camPush * 0.1, pos.z * 0.5);
+    } else {                    // the hall: the camera stays behind the character, looking down the hall
+      camX = clamp(damp(camX, pos.x * C.follow, C.damping, dt), room.bounds.min.x * 0.6, room.bounds.max.x * 0.6);
+      camZ = damp(camZ, pos.z, C.damping, dt);
+      camLookZ = damp(camLookZ, pos.z - C.lookAhead * (0.45 + 0.55 * Math.min(1, speed)), 2.4, dt);
+      camera.position.set(camX + camSway, C.eye + ptr.y * -0.04, Math.min(camZ + camDist, room.bounds.max.z + C.margin));
+      camLook.set(camX * 0.5 + pos.x * 0.5, C.eye - 0.25 - camPush * 0.12, camLookZ);
+    }
     camera.lookAt(camLook);
 
     // spots: glow near, highlight under the pointer, labels follow
@@ -304,16 +321,20 @@ export async function startWorld(host: HTMLElement) {
   document.addEventListener('visibilitychange', vis);
   frame();
 
-  // start: load the hall, then the story: dark hall, the bulb, the lamp, free walking. Coming back in the same visit skips the cinematic.
-  let seen = false; try { seen = sessionStorage.getItem('jiro-world-seen') === '1'; } catch { /* optional */ }
+  // start: load the hall, then the story: dark hall, the bulb, the lamp, free walking, the door, the wide room.
+  // Coming back in the same visit lands in the room (the cinematic is not repeated); ?intro or coming from the opening screen plays it.
+  let stage = ''; try { stage = sessionStorage.getItem('jiro-world-stage') ?? ''; } catch { /* optional */ }
   const forceIntro = qs.has('intro') || qs.get('from') === 'intro';
   const begin = async () => {
-    setGoal(60); await mount(); setGoal(86);
-    camX = 0; camZ = pos.z; camLookZ = pos.z; camDist = WORLD.camera.distance + 0.4; faceGoal = null; yaw = Math.PI;
+    const toRoom = !forceIntro && (stage === 'room' || reduced);
+    setGoal(60); await mount(toRoom ? 'room' : 'corridor'); setGoal(86);
+    camX = 0; camZ = pos.z; camLookX = pos.x; camLookZ = pos.z; faceGoal = null; yaw = toRoom ? Math.PI / 2 : Math.PI;
+    camDist = (sceneId === 'room' ? WORLD.camera.room.distance : WORLD.camera.distance) + 0.4;
     try { renderer.compile(scene, camera); } catch { /* optional */ }
     setGoal(100); await loadDone;
     loading.classList.add('is-gone');
-    if (!forceIntro && (seen || reduced)) { takeLamp(); levelGoal = 0.3; level = 0.3; lampOn = 1; applyLight(); fade.classList.remove('is-on'); finishIntro(); return; }
+    if (toRoom) { takeLamp(); levelGoal = 1; level = 1; lampOn = 1; applyLight(); camX = pos.x; fade.classList.remove('is-on'); finishIntro(); return; }
+    void getScene('room');   // warm up the room while the story plays
     void runIntro();
   };
   void begin();
@@ -323,7 +344,7 @@ export async function startWorld(host: HTMLElement) {
       cancelAnimationFrame(raf); ro.disconnect(); removeEventListener('keydown', kd); removeEventListener('keyup', ku); document.removeEventListener('visibilitychange', vis);
       composer?.dispose(); renderer.dispose(); scene.environment?.dispose();
     },
-    debug: { pos, camera, get spots() { return spots; }, get locked() { return locked; }, get scene() { return 'corridor'; }, keys },
+    debug: { pos, camera, get spots() { return spots; }, get locked() { return locked; }, get scene() { return sceneId; }, keys },
   };
   return api;
 }

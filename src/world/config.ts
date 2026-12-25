@@ -8,9 +8,10 @@ export type HotspotDef = {
 };
 
 export const WORLD = {
-  /** the hall: walk away from the camera (W), paintings on both walls, a desk phone (contact), a door at the far end = back to the main site */
+  room: { src: '/world/room.glb' },
+  /** the hall: walk away from the camera (W), paintings on both walls, only paintings, and a door at the far end that opens into the wide room (which has the desk phone = contact and, on the right, the door out to the main site) */
   corridor: { src: '/world/corridor.glb' },
-  /** the top button, and the door at the end of the hall, lead here (Vietnamese visitors get /vi/ automatically) */
+  /** the top button, and the door on the right of the room, lead here (Vietnamese visitors get /vi/ automatically) */
   skipHref: '/',
   character: {
     src: '/world/character.glb',
@@ -38,6 +39,7 @@ export const WORLD = {
     lookAhead: 1.6,       // looks this far (m) ahead of the character, down the hall
     margin: 1.9,          // how far (m) behind the start of the walkable area the camera may go
     corridor: {},
+    room: { distance: 3.7, eye: 1.45, fov: 36, margin: 3.0, follow: 1, lookAhead: 0.35 },
   },
   light: {
     exposure: 1.0,
@@ -52,7 +54,7 @@ export const WORLD = {
     models:  { label: { vi: 'Mô hình 3D', en: '3D models' },  href: '/models',          at: [-4.7, 1.5, -2.2] },
     gallery: { label: { vi: 'Thư viện', en: 'Gallery' },      href: '/gallery',         at: [-2.3, 1.6, -2.5] },
     about:   { label: { vi: 'Về tôi', en: 'About me' },       href: '/hire',            at: [2.6, 1.1, -2.0] },
-    contact: { label: { vi: 'Liên hệ', en: 'Contact' },       href: '/contact',         at: [4.9, 1.3, -2.5] },
+    contact: { label: { vi: 'Liên hệ (điện thoại)', en: 'Contact (phone)' }, href: '/contact', at: [4.0, 1.0, -2.0] },
   } satisfies Record<string, HotspotDef>,
   /** how close (metres, on the floor) you must be for an interaction */
   interactRange: 2.0,

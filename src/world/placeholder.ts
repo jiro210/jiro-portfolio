@@ -22,8 +22,117 @@ const canvasTex = (w: number, h: number, draw: (g: CanvasRenderingContext2D) => 
   return t;
 };
 
+/** The wide room: bookshelf, gallery, easel, desk with the phone (contact), and a door on the right that leads to the main site. Stand-in until your own room.glb exists. */
+export function placeholderRoom(lang: 'vi' | 'en'): SceneData {
+  const group = new THREE.Group();
+  const colliders: THREE.Box3[] = [];
+  const mat = (color: number, rough = 0.85, metal = 0) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal });
+  const box = (w: number, h: number, d: number, m: THREE.Material, x: number, y: number, z: number, collide = false) => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
+    mesh.position.set(x, y, z); mesh.castShadow = true; mesh.receiveShadow = true; group.add(mesh);
+    if (collide) colliders.push(new THREE.Box3().setFromCenterAndSize(new THREE.Vector3(x, y, z), new THREE.Vector3(w, h, d)));
+    return mesh;
+  };
+
+  // floor, walls, ceiling
+  const wood = canvasTex(512, 512, (g) => {
+    for (let i = 0; i < 8; i++) {
+      const l = 22 + Math.random() * 8; g.fillStyle = `hsl(24 38% ${l}%)`; g.fillRect(0, i * 64, 512, 62);
+      g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(0, i * 64 + 62, 512, 2);
+      for (let k = 0; k < 40; k++) { g.fillStyle = `rgba(0,0,0,${Math.random() * 0.07})`; g.fillRect(Math.random() * 512, i * 64 + Math.random() * 60, 60 + Math.random() * 120, 1); }
+    }
+  }, [7, 3]);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(16, 7), new THREE.MeshStandardMaterial({ map: wood, roughness: 0.55 }));
+  floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0, 0.4); floor.receiveShadow = true; group.add(floor);
+  const wall = mat(0x2b3140, 0.95);
+  box(13.8, 3.3, 0.2, wall, -1.1, 1.65, -2.7); box(1.0, 3.3, 0.2, wall, 7.5, 1.65, -2.7); box(1.2, 0.95, 0.2, wall, 6.4, 2.825, -2.7);   // back wall, with an opening for the exit door at x 5.8 to 7.0
+  box(0.2, 3.3, 7, wall, -7.4, 1.65, 0.4); box(0.2, 3.3, 7, wall, 7.4, 1.65, 0.4);
+  box(16, 0.2, 7, mat(0x1d2029), 0, 3.4, 0.4);
+  box(16, 0.14, 0.06, mat(0x15171d), 0, 0.07, -2.56);                       // skirting
+  const rug = new THREE.Mesh(new THREE.CircleGeometry(1.9, 48), mat(0x6a2f3a, 1)); rug.rotation.x = -Math.PI / 2; rug.position.set(-0.4, 0.006, 0.6); rug.receiveShadow = true; group.add(rug);
+
+  // the exit door (right side): opening, bright space behind it, a panel that swings away
+  const ex = 6.4;
+  box(1.3, 0.1, 0.28, mat(0x14110f), ex, 2.33, -2.7);
+  const glowPlane = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 2.6), new THREE.MeshBasicMaterial({ color: 0xffcf94, fog: false })); glowPlane.position.set(ex, 1.25, -3.3); group.add(glowPlane);
+  const pivot = new THREE.Group(); pivot.position.set(ex + 0.58, 0, -2.62); group.add(pivot);
+  const dpanel = new THREE.Mesh(new THREE.BoxGeometry(1.14, 2.3, 0.07), mat(0x5a3a22, 0.6)); dpanel.position.set(-0.57, 1.15, 0); dpanel.castShadow = true; pivot.add(dpanel);
+  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.035, 12, 10), mat(0xd8b46a, 0.3, 1)); knob.position.set(-1.0, 1.05, 0.06); pivot.add(knob);
+  const doorLight = new THREE.PointLight(0xffd9a0, 0, 8, 2); doorLight.position.set(ex, 1.5, -1.4); group.add(doorLight);
+
+  // bookshelf (models)
+  const bx = -4.7, shelf = mat(0x3d2b1e, 0.7);
+  box(0.08, 2.4, 0.45, shelf, bx - 0.86, 1.2, -2.3); box(0.08, 2.4, 0.45, shelf, bx + 0.86, 1.2, -2.3);
+  box(1.8, 0.07, 0.45, shelf, bx, 2.4, -2.3); box(1.8, 2.4, 0.05, mat(0x2a1d14), bx, 1.2, -2.52);
+  for (let r = 0; r < 5; r++) {
+    const y = 0.07 + r * 0.58; box(1.7, 0.05, 0.45, shelf, bx, y, -2.3);
+    let x = bx - 0.78;
+    while (x < bx + 0.75) {
+      const w = 0.04 + Math.random() * 0.06, h = 0.3 + Math.random() * 0.2;
+      box(w, h, 0.28, mat(new THREE.Color().setHSL(Math.random(), 0.45, 0.32 + Math.random() * 0.15).getHex(), 0.8), x + w / 2, y + 0.025 + h / 2, -2.3);
+      x += w + 0.004;
+    }
+  }
+  colliders.push(new THREE.Box3(new THREE.Vector3(bx - 0.95, 0, -2.6), new THREE.Vector3(bx + 0.95, 2.4, -2.05)));
+
+  // gallery frames
+  const frameCols = [0xc66a4a, 0x4a8fc6, 0xd8b46a, 0x7a5ac6];
+  frameCols.forEach((c, i) => {
+    const fx = -3.1 + (i % 2) * 1.5 + (i > 1 ? 0.2 : 0), fy = i > 1 ? 1.2 : 1.85;
+    box(1.2, 0.8, 0.05, mat(0x15171d, 0.5), fx, fy, -2.55);
+    const art = box(1.06, 0.66, 0.02, new THREE.MeshStandardMaterial({ color: c, roughness: 0.6, emissive: c, emissiveIntensity: 0.06 }), fx, fy, -2.52);
+    art.castShadow = false;
+  });
+
+  // works easel / poster
+  box(1.5, 1.05, 0.05, mat(0x15171d, 0.5), 0.3, 1.65, -2.55);
+  box(1.36, 0.92, 0.02, new THREE.MeshStandardMaterial({ color: 0x1b1630, emissive: 0x6d4cd8, emissiveIntensity: 0.18, roughness: 0.5 }), 0.3, 1.65, -2.52);
+
+  // desk (about)
+  const desk = mat(0x4a3322, 0.55);
+  box(1.7, 0.07, 0.8, desk, 2.7, 0.76, -1.9, true);
+  for (const dx of [-0.78, 0.78]) box(0.07, 0.76, 0.7, desk, 2.7 + dx, 0.38, -1.9);
+  box(0.62, 0.38, 0.03, mat(0x0c0d12, 0.3, 0.4), 2.7, 1.1, -2.2);
+  box(0.12, 0.2, 0.1, mat(0x0c0d12), 2.7, 0.9, -2.18);
+
+  // the lamp: a small table with a bulb on it
+  const lx = -0.9, lz = -1.75;
+  box(0.7, 0.05, 0.5, desk, lx, 0.7, lz, true);
+  for (const [dx, dz] of [[-0.3, -0.2], [0.3, -0.2], [-0.3, 0.2], [0.3, 0.2]]) box(0.05, 0.7, 0.05, desk, lx + dx, 0.35, lz + dz);
+  const lamp = new THREE.Group(); lamp.name = 'LAMP'; lamp.position.set(lx, 0.725, lz); group.add(lamp);
+  const brass = mat(0xb08a4a, 0.35, 0.9);
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.04, 24), brass); base.position.y = 0.02;
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.3, 10), brass); stem.position.y = 0.19;
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.06, 20, 16), new THREE.MeshStandardMaterial({ color: 0x332a20, emissive: WORLD.light.lampColor, emissiveIntensity: 0, roughness: 0.3 }));
+  bulb.position.y = 0.4; bulb.name = 'BULB';
+  const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.17, 0.2, 24, 1, true), new THREE.MeshStandardMaterial({ color: 0xc9b99a, roughness: 0.9, side: THREE.DoubleSide, emissive: 0x2a1c0e, emissiveIntensity: 0.2 }));
+  shade.position.y = 0.45;
+  lamp.add(base, stem, bulb, shade);
+  lamp.traverse((o) => { o.castShadow = false; });
+
+  // the desk phone (contact), on a small side table
+  const px = WORLD.hotspots.contact.at[0], black = new THREE.MeshStandardMaterial({ color: 0x0b0b0e, roughness: 0.25, metalness: 0.3 });
+  box(0.7, 0.05, 0.55, desk, px, 0.74, -2.0, true); for (const [dx, dz] of [[-0.3, -0.22], [0.3, -0.22], [-0.3, 0.22], [0.3, 0.22]]) box(0.05, 0.74, 0.05, desk, px + dx, 0.37, -2.0 + dz);
+  box(0.26, 0.07, 0.22, black, px, 0.795, -2.0); box(0.22, 0.05, 0.07, black, px, 0.865, -2.0);
+  const led = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.012, 0.02), new THREE.MeshBasicMaterial({ color: 0xff7a4a })); led.position.set(px - 0.08, 0.833, -1.93); group.add(led);
+
+  const hotspots = new Map<string, THREE.Vector3>(), stands = new Map<string, THREE.Vector3>(), items: Item[] = [];
+  for (const [id, def] of Object.entries(WORLD.hotspots)) {
+    const at = new THREE.Vector3(...def.at), stand = new THREE.Vector3(def.at[0], 0, -1.0);
+    hotspots.set(id, at); stands.set(id, stand);
+    items.push({ id, kind: 'nav', pos: at, stand, label: lang === 'vi' ? def.label.vi : def.label.en, href: def.href });
+  }
+  items.push({ id: 'exit', kind: 'door', to: 'site', pos: new THREE.Vector3(ex, 1.35, -2.5), stand: new THREE.Vector3(ex - 0.5, 0, -1.2), label: lang === 'vi' ? 'Ra web chính' : 'Enter the main site' });
+  return {
+    group, colliders, bulb, lamp, hotspots, stands, items,
+    door: { pivot, open: 0, glow: doorLight, panel: dpanel },
+    bounds: new THREE.Box3(new THREE.Vector3(-5.9, 0, -2.2), new THREE.Vector3(6.2, 3, 2.7)),
+    spawn: new THREE.Vector3(-5.2, 0, 0.9),
+  };
+}
+
 /** Something you can use in a scene: open a page, look at a painting, open the door. */
-export type Item = { id: string; kind: 'nav' | 'paint' | 'door'; pos: THREE.Vector3; stand: THREE.Vector3; label: string; href?: string; image?: string; caption?: string; /** yaw the character takes to face the thing */ face?: number };
+export type Item = { id: string; kind: 'nav' | 'paint' | 'door'; /** door: where it leads */ to?: 'room' | 'site'; pos: THREE.Vector3; stand: THREE.Vector3; label: string; href?: string; image?: string; caption?: string; /** yaw the character takes to face the thing */ face?: number };
 export type DoorData = { pivot: THREE.Object3D; open: number; glow: THREE.Light | null; panel: THREE.Object3D | null };
 export type SceneData = RoomData & { items?: Item[]; door?: DoorData };
 
@@ -38,8 +147,8 @@ const paintingCanvas = (i: number, title: string) => {
 };
 
 /**
- * A long, dim hall. The character walks away from the camera (towards -Z): paintings on both walls,
- * a desk phone (contact) on the way and a door at the far end that leads back to the main site.
+ * A long, dim hall. The character walks away from the camera (towards -Z): paintings on both walls
+ * and a door at the far end that opens into the wide room.
  * Stand-in until your own corridor.glb exists.
  */
 export function placeholderCorridor(lang: 'vi' | 'en'): SceneData {
@@ -75,16 +184,7 @@ export function placeholderCorridor(lang: 'vi' | 'en'): SceneData {
     items.push({ id: `paint${i + 1}`, kind: 'paint', pos: new THREE.Vector3(side * (W - 0.15), 1.45, z), stand: new THREE.Vector3(side * 0.55, 0, z), face: side * Math.PI / 2, label: title, image: p.src || cv.toDataURL('image/jpeg', 0.85), caption: lang === 'vi' ? p.caption.vi : p.caption.en });
   });
 
-  // the desk phone (contact), on a small table against the right wall
-  const pz = -6 - paintings.length * 4.6 + 2.3, tx = W - 0.32, black = new THREE.MeshStandardMaterial({ color: 0x0b0b0e, roughness: 0.25, metalness: 0.3 });
   const tbl = mat(0x4a3322, 0.55);
-  box(0.5, 0.05, 0.9, tbl, tx, 0.74, pz); for (const [dx, dz] of [[-0.2, -0.38], [0.2, -0.38], [-0.2, 0.38], [0.2, 0.38]]) box(0.05, 0.74, 0.05, tbl, tx + dx, 0.37, pz + dz);
-  colliders.push(new THREE.Box3(new THREE.Vector3(tx - 0.27, 0, pz - 0.47), new THREE.Vector3(tx + 0.27, 0.8, pz + 0.47)));
-  box(0.22, 0.07, 0.26, black, tx, 0.795, pz); box(0.07, 0.05, 0.22, black, tx, 0.865, pz);
-  const led = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.012, 0.02), new THREE.MeshBasicMaterial({ color: 0xff7a4a })); led.position.set(tx - 0.07, 0.833, pz + 0.1); group.add(led);
-  const def = WORLD.hotspots.contact;
-  items.push({ id: 'phone', kind: 'nav', pos: new THREE.Vector3(tx, 1.0, pz), stand: new THREE.Vector3(0.65, 0, pz), face: Math.PI / 2, label: lang === 'vi' ? def.label.vi : def.label.en, href: def.href });
-
   // the lamp at the start, on a small table against the left wall
   const lx = -W + 0.4, lz = -1.0;
   box(0.5, 0.05, 0.8, tbl, lx, 0.7, lz); for (const [dx, dz] of [[-0.2, -0.34], [0.2, -0.34], [-0.2, 0.34], [0.2, 0.34]]) box(0.05, 0.7, 0.05, tbl, lx + dx, 0.35, lz + dz);
@@ -105,7 +205,7 @@ export function placeholderCorridor(lang: 'vi' | 'en'): SceneData {
   const panel = new THREE.Mesh(new THREE.BoxGeometry(1.14, 2.3, 0.07), mat(0x5a3a22, 0.6)); panel.position.set(-0.57, 1.15, 0); panel.castShadow = true; pivot.add(panel);
   const knob = new THREE.Mesh(new THREE.SphereGeometry(0.035, 12, 10), mat(0xd8b46a, 0.3, 1)); knob.position.set(-1.0, 1.05, 0.06); pivot.add(knob);
   const doorLight = new THREE.PointLight(0xffd9a0, 0, 8, 2); doorLight.position.set(0, 1.5, Z1 + 1.3); group.add(doorLight);
-  items.push({ id: 'door', kind: 'door', pos: new THREE.Vector3(0, 1.4, Z1 + 0.3), stand: new THREE.Vector3(0, 0, Z1 + 1.9), label: lang === 'vi' ? 'Ra web chính' : 'Enter the main site' });
+  items.push({ id: 'door', kind: 'door', to: 'room', pos: new THREE.Vector3(0, 1.4, Z1 + 0.3), stand: new THREE.Vector3(0, 0, Z1 + 1.9), label: lang === 'vi' ? 'Vào phòng' : 'Enter the room' });
 
   return {
     group, colliders, bulb, lamp, hotspots: new Map(), stands: new Map(), items,

@@ -1,7 +1,7 @@
 # Câu chuyện 3D tương tác (`/world`)
 
-Luồng đầy đủ: màn hình loading của web → chạy tới 100% → nút **Nhấn để vào / Press to enter** → **màn hình loading thứ hai** (nạp thế giới 3D) → hành lang tối, bóng đèn sáng, nhân vật nhặt đèn → đi thẳng dọc hành lang (W) → tranh hai bên tường, điện thoại bàn (Liên hệ), cánh cửa cuối hành lang = ra web chính.
-Nút **Vào web chính · Skip** ở trên cùng và cánh cửa đều dẫn về trang chủ (`WORLD.skipHref`). Nút **Bỏ qua** ở màn hình loading đầu thì vào thẳng web, không qua thế giới 3D.
+Luồng đầy đủ: màn hình loading của web → chạy tới 100% → nút **Nhấn để vào / Press to enter** → **màn hình loading thứ hai** (nạp thế giới 3D) → hành lang tối, bóng đèn sáng, nhân vật nhặt đèn → đi thẳng dọc hành lang (W), hai bên tường chỉ có **tranh** → cánh cửa cuối hành lang mở ra **căn phòng ngang** (đi trái/phải bằng A/D, có tủ sách, tranh, bàn, **điện thoại bàn = Liên hệ**) → **cánh cửa bên tay phải** của phòng dẫn ra web chính.
+Nút **Vào web chính · Skip** ở trên cùng và cánh cửa bên phải đều dẫn về trang chủ (`WORLD.skipHref`). Nút **Bỏ qua** ở màn hình loading đầu thì vào thẳng web, không qua thế giới 3D.
 Chỉ trang chủ có nút "Nhấn để vào"; thêm `?world=0` để tắt. Quay lại `/world` trong cùng một lần truy cập thì bỏ qua đoạn nhặt đèn (thêm `?intro` để xem lại).
 
 
@@ -11,13 +11,14 @@ Chưa có file của bạn thì trang dùng **hành lang tạm + nhân vật t�
 ## Bỏ file vào đâu
 | File | Chỗ để | Ghi chú |
 |---|---|---|
+| Phòng ngang | `public/world/room.glb` | 1 file `.glb`, mặt trước nhìn về **+Z**, đi ngang theo **X** (tên: `COL_*`, `BOUNDS`, `SPAWN`, `HS_works/models/gallery/about`, `HS_contact` = điện thoại bàn, `DOOR` + `HS_exit` = cửa bên phải ra web) |
 | Hành lang | `public/world/corridor.glb` | 1 file `.glb`, đơn vị **mét**, trục **Y hướng lên**, hành lang chạy dọc **Z** (xem bảng đặt tên bên dưới) |
 | Tranh | `public/world/art/xxx.webp` | điền đường dẫn và tiêu đề vào `WORLD.paintings` trong `config.ts` (để trống `src` thì dùng tranh tạm) |
 | Nhân vật | `public/world/character.glb` | có rig + animation, tự co về cao 1,7 m (đổi trong `src/world/config.ts`) |
 
 Có file thì trang tự dùng, không cần sửa code. Không có thì dùng bản tạm.
 
-## Cách đặt tên trong Blender (hành lang)
+## Cách đặt tên trong Blender (hành lang; phòng ngang dùng chung quy ước, xem bảng trên)
 Hành lang chạy dọc theo trục **Z**: chỗ bắt đầu ở **+Z** (gần camera), cánh cửa ở đầu **−Z** (xa). Đặt đúng tên, xuất `.glb`, trang sẽ tự nhận:
 
 | Tên object | Là gì | Tác dụng |
@@ -27,13 +28,13 @@ Hành lang chạy dọc theo trục **Z**: chỗ bắt đầu ở **+Z** (gần 
 | `SPAWN` | empty | chỗ nhân vật đứng lúc bắt đầu |
 | `LAMP` | object | cây đèn nhân vật đi lại nhặt lên. Con của nó tên `BULB` là phần bóng đèn sáng |
 | `PT_1`, `PT_2`… | empty | đặt ngay giữa mỗi bức tranh, theo thứ tự từ gần tới xa. Tranh thứ n lấy ảnh và tiêu đề ở `WORLD.paintings[n-1]` |
-| `HS_contact` | empty | đặt ngay chiếc **điện thoại bàn** → trang Liên hệ |
-| `HS_works` `HS_models` `HS_gallery` `HS_about` | empty (tuỳ chọn) | điểm tương tác khác dẫn sang tab tương ứng |
+| `HS_contact` | empty | (phòng) đặt ngay chiếc **điện thoại bàn** → trang Liên hệ |
+| `HS_works` `HS_models` `HS_gallery` `HS_about` | empty (tuỳ chọn) | (phòng) điểm tương tác dẫn sang tab tương ứng |
 | `STAND_contact`… | empty (tuỳ chọn) | chỗ nhân vật đứng khi dùng điểm đó |
 | `DOOR` | object | cánh cửa cuối hành lang. Gốc xoay (origin) đặt ở bản lề, cửa mở quanh trục Y |
-| `HS_door` | empty | chỗ bấm cửa. Bấm vào thì cửa mở, nhân vật đi qua và ra **web chính** |
+| `HS_door` (hành lang) / `HS_exit` (phòng) | empty | chỗ bấm cửa. Ở hành lang: cửa mở, vào **phòng ngang**. Ở phòng: cửa bên phải, ra **web chính** |
 
-Mọi thứ đều **không bắt buộc**: người xem cứ đi thẳng (W) rồi ra cửa, không bị ép chạm vào tranh hay điện thoại.
+Mọi thứ đều **không bắt buộc**: người xem cứ đi thẳng rồi qua cửa, không bị ép chạm vào tranh hay điện thoại.
 
 Đèn của Blender (point, spot, sun) xuất theo `KHR_lights_punctual`. Nếu quá sáng hoặc quá tối, đổi `light.glbLightGain` trong `config.ts`.
 Bóng đổ: bật **Cast/Receive Shadow** tự động cho mọi mesh. Muốn đẹp thì bake lightmap vào texture trước.
