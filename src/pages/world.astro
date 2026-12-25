@@ -41,6 +41,19 @@
       .w-view img { max-height: 76vh; max-width: 100%; object-fit: contain; border-radius: 6px; box-shadow: 0 20px 80px rgb(0 0 0 / 70%); }
       .w-view h2 { margin: 0; font: 500 18px/1.3 inherit; color: #fff; text-align: center; }
       .w-view p { margin: 4px 0 0; color: #b9b6c9; text-align: center; font-size: 14px; }
+      .w-view h2 { font-family: 'Instrument Serif', Georgia, serif; font-weight: 400; font-size: clamp(26px, 4vw, 40px); letter-spacing: .01em; }
+      .w-view p { font-size: clamp(15px, 1.6vw, 19px); max-width: 520px; line-height: 1.55; }
+      .w-view__go { display: inline-block; margin-top: 18px; padding: 13px 26px; border: 1px solid rgb(255 255 255 / 45%); border-radius: 999px; color: #fff; text-decoration: none; font-size: 14px; letter-spacing: .12em; background: rgb(255 255 255 / 8%); }
+      .w-view__go[hidden] { display: none; }
+      .w-view__go:hover { background: rgb(255 255 255 / 20%); border-color: #fff; }
+      .w-mem { position: absolute; z-index: 4; left: 22px; bottom: 74px; display: flex; gap: 10px; align-items: center; font-size: 13px; letter-spacing: .14em; text-transform: uppercase; color: #cfcbe0; opacity: 0; transition: opacity .5s; pointer-events: none; }
+      .w-mem.is-on { opacity: 1; }
+      .w-mem i { width: 10px; height: 10px; border-radius: 50%; border: 1px solid #cfcbe0; transition: background .4s, box-shadow .4s; }
+      .w-mem i.is-got { background: #ffd7a8; border-color: #ffd7a8; box-shadow: 0 0 10px #ffb86b; }
+      .w-fx { position: absolute; inset: 0; z-index: 3; pointer-events: none; background: radial-gradient(ellipse at 50% 46%, transparent 42%, rgb(0 0 0 / 55%) 100%); }
+      .w-fx::after { content: ''; position: absolute; inset: -50%; opacity: .09; mix-blend-mode: overlay; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); animation: w-grain 1s steps(6) infinite; }
+      @keyframes w-grain { 0% { transform: translate(0, 0); } 20% { transform: translate(-3%, 2%); } 40% { transform: translate(2%, -4%); } 60% { transform: translate(-4%, -2%); } 80% { transform: translate(3%, 3%); } 100% { transform: translate(0, 0); } }
+      @media (prefers-reduced-motion: reduce) { .w-fx::after { animation: none; } }
       .w-view__x { position: absolute; top: 18px; right: 22px; font-size: 20px; color: #ccc; }
       .w-toast { position: absolute; top: 24px; left: 50%; translate: -50% 0; padding: 8px 14px; border-radius: 10px; background: rgb(12 12 18 / 80%); font: 12px ui-monospace, monospace; opacity: 0; transition: opacity .3s; }
       .w-toast.is-on { opacity: 1; }
@@ -54,7 +67,9 @@
       <div class="w-tags" data-w-tags></div>
       <div class="w-hint" data-w-hint></div>
       <a class="w-skip" href="/" data-w-skip>Vào web chính · Skip ›</a>
-      <div class="w-view" data-w-view hidden><figure><img alt="" /><figcaption><h2></h2><p></p></figcaption></figure><span class="w-view__x">✕</span></div>
+      <div class="w-fx" aria-hidden="true"></div>
+    <div class="w-mem" data-w-mem aria-live="polite"></div>
+    <div class="w-view" data-w-view hidden><figure><img alt="" /><figcaption><h2></h2><p></p><a class="w-view__go" data-w-view-go hidden></a></figcaption></figure><span class="w-view__x">✕</span></div>
       <div class="w-toast" data-w-toast></div>
       <div class="w-fade is-on" data-w-fade></div>
       <div class="w-loading" data-w-loading><div class="w-load__logo">JIRO</div><div class="w-load__tag">He hears colors</div><div class="w-load__count" data-w-count>0</div><i class="w-load__bar"><b data-w-bar></b></i><div class="w-load__note" data-w-note>LOADING WORLD</div></div>

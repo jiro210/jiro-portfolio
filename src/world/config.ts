@@ -56,6 +56,21 @@ export const WORLD = {
     about:   { label: { vi: 'Về tôi', en: 'About me' },       href: '/hire',            at: [2.6, 1.1, -2.0] },
     contact: { label: { vi: 'Liên hệ (điện thoại)', en: 'Contact (phone)' }, href: '/contact', at: [4.0, 1.0, -2.0] },
   } satisfies Record<string, HotspotDef>,
+  /**
+   * The story in the room: collect four memories, the broken mirror heals and shows your character, then the desk phone rings.
+   * ✏️ These lines are neutral stand-ins. Replace them with your own words (keep each one to 1-3 short sentences).
+   */
+  story: {
+    memories: [
+      { title: { vi: 'Nét vẽ đầu tiên', en: 'The first line' },  text: { vi: 'Mọi nhân vật đều bắt đầu từ một nét vẽ rất nhỏ.', en: 'Every character begins with one very small line.' } },
+      { title: { vi: 'Cây bút', en: 'The pen' },                 text: { vi: 'Có những đêm chỉ còn tiếng bút và một ngọn đèn.', en: 'Some nights there is only the sound of a pen and one lamp.' } },
+      { title: { vi: 'Giai điệu', en: 'A melody' },              text: { vi: 'Có thứ không nhìn thấy được, nhưng nghe thấy được.', en: 'Some things cannot be seen, but they can be heard.' } },
+      { title: { vi: 'Tấm ảnh cũ', en: 'An old photo' },          text: { vi: 'Nhìn lại để biết mình đã đi được bao xa.', en: 'Look back to see how far you have come.' } },
+    ],
+    mirror: { title: { vi: 'Tấm gương lành lại', en: 'The mirror mends' }, text: { vi: 'Mảnh cuối cùng: người đứng trong gương chính là người kể câu chuyện này.', en: 'The last piece: the one in the mirror is the one telling this story.' } },
+    phone: { title: { vi: 'Có cuộc gọi', en: 'A call' }, text: { vi: 'Câu chuyện còn dài, và nó cần một người cùng viết tiếp.', en: 'The story is not over, and it needs someone to write the next part with.' }, go: { vi: 'Nói chuyện với Jiro →', en: 'Talk to Jiro →' } },
+    labels: { mirrorLocked: { vi: 'Tấm gương vỡ', en: 'A broken mirror' }, mirrorMissing: { vi: 'Còn thiếu {n} mảnh ký ức', en: '{n} memories still missing' }, ring: { vi: 'Có cuộc gọi', en: 'Incoming call' }, counter: { vi: 'Mảnh ký ức', en: 'Memories' } },
+  },
   /** how close (metres, on the floor) you must be for an interaction */
   interactRange: 2.0,
   /**

@@ -63,3 +63,8 @@ Hành lang tối → bóng đèn nhấp nháy rồi sáng → nhân vật đi t�
 ## Chỉnh nhanh
 Mọi thứ nằm trong `src/world/config.ts`: tốc độ đi, độ cao và khoảng cách camera, độ bám theo, độ zoom, bloom, màu đèn, tên các điểm tương tác và đích đến.
 Chế độ **HD** (nút HD của web) tắt bloom, bóng mềm và giảm độ phân giải để chạy mượt trên máy yếu.
+
+## Cốt truyện trong phòng ngang
+Bản phòng tạm hiện có: **4 mảnh ký ức** bay lơ lửng (nhặt bằng cách bấm) → **tấm gương vỡ** lành lại và phản chiếu nhân vật → **điện thoại bàn** đổ chuông → bấm để nghe lời nhắn và nút sang trang Liên hệ → cửa bên phải ra web. Không bắt buộc: có thể đi thẳng ra cửa.
+Lời thoại nằm ở `WORLD.story` trong `src/world/config.ts` (đang là câu trung tính, bạn thay bằng lời của bạn).
+Với `room.glb` riêng, các điểm cốt truyện (mảnh ký ức, gương) hiện chỉ có ở phòng tạm; `HS_contact` (điện thoại) và `HS_exit` (cửa) vẫn dùng được.

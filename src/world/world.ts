@@ -10,7 +10,7 @@ import { loadCharacter, placeholderCharacter, type Rig } from './character';
 import { loadRoom } from './room';
 import { placeholderCorridor, placeholderRoom, type Item, type SceneData } from './placeholder';
 
-type Spot = Item & { marker: THREE.Sprite; hit: THREE.Mesh; tag: HTMLElement; glow: number };
+type Spot = Item & { marker: THREE.Sprite; hit: THREE.Mesh; tag: HTMLElement; glow: number; done?: boolean };
 
 type SceneId = 'corridor' | 'room';
 
@@ -37,7 +37,7 @@ export async function startWorld(host: HTMLElement) {
   const homeHref = localize(WORLD.skipHref);
   const $ = <T extends HTMLElement>(s: string) => host.querySelector<T>(s)!;
   const hint = $('[data-w-hint]'), fade = $('[data-w-fade]'), skipBtn = $<HTMLAnchorElement>('[data-w-skip]'), loading = $('[data-w-loading]'), tags = $('[data-w-tags]'), toast = $('[data-w-toast]');
-  const viewer = $('[data-w-view]'), viewImg = viewer.querySelector('img')!, viewTitle = viewer.querySelector('h2')!, viewText = viewer.querySelector('p')!;
+  const viewer = $('[data-w-view]'), viewImg = viewer.querySelector('img')!, viewTitle = viewer.querySelector('h2')!, viewText = viewer.querySelector('p')!, viewGo = viewer.querySelector<HTMLAnchorElement>('[data-w-view-go]')!, memBox = $('[data-w-mem]');
   skipBtn.href = homeHref;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -114,10 +114,18 @@ export async function startWorld(host: HTMLElement) {
       const tag = document.createElement('button'); tag.type = 'button'; tag.className = 'w-tag'; tag.textContent = it.label; tags.append(tag);
       scene.add(marker, hit); spots.push({ ...it, marker, hit, tag, glow: 0 });
     }
+    drawMem();
     hint.innerHTML = id === 'corridor'
       ? (vi ? '<span><kbd>W</kbd> đi tới · <kbd>S</kbd> lùi · <kbd>A</kbd><kbd>D</kbd> nhích ngang</span><span><kbd>Shift</kbd> chạy</span><span>Tranh: bấm để xem nếu muốn · đi hết hành lang để vào phòng</span>' : '<span><kbd>W</kbd> walk ahead · <kbd>S</kbd> back · <kbd>A</kbd><kbd>D</kbd> sidestep</span><span><kbd>Shift</kbd> run</span><span>Click a painting if you like · walk to the end to enter the room</span>')
       : (vi ? '<span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> di chuyển</span><span><kbd>Shift</kbd> chạy</span><span>Click / <kbd>E</kbd> tương tác · cửa bên phải ra web chính</span>' : '<span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move</span><span><kbd>Shift</kbd> run</span><span>Click / <kbd>E</kbd> interact · the door on the right leads to the site</span>');
   }
+
+  // ───────── dust floating in the air (follows the character, so it is always around)
+  const DUST = q.id === 'full' ? 170 : 70, dustPos = new Float32Array(DUST * 3), dustVel = new Float32Array(DUST);
+  for (let i = 0; i < DUST; i++) { dustPos[i * 3] = (Math.random() - 0.5) * 9; dustPos[i * 3 + 1] = Math.random() * 3.2; dustPos[i * 3 + 2] = (Math.random() - 0.5) * 9; dustVel[i] = 0.012 + Math.random() * 0.03; }
+  const dustGeo = new THREE.BufferGeometry(); dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
+  const dust = new THREE.Points(dustGeo, new THREE.PointsMaterial({ size: 0.035, map: tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: 0xffe2bf, opacity: 0.2, sizeAttenuation: true }));
+  dust.frustumCulled = false; scene.add(dust);
 
   // ───────── post: a little bloom on Full quality
   let composer: EffectComposer | null = null, bloom: UnrealBloomPass | null = null;
@@ -162,7 +170,7 @@ export async function startWorld(host: HTMLElement) {
   const sleep = (s: number) => new Promise<void>((r) => timers.push({ t: s, r }));
   const controllable = () => !locked && !target;
   const floorDist = (a: THREE.Vector3, b: THREE.Vector3) => Math.hypot(a.x - b.x, a.z - b.z);
-  const nearest = () => { let best: Spot | null = null, bd = WORLD.interactRange * 0.9; for (const s of spots) { const d = floorDist(pos, s.stand); if (d < bd) { bd = d; best = s; } } return best; };
+  const nearest = () => { let best: Spot | null = null, bd = WORLD.interactRange * 0.9; for (const s of spots) { if (s.done) continue; const d = floorDist(pos, s.stand); if (d < bd) { bd = d; best = s; } } return best; };
   const walkTo = (p: THREE.Vector3) => new Promise<void>((r) => { target = p.clone(); arrive = r; });
   const face = (p: THREE.Vector3) => { yaw = Math.atan2(p.x - pos.x, p.z - pos.z); };
   const blocked = (x: number, z: number) => {
@@ -184,17 +192,47 @@ export async function startWorld(host: HTMLElement) {
     step();
   });
   let ghost = false;   // lets the character walk through walls (into the doorway)
-  const closeViewer = () => { viewer.classList.remove('is-on'); setTimeout(() => { if (!viewer.classList.contains('is-on')) viewer.hidden = true; }, 300); if (viewing) { viewing = false; locked = false; hint.classList.add('is-on'); } };
+  const closeViewer = () => { camHold = null; viewer.classList.remove('is-on'); setTimeout(() => { if (!viewer.classList.contains('is-on')) viewer.hidden = true; }, 300); if (viewing) { viewing = false; locked = false; hint.classList.add('is-on'); } };
   let viewing = false;
-  viewer.addEventListener('click', closeViewer); addEventListener('keydown', (e) => { if (e.code === 'Escape' && viewing) closeViewer(); });
+  viewer.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('a')) return; closeViewer(); }); addEventListener('keydown', (e) => { if (e.code === 'Escape' && viewing) closeViewer(); });
+  // ───────── the story in the room: four memories, the mirror, the phone
+  let camHold: number | null = null;   // the camera stays here (x) while the mirror shows the character
+  const story = { got: new Set<number>(), healed: false, answered: false };
+  const L = (o: { vi: string; en: string }) => (vi ? o.vi : o.en);
+  const showText = (title: string, text: string, go?: { label: string; href: string }) => {
+    viewTitle.textContent = title; viewText.textContent = text; viewImg.hidden = true; viewImg.removeAttribute('src');
+    viewGo.hidden = !go; if (go) { viewGo.textContent = go.label; viewGo.href = go.href; }
+    viewer.hidden = false; requestAnimationFrame(() => viewer.classList.add('is-on')); viewing = true;
+  };
+  const memTotal = WORLD.story.memories.length;
+  const drawMem = () => { memBox.innerHTML = `<span>${L(WORLD.story.labels.counter)}</span>` + Array.from({ length: memTotal }, (_, i) => `<i class="${story.got.has(i + 1) ? 'is-got' : ''}"></i>`).join(''); memBox.classList.toggle('is-on', sceneId === 'room'); };
+  const toastMsg = async (t: string) => { toast.textContent = t; toast.classList.add('is-on'); await sleep(2.2); toast.classList.remove('is-on'); };
   async function activate(s: Spot) {
     if (locked) return; locked = true; hint.classList.remove('is-on');
     if (floorDist(pos, s.stand) > 0.5) await walkTo(s.stand);
+    if (s.kind === 'mirror' && story.got.size < memTotal) {
+      face(s.pos); locked = false; hint.classList.add('is-on'); void toastMsg(L(WORLD.story.labels.mirrorMissing).replace('{n}', String(memTotal - story.got.size))); return;
+    }
     if (s.kind === 'paint') {
-      yaw = s.face ?? yaw; viewTitle.textContent = s.label; viewText.textContent = s.caption ?? ''; viewImg.src = s.image ?? '';
+      yaw = s.face ?? yaw; viewTitle.textContent = s.label; viewText.textContent = s.caption ?? ''; viewImg.hidden = false; viewGo.hidden = true; viewImg.src = s.image ?? '';
       viewer.hidden = false; requestAnimationFrame(() => viewer.classList.add('is-on')); viewing = true; return;
     }
     face(s.pos); rig.play('interact'); await sleep(0.8);
+    if (s.kind === 'memory') {
+      story.got.add(s.n!); if (s.obj) s.obj.visible = false; s.marker.visible = false; s.tag.hidden = true; s.hit.layers.set(1); s.done = true; drawMem();
+      const m = WORLD.story.memories[s.n! - 1]; showText(L(m.title), L(m.text)); return;
+    }
+    if (s.kind === 'mirror') {
+      room.story?.heal?.(); story.healed = true; s.tag.textContent = L(WORLD.story.mirror.title);
+      const ph = spots.find((x) => x.id === 'contact'); if (ph) ph.tag.textContent = L(WORLD.story.labels.ring);
+      // step aside so the mirror shows the character, give it a moment, then the words
+      await walkTo(new THREE.Vector3(s.pos.x + 0.55, 0, -0.4)); face(s.pos); camHold = s.pos.x - 0.3; await sleep(2.6);
+      showText(L(WORLD.story.mirror.title), L(WORLD.story.mirror.text)); return;
+    }
+    if (s.id === 'contact' && story.healed && !story.answered) {
+      story.answered = true; s.tag.textContent = L(WORLD.hotspots.contact.label);
+      showText(L(WORLD.story.phone.title), L(WORLD.story.phone.text), { label: L(WORLD.story.phone.go), href: localize(s.href!) }); return;
+    }
     if (s.kind === 'door') {
       await doorOpen(1, 1.3); await sleep(0.3);
       ghost = true; yaw = Math.PI; await walkTo(new THREE.Vector3(s.stand.x, 0, s.pos.z - 1.4));
@@ -286,7 +324,7 @@ export async function startWorld(host: HTMLElement) {
     camDist = damp(camDist, wantDist, 2.2, dt);
     camSway = damp(camSway, ptr.x * C.sway, 2, dt);
     if (sceneId === 'room') {   // the wide room: the camera slides sideways with the character
-      camX = clamp(damp(camX, pos.x * C.follow, C.damping, dt), room.bounds.min.x + C.margin, room.bounds.max.x - C.margin);
+      camX = clamp(damp(camX, camHold ?? pos.x * C.follow, C.damping, dt), room.bounds.min.x + C.margin, room.bounds.max.x - C.margin);
       camLookX = damp(camLookX, pos.x + Math.sin(yaw) * C.lookAhead * Math.min(1, speed), 2.4, dt);
       camera.position.set(camX + camSway, C.eye + ptr.y * -0.04, pos.z * 0.5 + camDist);
       camLook.set(camLookX * 0.7 + camX * 0.3, C.eye - 0.2 - camPush * 0.1, pos.z * 0.5);
@@ -304,6 +342,7 @@ export async function startWorld(host: HTMLElement) {
     host.style.cursor = hover ? 'pointer' : '';
     const t = clock.elapsedTime;
     for (const s of spots) {
+      if (s.done) continue;
       const near = floorDist(pos, s.stand) < WORLD.interactRange * 0.9 || s === hover;
       s.glow = damp(s.glow, near && level > 0.12 ? 1 : 0, 4, dt);
       (s.marker.material as THREE.SpriteMaterial).opacity = s.glow * (0.65 + Math.sin(t * 3 + s.pos.x) * 0.2);
@@ -315,6 +354,18 @@ export async function startWorld(host: HTMLElement) {
       s.tag.style.transform = `translate(-50%, -150%) translate(${(v.x * 0.5 + 0.5) * host.clientWidth}px, ${(-v.y * 0.5 + 0.5) * host.clientHeight - 14}px)`;
       s.tag.classList.toggle('is-hot', s === hover || s === nearSpot);
     }
+    // story props: floating memories, the ringing phone, the door that starts to glow once the story is told
+    for (const s of spots) if (s.kind === 'memory' && s.obj && !s.done) { s.obj.position.y = s.pos.y + Math.sin(t * 1.6 + s.n!) * 0.05; s.obj.rotation.y += dt * 0.9; s.obj.rotation.x += dt * 0.4; }
+    if (room.story?.led) { const ring = story.healed && !story.answered; (room.story.led.material as THREE.MeshBasicMaterial).color.set(ring && Math.sin(t * 14) > 0 ? 0xff3b2f : ring ? 0x300a08 : 0xff7a4a); }
+    if (story.healed && room.door && room.door.open < 0.05 && room.door.glow) room.door.glow.intensity = 1.6 + Math.sin(t * 1.8) * 0.5;
+    // drifting dust in the light, around the character
+    dust.position.set(pos.x, 0, pos.z);
+    for (let i = 0; i < DUST; i++) {
+      const j = i * 3; dustPos[j + 1] += dustVel[i] * dt; dustPos[j] += Math.sin(t * 0.3 + i) * 0.04 * dt;
+      if (dustPos[j + 1] > 3.2) dustPos[j + 1] = 0.1;
+    }
+    (dust.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
+    (dust.material as THREE.PointsMaterial).opacity = 0.18 + 0.42 * Math.min(1, level + (holding ? 0.4 : 0));
     if (composer) composer.render(dt); else renderer.render(scene, camera);
   };
   const vis = () => { hidden = document.hidden; clock.getDelta(); };

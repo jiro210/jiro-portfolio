@@ -1132,3 +1132,13 @@ html[data-intro="on"] .intro--lift { animation: intro-lift 1.1s cubic-bezier(.7,
 
 /* plain black behind everything: the 3D background is being redesigned */
 html, body { background: #000; }
+
+/* ═════════ 3D hero: chest-up at the top, scrolling shows the whole body; the 2D hero layer steps aside ═════════ */
+.hero3d { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; opacity: 0; }
+html.hero3d-hover { cursor: pointer; }
+.hero-descent { display: none; }
+html[data-hero3d] .char-layer[data-layer="hero"] { display: none; }
+html[data-hero3d] .hero { grid-template-rows: calc(100svh - 84px) calc(var(--hero3d-screens, 1.35) * 100svh); align-content: start; }
+html[data-hero3d] .hero-descent { display: block; grid-column: 1 / -1; }
+html[data-hero3d] .hero-copy { grid-row: 1; }
+html[data-hero3d] .scroll-cue { bottom: auto; top: calc(100svh - 84px - 86px); }

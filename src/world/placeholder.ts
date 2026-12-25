@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { WORLD } from './config';
 
 export type RoomData = {
@@ -84,10 +85,6 @@ export function placeholderRoom(lang: 'vi' | 'en'): SceneData {
     art.castShadow = false;
   });
 
-  // works easel / poster
-  box(1.5, 1.05, 0.05, mat(0x15171d, 0.5), 0.3, 1.65, -2.55);
-  box(1.36, 0.92, 0.02, new THREE.MeshStandardMaterial({ color: 0x1b1630, emissive: 0x6d4cd8, emissiveIntensity: 0.18, roughness: 0.5 }), 0.3, 1.65, -2.52);
-
   // desk (about)
   const desk = mat(0x4a3322, 0.55);
   box(1.7, 0.07, 0.8, desk, 2.7, 0.76, -1.9, true);
@@ -117,14 +114,37 @@ export function placeholderRoom(lang: 'vi' | 'en'): SceneData {
   const led = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.012, 0.02), new THREE.MeshBasicMaterial({ color: 0xff7a4a })); led.position.set(px - 0.08, 0.833, -1.93); group.add(led);
 
   const hotspots = new Map<string, THREE.Vector3>(), stands = new Map<string, THREE.Vector3>(), items: Item[] = [];
-  for (const [id, def] of Object.entries(WORLD.hotspots)) {
-    const at = new THREE.Vector3(...def.at), stand = new THREE.Vector3(def.at[0], 0, -1.0);
-    hotspots.set(id, at); stands.set(id, stand);
-    items.push({ id, kind: 'nav', pos: at, stand, label: lang === 'vi' ? def.label.vi : def.label.en, href: def.href });
-  }
+  const def = WORLD.hotspots.contact, cat = new THREE.Vector3(...def.at), cst = new THREE.Vector3(def.at[0], 0, -1.0);
+  hotspots.set('contact', cat); stands.set('contact', cst);
+  items.push({ id: 'contact', kind: 'nav', pos: cat, stand: cst, label: lang === 'vi' ? def.label.vi : def.label.en, href: def.href });
+
+  // four floating memories
+  const shardColors = [0xffb86b, 0x8f7bff, 0x6be0ff, 0xff7aa8], shardX = [-4.3, -2.2, 1.8, 3.0];
+  WORLD.story.memories.forEach((m, i) => {
+    const shard = new THREE.Mesh(new THREE.IcosahedronGeometry(0.11, 0), new THREE.MeshStandardMaterial({ color: shardColors[i], emissive: shardColors[i], emissiveIntensity: 1.6, roughness: 0.25, metalness: 0.2 }));
+    shard.position.set(shardX[i], 1.15, -1.7); shard.name = `MEM_${i + 1}`; group.add(shard);
+    items.push({ id: `mem${i + 1}`, kind: 'memory', n: i + 1, obj: shard, pos: shard.position.clone(), stand: new THREE.Vector3(shardX[i], 0, -0.95), label: lang === 'vi' ? m.title.vi : m.title.en });
+  });
+
+  // the broken mirror on the back wall; once healed it becomes a real mirror showing the character
+  const mx = 0.3, mirrorGroup = new THREE.Group(); mirrorGroup.position.set(mx, 1.45, -2.58); group.add(mirrorGroup);
+  box(1.3, 2.1, 0.08, mat(0x2a1b12, 0.5), mx, 1.45, -2.62);
+  const darkGlass = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.9), new THREE.MeshStandardMaterial({ color: 0x0b0d14, roughness: 0.15, metalness: 0.8 })); mirrorGroup.add(darkGlass);
+  const crackTex = canvasTex(256, 512, (g) => {
+    g.strokeStyle = 'rgba(220,230,255,.85)'; g.lineWidth = 2;
+    for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2 + Math.random() * 0.3; let x = 150, y = 190; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 6; k++) { x += Math.cos(a + (Math.random() - 0.5) * 0.7) * 38; y += Math.sin(a + (Math.random() - 0.5) * 0.7) * 38; g.lineTo(x, y); } g.stroke(); }
+    g.lineWidth = 1; for (let i = 0; i < 5; i++) { g.beginPath(); g.arc(150, 190, 30 + i * 28, 0, Math.PI * 2); g.stroke(); }
+  });
+  const crack = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.9), new THREE.MeshBasicMaterial({ map: crackTex, transparent: true, depthWrite: false })); crack.position.z = 0.01; crack.name = 'MIRROR_CRACK'; mirrorGroup.add(crack);
+  const heal = () => {
+    mirrorGroup.remove(darkGlass);
+    const refl = new Reflector(new THREE.PlaneGeometry(1.1, 1.9), { textureWidth: 512, textureHeight: 1024, color: 0xb8b8c8, clipBias: 0.003 });
+    refl.position.z = 0.005; mirrorGroup.add(refl); crack.visible = false;
+  };
+  items.push({ id: 'mirror', kind: 'mirror', pos: new THREE.Vector3(mx, 1.4, -2.45), stand: new THREE.Vector3(mx, 0, -1.0), label: lang === 'vi' ? WORLD.story.labels.mirrorLocked.vi : WORLD.story.labels.mirrorLocked.en });
   items.push({ id: 'exit', kind: 'door', to: 'site', pos: new THREE.Vector3(ex, 1.35, -2.5), stand: new THREE.Vector3(ex - 0.5, 0, -1.2), label: lang === 'vi' ? 'Ra web chính' : 'Enter the main site' });
   return {
-    group, colliders, bulb, lamp, hotspots, stands, items,
+    group, colliders, bulb, lamp, hotspots, stands, items, story: { crack, heal, led },
     door: { pivot, open: 0, glow: doorLight, panel: dpanel },
     bounds: new THREE.Box3(new THREE.Vector3(-5.9, 0, -2.2), new THREE.Vector3(6.2, 3, 2.7)),
     spawn: new THREE.Vector3(-5.2, 0, 0.9),
@@ -132,9 +152,11 @@ export function placeholderRoom(lang: 'vi' | 'en'): SceneData {
 }
 
 /** Something you can use in a scene: open a page, look at a painting, open the door. */
-export type Item = { id: string; kind: 'nav' | 'paint' | 'door'; /** door: where it leads */ to?: 'room' | 'site'; pos: THREE.Vector3; stand: THREE.Vector3; label: string; href?: string; image?: string; caption?: string; /** yaw the character takes to face the thing */ face?: number };
+export type Item = { id: string; kind: 'nav' | 'paint' | 'door' | 'memory' | 'mirror'; /** memory: which one (1-4) */ n?: number; /** the object that disappears when collected */ obj?: THREE.Object3D; /** door: where it leads */ to?: 'room' | 'site'; pos: THREE.Vector3; stand: THREE.Vector3; label: string; href?: string; image?: string; caption?: string; /** yaw the character takes to face the thing */ face?: number };
 export type DoorData = { pivot: THREE.Object3D; open: number; glow: THREE.Light | null; panel: THREE.Object3D | null };
-export type SceneData = RoomData & { items?: Item[]; door?: DoorData };
+export type StoryParts = { crack?: THREE.Object3D; heal?: () => void; led?: THREE.Mesh };
+export type SceneData = RoomData & {
+  story?: StoryParts; items?: Item[]; door?: DoorData };
 
 const paintingCanvas = (i: number, title: string) => {
   const w = 640, h = 800, c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d')!;

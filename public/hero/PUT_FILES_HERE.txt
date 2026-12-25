@@ -1,0 +1,3 @@
+Put your hero character here as hero.glb (public/hero/hero.glb).
+If it is missing, the site tries public/world/character.glb, and if that is missing too the old 2D hero stays.
+See docs/hero-3d.md for the animation names.

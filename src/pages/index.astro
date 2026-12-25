@@ -47,6 +47,7 @@ const serviceCopy: Record<string, { en: string; vi: string }> = {
     </div>
 
     <div class="hero-caption" aria-hidden="true"><b>{locale === 'vi' ? 'KHÔNG GIAN NHÂN VẬT · 01' : 'CHARACTER SPACE · 01'}</b><span>{locale === 'vi' ? 'Ánh sáng · Chuyển động · Hình khối' : 'Light · Motion · Form'}</span></div>
+    <div class="hero-descent" aria-hidden="true"></div>
     <a class="scroll-cue" href="#selected-work"><span class="scroll-cue__orb" aria-hidden="true">↓</span>{locale === 'vi' ? 'Cuộn để khám phá' : 'Scroll to explore'}</a>
   </section>
 
@@ -104,5 +105,6 @@ const serviceCopy: Record<string, { en: string; vi: string }> = {
     import '../scripts/hero-words';
     import '../scripts/lucian-parallax';
     import '../scripts/float';
+    import '../hero3d/hero-3d';
   </script>
 </BaseLayout>
