@@ -1,1 +1,1 @@
-Put room.glb, character.glb and (optionally) intro.mp4 here. See docs/world-assets.md
+Đặt character.glb (nhân vật trang chủ) và art/ ở đây. story-mc.glb là nhân vật tạm của /world. Xem docs/world-assets.md
