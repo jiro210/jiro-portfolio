@@ -1,6 +1,4 @@
-/** Phần chỉnh được mà không cần đụng mã truyện. Xem docs/world-assets.md. */
-export type L10n = { vi: string; en: string };
-
+/** Model của nhân vật ở trang chủ. Nội dung truyện /world chỉnh trong /admin/story. */
 export const WORLD = {
   /** dùng bởi nhân vật ở trang chủ (hero 3D) qua src/world/character.ts */
   character: {
@@ -15,13 +13,4 @@ export const WORLD = {
     run: ['run'],
     interact: ['interact', 'pickup', 'pick', 'grab', 'use'],
   },
-  /**
-   * Ba khung tranh dọc hành lang của /world, từ gần tới xa (trái, phải, trái).
-   * src = ảnh trong public/world/art/ (để '' thì hiện khung trống).
-   */
-  paintings: [
-    { src: '', title: { vi: 'Tác phẩm 1', en: 'Artwork 1' }, caption: { vi: '', en: '' } },
-    { src: '', title: { vi: 'Tác phẩm 2', en: 'Artwork 2' }, caption: { vi: '', en: '' } },
-    { src: '', title: { vi: 'Tác phẩm 3', en: 'Artwork 3' }, caption: { vi: '', en: '' } },
-  ] as { src: string; title: L10n; caption: L10n }[],
 };

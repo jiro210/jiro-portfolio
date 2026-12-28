@@ -3,7 +3,6 @@
 // Thay bằng .glb thật sau, giữ nguyên các handle được trả về.
 import * as THREE from 'three';
 import {tr} from '../core/i18n.js';
-import {WORLD} from '../../world/config';
 
 export function buildWorld(S) {
 const V=(x,y,z)=>new THREE.Vector3(x,y,z);
@@ -26,8 +25,7 @@ for(const[x,z]of[[2.09,-5.5],[-2.09,-15.5],[2.09,-15.5],[-2.09,-23],[2.09,-28.5]
   for(const[w,h,px,py]of[[.06,2,0,0],[1.1,.06,0,.3],[.1,2,-.58,0],[.1,2,.58,0],[1.3,.14,0,-1.05]])box(w,h,.08,wood,px,py,.02,g)}
 const pics=[];
 [[-2.08,-11,'I'],[2.08,-21,'II'],[-2.08,-28,'III']].forEach(([x,z,n],i)=>{const g=new THREE.Group();g.position.set(x,1.75,z);g.rotation.y=x>0?-Math.PI/2:Math.PI/2;S.add(g);
-  box(1.3,1.6,.08,brass,0,0,0,g);const p=new THREE.Mesh(new THREE.PlaneGeometry(1.1,1.4),mat(0xffffff,{emissive:0x4a4036,map:tex(220,280,(c,w,h)=>{c.fillStyle='#2b241d';c.fillRect(0,0,w,h);c.fillStyle='#cbb995';c.font='60px Georgia';c.textAlign='center';c.fillText(n,w/2,h/2);c.font='18px sans-serif';c.fillText(tr('chờ tác phẩm','coming soon'),w/2,h/2+40)})}));p.position.z=.05;g.add(p);pics.push({n,i,pos:V(x,1.6,z)});
-  const src=WORLD.paintings[i]?.src;if(src)new THREE.TextureLoader().load(src,t=>{t.colorSpace=THREE.SRGBColorSpace;p.material.map=t;p.material.needsUpdate=true})});
+  box(1.3,1.6,.08,brass,0,0,0,g);const p=new THREE.Mesh(new THREE.PlaneGeometry(1.1,1.4),mat(0xffffff,{emissive:0x4a4036,map:tex(220,280,(c,w,h)=>{c.fillStyle='#2b241d';c.fillRect(0,0,w,h);c.fillStyle='#cbb995';c.font='60px Georgia';c.textAlign='center';c.fillText(n,w/2,h/2);c.font='18px sans-serif';c.fillText(tr('chờ tác phẩm','coming soon'),w/2,h/2+40)})}));p.position.z=.05;g.add(p);pics.push({n,i,pos:V(x,1.6,z),mesh:p});});
 const door=[-1,1].map(s=>{const g=new THREE.Group();g.position.set(s*1.6,0,-33.9);S.add(g);box(1.58,3.6,.14,wood,-s*.8,1.8,0,g);for(const y of[.6,1.8,3])box(1.58,.08,.18,brass,-s*.8,y,0,g);box(.1,.1,.24,brass,-s*1.42,1.5,0,g);return g});
 box(.7,4.5,.3,stone,-1.95,2.25,-34);box(.7,4.5,.3,stone,1.95,2.25,-34);box(4.4,1,.3,stone,0,4.1,-34);
 
@@ -38,7 +36,7 @@ box(2,4.5,.3,stone,-3.1,2.25,-34.05);box(2,4.5,.3,stone,3.1,2.25,-34.05);
 box(3,.012,2.6,mat(0x3d1016),0,.006,-38.5);
 const linen=mat(0x6d6a72),dark=mat(0x2a1a10);
 box(1.6,.09,1,wood,0,.76,-38.5);for(const x of[-.72,.72])for(const z of[-38.92,-38.08])box(.09,.76,.09,dark,x,.38,z);
-box(2.1,.35,2.7,wood,2.85,.2,-40.8);box(2,.2,2.6,linen,2.85,.47,-40.8);box(1.5,.18,.5,mat(0x9c988f),2.9,.66,-41.8);box(2.1,1.3,.12,dark,2.85,.75,-42.2);
+box(2.1,.08,2.7,wood,2.85,.37,-40.8);box(2,.16,2.6,linen,2.85,.49,-40.8);for(const x of[1.9,3.8])for(const z of[-39.55,-42.05])box(.12,.34,.12,dark,x,.17,z);box(1.5,.18,.5,mat(0x9c988f),2.9,.66,-41.8);box(2.1,1.3,.12,dark,2.85,.75,-42.2);
 /* gương vỡ */
 box(.1,2.2,1.3,brass,-3.98,1.35,-38);
 const mirror=new THREE.Mesh(new THREE.PlaneGeometry(1.1,2),mat(0xffffff,{metalness:.3,roughness:.25,map:tex(220,400,(g,w,h)=>{const gr=g.createLinearGradient(0,0,w,h);gr.addColorStop(0,'#56657a');gr.addColorStop(1,'#151b26');g.fillStyle=gr;g.fillRect(0,0,w,h);g.strokeStyle='#e6eefc';g.lineWidth=2;for(let i=0;i<11;i++){g.beginPath();g.moveTo(120,150);let x=120,y=150,a=i*.57;for(let k=0;k<5;k++){x+=Math.cos(a+Math.sin(k*9+i)*.5)*55;y+=Math.sin(a+Math.sin(k*7+i)*.5)*55;g.lineTo(x,y)}g.stroke()}})}));
@@ -77,5 +75,19 @@ const legs=[-1,1].map(s=>{const g=limb(.86,.085,cloth,body,s*.13,.9,0);box(.14,.
 const arms=[-1,1].map(s=>{const g=limb(.66,.055,cloth,body,s*.3,1.37,-.05);const h=new THREE.Mesh(new THREE.SphereGeometry(.058,10,8),skin);h.position.y=-.68;g.add(h);return g});
 
 
-return {sky,glass,rainT,pics,door,exitDoor,papers,lockbox,lid,lamp,lampIn,lampL,LAMP,dropLamp,body,legs,arms};
+/* ---------- tủ, hộp thiếc, mảnh gương, vạch bệ cửa, núm số ---------- */
+box(.8,1.9,1.3,dark,-3.6,.95,-41.2);for(const z of[-41.5,-40.9])box(.04,.5,.04,brass,-3.18,1,z);box(.9,.08,1.4,wood,-3.6,1.94,-41.2);
+const tin=new THREE.Group();S.add(tin);box(.3,.16,.22,new THREE.MeshStandardMaterial({color:0x9aa4ad,metalness:.7,roughness:.4,emissive:0x1c2430}),0,.08,0,tin);
+const TIN_TOP=V(-3.3,1.98,-41.2),TIN_FLOOR=V(-2.85,.01,-41.2);tin.position.copy(TIN_TOP);
+const shardMat=new THREE.MeshStandardMaterial({color:0xcfe0ff,metalness:.9,roughness:.15,emissive:0x2a3a5c,side:THREE.DoubleSide});
+function shardMesh(){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute([-.11,0,.05,.12,0,.02,-.02,0,-.13],3));g.computeVertexNormals();return new THREE.Mesh(g,shardMat)}
+const shard=shardMesh();shard.position.set(-.45,.02,-38.3);S.add(shard);
+const hole=new THREE.Mesh(new THREE.CircleGeometry(.2,3),new THREE.MeshBasicMaterial({color:0x05070a}));hole.position.set(-3.91,.75,-37.68);hole.rotation.y=Math.PI/2;S.add(hole);
+const marks=new THREE.Mesh(new THREE.PlaneGeometry(.7,.16),new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}));marks.position.set(-2,1.14,-42.69);marks.rotation.x=-Math.PI/2.6;S.add(marks);
+function drawMarks(n){marks.material.map=tex(280,64,(g,w,h)=>{g.strokeStyle='#ffe2b0';g.lineWidth=5;for(let i=0;i<n;i++){g.beginPath();g.moveTo(30+i*24,10);g.lineTo(24+i*24,54);g.stroke()}});marks.material.needsUpdate=true}
+const knob=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.03,12),brass);knob.rotation.x=Math.PI/2;knob.position.set(.14,.09,.155);knob.visible=false;lockbox.add(knob);
+const lampOnTable=()=>{lamp.position.set(.12,.95,-38.75);lampIn.rotation.set(0,0,0);lamp.scale.setScalar(.85)};
+
+return {sky,glass,rainT,pics,door,exitDoor,papers,lockbox,lid,lamp,lampIn,lampL,LAMP,dropLamp,lampOnTable,body,legs,arms,
+  tin,TIN_TOP,TIN_FLOOR,shard,shardMesh,hole,marks,drawMarks,knob,art:pics};
 }

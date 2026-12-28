@@ -1,1 +1,2 @@
-Đặt character.glb (nhân vật trang chủ) và art/ ở đây. story-mc.glb là nhân vật tạm của /world. Xem docs/world-assets.md
+Đặt character.glb (nhân vật trang chủ) ở đây. story-mc.glb là nhân vật tạm của /world.
+Tranh và animation của /world tải ở /admin/story. Xem docs/world-assets.md

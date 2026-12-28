@@ -16,5 +16,10 @@ export const POSE = {
   pullL: [['LeftArm','LeftForeArm','P'],['LeftForeArm','LeftHand','P']],
   flinch: [['Spine','Spine1',[0,.93,-.37]],['RightArm','RightForeArm',[-.5,-.5,.7]],['RightForeArm','RightHand',[.2,.9,.4]],['LeftArm','LeftForeArm',[.5,-.5,.7]],['LeftForeArm','LeftHand',[-.2,.9,.4]]],
   cross: [['RightArm','RightForeArm',[-.25,-.9,.3]],['RightForeArm','RightHand',[.93,.08,.36]],['LeftArm','LeftForeArm',[.25,-.9,.36]],['LeftForeArm','LeftHand',[-.9,.22,.38]]],
+  stretch: [['Spine','Spine1',[0,.98,-.2]],['RightArm','RightForeArm',[-.3,.95,.1]],['RightForeArm','RightHand',[.1,1,0]],['LeftArm','LeftForeArm',[.3,.95,.1]],['LeftForeArm','LeftHand',[-.1,1,0]]],
+  yawn: [['Neck','Head',[0,1,-.2]],['Head','HeadTop_End',[0,1,-.35]],['RightArm','RightForeArm',[-.3,-.55,.78]],['RightForeArm','RightHand',[.55,.8,-.1]]],
+  akimbo: [['RightArm','RightForeArm',[-.75,-.65,-.12]],['RightForeArm','RightHand',[.7,-.68,.22]],['LeftArm','LeftForeArm',[.75,-.65,-.12]],['LeftForeArm','LeftHand',[-.7,-.68,.22]]],
+  shield: [['LeftArm','LeftForeArm',[.4,.1,.9]],['LeftForeArm','LeftHand',[-.65,.74,.1]],['Neck','Head',[0,.95,-.3]]],
+  lookdown: [['Spine','Spine1',[0,.96,.28]],['Neck','Head',[0,.8,.6]],['Head','HeadTop_End',[0,.6,.8]]],
   sit: [['RightUpLeg','RightLeg',[-.1,-.12,1]],['LeftUpLeg','LeftLeg',[.1,-.12,1]],['RightLeg','RightFoot',[0,-1,.05]],['LeftLeg','LeftFoot',[0,-1,.05]],['LeftArm','LeftForeArm',[.22,-.95,.15]],['LeftForeArm','LeftHand',[-.2,-.5,.85]]],
 };

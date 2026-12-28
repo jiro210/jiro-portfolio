@@ -26,10 +26,18 @@ import '@fontsource-variable/inter';
       .top { position: absolute; top: max(12px, env(safe-area-inset-top, 0px)); right: max(16px, env(safe-area-inset-right, 0px)); display: flex; gap: 8px; z-index: 6; }
       #dbg { position: absolute; top: 60px; left: max(16px, env(safe-area-inset-left, 0px)); font: 12px/1.5 ui-monospace, monospace; color: var(--mute); white-space: pre; pointer-events: none; z-index: 4; }
       #sub { position: absolute; left: 16px; right: 16px; bottom: 24%; text-align: center; font: italic 500 22px/1.35 var(--serif); text-shadow: 0 1px 8px #000; pointer-events: none; transition: opacity .4s; }
-      /* nút E nhỏ, nổi ngay trên vật đang tương tác được */
-      #act { position: absolute; left: 0; top: 0; translate: -50% -50%; display: flex; align-items: center; gap: 7px; min-height: 30px; padding: 4px 11px 4px 5px; border-radius: 999px; font-size: 12px; white-space: nowrap; z-index: 4; }
-      #act::after { content: ''; position: absolute; inset: -8px; }
-      #act kbd { display: grid; place-items: center; width: 20px; height: 20px; border: 1px solid var(--lamp); border-radius: 5px; color: var(--lamp); font: 600 12px/1 ui-monospace, monospace; }
+      /* nút E nhỏ, nổi ngay trên vật hoặc trên người đang tương tác được */
+      #acts { position: absolute; inset: 0; pointer-events: none; z-index: 4; }
+      #acts button { position: absolute; translate: -50% -50%; display: flex; align-items: center; gap: 6px; min-height: 28px; padding: 3px 10px 3px 4px; border-radius: 999px; font-size: 12px; white-space: nowrap; pointer-events: auto; opacity: .8; }
+      #acts button.on { opacity: 1; border-color: var(--lamp); z-index: 1; }
+      #acts button::after { content: ''; position: absolute; inset: -5px; }
+      #acts kbd { display: grid; place-items: center; width: 20px; height: 20px; border: 1px solid var(--line); border-radius: 5px; color: var(--mute); font: 600 12px/1 ui-monospace, monospace; }
+      #acts .on kbd { border-color: var(--lamp); color: var(--lamp); }
+      #moves { position: absolute; right: max(12px, env(safe-area-inset-right, 0px)); bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + 124px); display: flex; flex-direction: column; gap: 6px; z-index: 4; }
+      #moves button { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 58px; min-height: 46px; padding: 4px; font-size: 13px; line-height: 1.2; }
+      #moves button[aria-pressed='true'] { border-color: var(--lamp); background: #3a2a12e6; }
+      #moves kbd { font: 12px/1.2 ui-monospace, monospace; color: var(--mute); }
+      @media (pointer: coarse) { #moves kbd { display: none; } }
       #joy { position: absolute; width: 104px; height: 104px; margin: -52px; border-radius: 50%; border: 1px solid var(--line); pointer-events: none; }
       #joy i { position: absolute; left: 30px; top: 30px; width: 44px; height: 44px; border-radius: 50%; background: #e9e2d055; }
       .veil { position: absolute; inset: 0; pointer-events: none; }
@@ -45,12 +53,10 @@ import '@fontsource-variable/inter';
       .panel p { margin: 0; max-width: 56ch; }
       .row { display: flex; gap: 8px; flex-wrap: wrap; }
       .dlg { position: absolute; left: 50%; transform: translateX(-50%); bottom: max(16px, env(safe-area-inset-bottom, 0px)); width: min(520px, calc(100% - 32px)); display: flex; flex-direction: column; gap: 8px; z-index: 4; }
-      #stage:has(#dlg:not([hidden])) #sub { bottom: max(24%, 184px); }
-      #stage:has(#dlg:not([hidden]) > :nth-child(3)) #sub { bottom: max(24%, 280px); }
-      #stage:has(#inv:not([hidden])) .dlg { bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + 62px); }
+      #stage:has(#inv:not([hidden])) .dlg { bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + 122px); }
       .dlg button { text-align: left; background: #07090de6; font-size: 15px; }
-      #inv { position: absolute; left: 50%; transform: translateX(-50%); bottom: max(10px, env(safe-area-inset-bottom, 0px)); display: flex; gap: 6px; z-index: 4; }
-      #inv button { width: 66px; height: 52px; padding: 2px; font-size: 12px; line-height: 1.2; }
+      #inv { position: absolute; left: 50%; transform: translateX(-50%); bottom: max(10px, env(safe-area-inset-bottom, 0px)); display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; width: max-content; max-width: calc(100% - 24px); z-index: 4; }
+      #inv button { width: 66px; min-height: 52px; padding: 2px; font-size: 12px; line-height: 1.2; }
       #inv button[aria-pressed='true'] { border-color: var(--lamp); background: #3a2a12e6; }
       #inv button:disabled { opacity: .35; cursor: default; }
       .digits { display: flex; gap: 10px; }
@@ -58,6 +64,15 @@ import '@fontsource-variable/inter';
       .digits b { font: 600 40px/1 var(--serif); font-variant-numeric: tabular-nums; }
       .digits button { width: 56px; }
       .modal #sub { opacity: 0 !important; }
+      /* điện thoại cầm dọc: nút nhảy, cúi, nằm lên cao để không đè phụ đề và ô chọn */
+      @media (max-width: 600px) { #moves { top: 24%; bottom: auto; } }
+      /* màn hình thấp (điện thoại nằm ngang): ô chọn chia hai cột */
+      @media (max-height: 520px) {
+        .dlg { display: grid; grid-template-columns: 1fr 1fr; }
+        #inv button { width: 58px; min-height: 40px; }
+        #stage:has(#inv:not([hidden])) .dlg { bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + 58px); }
+        #sub { font-size: 18px; }
+      }
     </style>
   </head>
   <body>
@@ -73,7 +88,12 @@ import '@fontsource-variable/inter';
       <div id="dbg" hidden></div>
       <div id="sub" aria-live="polite"></div>
       <div id="joy" hidden><i></i></div>
-      <button id="act" hidden><kbd>E</kbd><span id="tip"></span></button>
+      <div id="acts"></div>
+      <div id="moves" hidden>
+        <button data-p="jump"><span>Nhảy</span><kbd>Space</kbd></button>
+        <button data-p="crouch"><span>Cúi</span><kbd>C</kbd></button>
+        <button data-p="lie"><span>Nằm</span><kbd>Z</kbd></button>
+      </div>
       <div id="inv" hidden></div>
       <div class="dlg" id="dlg" hidden></div>
       <div class="panel" id="card" hidden>

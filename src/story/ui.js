@@ -18,11 +18,11 @@ export function close() { $('card').hidden = true; $('lock').hidden = true; $('s
 export function show(title, text, buttons) {
   $('lock').hidden = true; $('cardT').textContent = title; $('cardP').textContent = text;
   $('cardB').replaceChildren(...buttons.map(([n, f]) => button(n, f)));
-  $('card').hidden = false; $('act').hidden = true; $('stage').classList.add('modal');
+  $('card').hidden = false; $('acts').replaceChildren(); $('stage').classList.add('modal');
 }
 export const cardOpen = () => !$('card').hidden;
 export function inventory(visible, items) {
-  $('inv').hidden = !visible;
+  $('inv').hidden = !visible || !items.length;
   $('inv').replaceChildren(...items.map(it => {
     const b = button(it.t, it.f); b.disabled = it.off;
     if (it.selected !== undefined) b.setAttribute('aria-pressed', it.selected);
@@ -37,4 +37,22 @@ export function lockDials(code, onTick) {
     col.append(dial('▲', 1), value, dial('▼', -1)); return col;
   }));
   draw(); $('lock').hidden = false;
+}
+
+/** Các nút E nổi trên màn hình. `points`: {id, x, y, label, f}; nút `main` là nút phím E sẽ bấm. Giữ nguyên phần tử để bấm không bị trượt. */
+export function prompts(points, main, run) {
+  const box = $('acts'), old = new Map([...box.children].map(b => [b.dataset.id, b]));
+  for (const p of points) {
+    let b = old.get(p.id);
+    if (!b) {
+      b = document.createElement('button'); b.dataset.id = p.id;
+      b.append(document.createElement('kbd'), document.createElement('span')); box.append(b);
+    }
+    old.delete(p.id);
+    const on = p.id === main?.id, key = on ? 'E' : '•';
+    if (b.firstChild.textContent !== key) b.firstChild.textContent = key;
+    if (b.lastChild.textContent !== p.label) b.lastChild.textContent = p.label;
+    b.classList.toggle('on', on); b.style.left = p.x + 'px'; b.style.top = p.y + 'px'; b.onclick = () => run(p);
+  }
+  for (const b of old.values()) b.remove();
 }

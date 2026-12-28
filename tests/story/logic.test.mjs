@@ -1,7 +1,7 @@
 // @ts-nocheck
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {wrapAngle,shouldWait,shouldResume,clampPlayer,checkCode,hintFor,pickTarget,separate,bumpMood,frameYaw,towStep} from '../../src/story/core/logic.js';
+import {wrapAngle,shouldWait,shouldResume,clampPlayer,checkCode,nextStep,pickTarget,separate,bumpMood,frameYaw,towStep,steer,breakFree,jumpStep,eyeHeight,spread,pickCenter,pickLine} from '../../src/story/core/logic.js';
 const near=(a,b,e=1e-6)=>assert.ok(Math.abs(a-b)<e,`${a} != ${b}`);
 
 test('wrapAngle đưa góc về (-π, π]',()=>{near(wrapAngle(3*Math.PI/2),-Math.PI/2);near(wrapAngle(-3*Math.PI/2),Math.PI/2)});
@@ -21,11 +21,34 @@ test('tường hành lang, khung cửa và phòng có bề rộng riêng',()=>{
   assert.equal(clampPlayer(9,-10,'TO_LAMP')[0],1.65);
   assert.equal(clampPlayer(9,-34,'ROOM')[0],1.3);
   assert.equal(clampPlayer(-9,-36,'ROOM')[0],-3.7)});
-test('mã khóa 184',()=>{assert.equal(checkCode([1,8,4]),true);assert.equal(checkCode([4,8,1]),false)});
-test('gợi ý trong phòng chỉ tới việc còn thiếu đầu tiên',()=>{
-  const g=(a,o={})=>hintFor('ROOM',{got:new Set(a),hasKey:false,equipped:false,...o});
-  assert.match(g([]),/nhật ký/);assert.match(g([0]),/gương/);assert.match(g([0,1]),/giường/);assert.match(g([0,1,2]),/cửa sổ/i);
-  assert.match(g([0,1,2,3]),/hộp/i);assert.match(g([0,1,2,3],{hasKey:true}),/túi đồ/);assert.match(g([0,1,2,3],{hasKey:true,equipped:true}),/cuối phòng/)});
+test('mã khóa so đúng 4 số đang cấu hình',()=>{assert.equal(checkCode([1,8,4,3],'1843'),true);assert.equal(checkCode([1,8,4,4],'1843'),false);assert.equal(checkCode([1,8,4],'1843'),false)});
+test('gợi ý trong phòng đi theo đúng thứ tự việc còn thiếu',()=>{
+  const p={diary:false,lamp:false,shard:false,mirror:false,bed:false,tin:false,sill:false,knob:false,fitted:false,key:false,holdingKey:false};
+  const order=['diary','lamp','shard','mirror','bed','tin','sill','knob','fitted','key','holdingKey'],names=['hintDiary','hintLamp','hintShard','hintMirror','hintBed','hintTin','hintSill','hintKnob','hintFit','hintCode','hintHold','hintDoor'];
+  for(let i=0;i<=order.length;i++){assert.equal(nextStep(p),names[i]);if(i<order.length)p[order[i]]=true}});
+test('MC đi vòng khi người chơi đứng chắn, không đứng yên',()=>{
+  const[dx,dz]=steer([0,0],[0,-4],[.1,-1],.95);
+  assert.ok(Math.abs(dx)>.5,'phải lách sang bên');assert.ok(dx<0,'lách về phía xa người chơi');near(Math.hypot(dx,dz),1);
+  assert.deepEqual(steer([0,0],[0,-4],[0,2],.95),[0,-1],'người chơi ở sau thì đi thẳng');
+  assert.deepEqual(steer([0,0],[0,-4],[2,-1],.95),[0,-1],'người chơi lệch xa thì đi thẳng')});
+test('đi vòng liên tục thì tới được đích dù người chơi đứng giữa đường',()=>{
+  let p=[0,0];const to=[0,-4],player=[0,-2];
+  for(let i=0;i<400&&Math.hypot(to[0]-p[0],to[1]-p[1])>.1;i++){const[dx,dz]=steer(p,to,player,.95);p=separate([p[0]+dx*.03,p[1]+dz*.03],player,.8).pos}
+  assert.ok(Math.hypot(to[0]-p[0],to[1]-p[1])<.15,`kẹt ở ${p}`)});
+test('giật tay ra: chỉ tính khi đi ngược hoặc ngang so với MC đủ lâu',()=>{
+  const run=(move,sec)=>{let a=0,free=false;for(let t=0;t<sec;t+=1/30){const r=breakFree(a,move,[0,-1],1/30);a=r.acc;free=free||r.free}return free};
+  assert.equal(run([0,1],.8),true,'kéo lùi');assert.equal(run([1,0],.8),true,'kéo ngang');
+  assert.equal(run([0,-1],2),false,'đi theo MC');assert.equal(run([0,1],.15),false,'chạm nhẹ');assert.equal(run([0,0],2),false,'đứng yên')});
+test('nhảy lên rồi rơi về đất, đủ cao để với nóc tủ',()=>{
+  let s={y:0,vy:3.4},top=0;for(let i=0;i<60;i++){s=jumpStep(s.y,s.vy,1/60);top=Math.max(top,s.y)}
+  assert.ok(top>.5&&top<.7,String(top));assert.equal(s.y,0);assert.equal(s.vy,0);
+  assert.ok(eyeHeight('stand')+top>2.1);assert.ok(eyeHeight('crouch')<1.1);assert.ok(eyeHeight('lie')<.4)});
+test('các nút E trên người không đè lên nhau',()=>{
+  const out=spread([{id:'a',x:100,y:100},{id:'b',x:105,y:110},{id:'c',x:98,y:112}],34);
+  for(const a of out)for(const b of out)if(a!==b)assert.ok(Math.abs(a.y-b.y)>=33.9||Math.abs(a.x-b.x)>=96,`${a.id} đè ${b.id}`)});
+test('phím E chọn nút gần tâm màn hình nhất',()=>{assert.equal(pickCenter([{id:1,x:10,y:10},{id:2,x:190,y:110}],200,100).id,2);assert.equal(pickCenter([],0,0),null)});
+test('lời thoại không lặp lại câu vừa nói',()=>{const list=['a','b','c'];let last=-1;for(let i=0;i<50;i++){const k=pickLine(list,last,Math.random());assert.notEqual(k,last);last=k}assert.equal(pickLine(['a'],0,.9),0)});
+test('cửa đóng sau lưng thì không quay ra hành lang được',()=>{assert.equal(clampPlayer(0,0,'ROOM')[1],-34.5);assert.equal(clampPlayer(0,-10,'PLACE')[1],-34.5);assert.equal(clampPlayer(0,-10,'TO_DOOR')[1],-10)});
 test('E chỉ chọn vật trong bán kính và đang ở phía trước mặt',()=>{
   const t=[{id:'trước',pos:{x:0,z:-1},r:2},{id:'sau',pos:{x:0,z:.8},r:2},{id:'xa',pos:{x:0,z:-9},r:2}];
   assert.equal(pickTarget(t,0,0,0).id,'trước');            // yaw 0 là nhìn về -z
