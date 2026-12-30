@@ -1,0 +1,102 @@
+// @ts-nocheck
+// Trang /models trên bản đã build: outliner (mesh + bone), xem weight, texture set ⇄ UV, nút cầu chế độ xem. Supabase giả lập.
+// Dùng: pnpm build && pnpm preview --port 4399 &  rồi  node tests/editor/models-page.cjs [thư mục ảnh] [địa chỉ gốc]
+const {chromium}=require('playwright'),fs=require('fs'),path=require('path'),os=require('os'),{execFileSync}=require('child_process');
+const [,, shots, base='http://127.0.0.1:4399']=process.argv;
+let fails=0;const ok=(c,n,info='')=>{console.log((c?'PASS ':'FAIL ')+n+(c?'':'  '+info));if(!c)fails++};
+const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'vm-')),GLB=path.join(tmp,'rig.glb'),RED=path.join(tmp,'red.png');
+execFileSync('node',[path.join(__dirname,'make-fixture.mjs'),GLB,'rigged']);
+execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=c=0x808080:s=64x64','-frames:v','1',RED]);
+const url='https://x.supabase.co/storage/v1/object/public/media/models/';
+const MODEL={id:'m1',title:'Nhân vật thử',note:'',url:url+'rig.glb',thumb:'/favicon.svg',tris:4,textures:2,bones:4,materials:['skin','hair'],maps:{skin:{diffuse:url+'a.png'},hair:{diffuse:url+'b.png',roughness:url+'c.png'}},createdAt:'2026-12-30'};
+(async()=>{
+const b=await chromium.launch({args:['--use-gl=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
+const errs=[];
+const json=(r,body)=>r.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*','access-control-allow-headers':'*'},body:JSON.stringify(body)});
+async function open(viewport,extra={}){
+  const ctx=await b.newContext({viewport,...extra});
+  await ctx.route('**/*.supabase.co/**',r=>{const u=r.request().url();
+    if(u.includes('/rest/v1/site_settings'))return json(r,/key=eq\.models/.test(u)?[{value:{items:[MODEL]}}]:[]);
+    if(/\.glb/.test(u))return r.fulfill({status:200,headers:{'access-control-allow-origin':'*'},contentType:'model/gltf-binary',body:fs.readFileSync(GLB)});
+    if(/\.png/.test(u))return r.fulfill({status:200,headers:{'access-control-allow-origin':'*'},contentType:'image/png',body:fs.readFileSync(RED)});
+    return json(r,[])});
+  const p=await ctx.newPage();
+  p.on('pageerror',e=>errs.push(e.message));p.on('console',x=>{if(x.type()==='error')errs.push(x.text())});
+  await p.goto(base+'/models/?m=m1');await p.waitForSelector('[data-vm-loading]',{state:'hidden',timeout:90000});await p.waitForTimeout(600);
+  return{ctx,p};
+}
+let{ctx,p}=await open({width:1280,height:780});
+const shot=async name=>{if(shots){fs.mkdirSync(shots,{recursive:true});await p.screenshot({path:`${shots}/${name}.png`})}};
+/** số điểm ảnh đỏ / xanh dương đậm trong khung 3D */
+const colours=async()=>{await p.waitForTimeout(500);const png=(await p.locator('[data-vm-host]').screenshot()).toString('base64');return p.evaluate(async src=>{const i=new Image();i.src='data:image/png;base64,'+src;await i.decode();const c=document.createElement('canvas');c.width=i.width;c.height=i.height;const g=c.getContext('2d');g.drawImage(i,0,0);const d=g.getImageData(0,0,c.width,c.height).data;let red=0,blue=0;for(let k=0;k<d.length;k+=4){if(d[k]>110&&d[k+1]<d[k]*.4&&d[k+2]<d[k]*.4)red++;if(d[k+2]>110&&d[k]<d[k+2]*.4&&d[k+1]<d[k+2]*.6)blue++}return{red,blue}},png)};
+const rows=()=>p.$$eval('[data-vm-tree] li',l=>l.map(x=>x.querySelector('.vm-bname').textContent));
+const isOpen=()=>p.evaluate(()=>document.querySelector('[data-vm-bones]').classList.contains('is-open'));
+await shot('vm-start');
+/* nút cầu */
+ok(await p.locator('.vm-shade [data-mode]').count()===6,'góc phải có 6 nút cầu chế độ xem');
+const box=await p.locator('.vm-shade').boundingBox(),stage=await p.locator('[data-vm-stage]').boundingBox();
+ok(box.x+box.width>stage.x+stage.width-30&&box.y<stage.y+40,'nằm ở góc trên bên phải',JSON.stringify(box));
+await p.click('.vm-shade [data-mode="wire"]');ok(await p.getAttribute('[data-mode="wire"]','aria-pressed')==='true'&&/Wireframe|Lưới/.test(await p.textContent('[data-vm-modes-label]')),'bấm là chuyển ngay');
+await p.click('.vm-shade [data-mode="shaded"]');
+/* outliner rê chuột */
+ok(!(await isOpen()),'outliner đóng sẵn');
+await p.hover('[data-vm-bones-tab]');await p.waitForTimeout(400);ok(await isOpen(),'đưa chuột tới thì xổ ra');
+await p.mouse.move(150,300,{steps:8});await p.waitForTimeout(500);ok(await isOpen(),'chuột ở trong danh sách thì vẫn mở');
+await p.mouse.move(700,400,{steps:8});await p.waitForTimeout(700);ok(!(await isOpen()),'đưa chuột ra thì kéo đóng lại');
+await p.hover('[data-vm-bones-tab]');await p.waitForTimeout(400);
+let list=await rows();ok(JSON.stringify(list)===JSON.stringify(['Armature','Body','Hair','Hips','Spine','Leg_L']),'cây: Armature, mesh, rồi bone gốc và con trực tiếp',JSON.stringify(list));
+await p.locator('[data-vm-tree] li[data-bone="Spine"] .vm-caret').click();
+list=await rows();ok(list.indexOf('Head')===list.indexOf('Spine')+1,'mở nhánh thì thấy bone con',JSON.stringify(list));
+const depth=n=>p.evaluate(n=>+document.querySelector(`[data-vm-tree] li[data-bone="${n}"]`).style.getPropertyValue('--d'),n);
+ok(await depth('Hips')<await depth('Spine')&&await depth('Spine')<await depth('Head'),'thụt vào theo cấp cha con');
+ok(await p.locator('[data-vm-rig-collect]').count()===0&&!(await p.textContent('[data-vm-tree]')).includes('Spine L'),'không còn collection');
+/* ẩn / hiện mesh */
+await p.locator('[data-vm-tree] li[data-part] .vm-eye').nth(1).click();
+ok(await p.locator('[data-vm-tree] li[data-part="1"].is-dim').count()===1,'tắt được mesh trong outliner');
+await p.locator('[data-vm-tree] li[data-part="1"] .vm-eye').click();
+/* weight */
+const before=await colours();
+await p.locator('[data-vm-tree] li[data-bone="Head"] .vm-bname').click();
+await p.waitForSelector('[data-vm-weight]:not([hidden])',{timeout:30000});
+const head=await colours();
+ok((await p.textContent('[data-vm-weight-name]'))==='Head'&&/2 (vertices|đỉnh)/.test(await p.textContent('[data-vm-weight-count]')),'bấm bone hiện weight của bone đó',await p.textContent('[data-vm-weight-count]'));
+ok(head.red>before.red+500&&head.blue>before.blue+500,'mesh tô đỏ chỗ bone kéo, xanh chỗ không',JSON.stringify({before,head}));
+await shot('vm-weight-head');
+await p.locator('[data-vm-tree] li[data-bone="Leg_L"] .vm-bname').click();await p.waitForTimeout(300);
+const leg=await colours();ok((await p.textContent('[data-vm-weight-name]'))==='Leg_L'&&leg.red<head.red/3&&leg.blue>head.blue,'đổi bone thì weight đổi theo',JSON.stringify(leg));
+await p.click('[data-vm-weight-off]');const off=await colours();ok(off.blue<head.blue/5,'tắt xem weight thì về như cũ',JSON.stringify(off));
+await shot('vm-outliner');
+/* texture set ⇄ UV */
+await p.mouse.move(800,500,{steps:5});await p.waitForTimeout(600);
+ok(await p.locator('[data-vm-textures] .vm-texset').count()===0,'không còn liệt kê hết các set');
+const setName=()=>p.textContent('[data-vm-set-name]'),uvN=()=>p.getAttribute('[data-vm-uv-canvas]','data-meshes'),cards=()=>p.locator('[data-vm-textures] .vm-tex').count();
+ok(await setName()==='skin'&&await cards()===1,'mở set đầu tiên',`${await setName()} ${await cards()}`);
+await p.hover('[data-vm-set] button');await p.waitForTimeout(450);ok(await p.locator('[data-set]').first().isVisible(),'rê chuột thì danh sách set xổ ra');
+await p.click('[data-set="hair"]');await p.waitForTimeout(400);
+ok(await setName()==='hair'&&await cards()===2&&await uvN()==='1','chọn set thì map và UV đổi theo',`${await setName()} ${await cards()} ${await uvN()}`);
+ok((await p.$eval('[data-vm-uv-mesh]',s=>[...s.options].map(o=>o.textContent))).includes('Hair'),'danh sách UV chỉ có mesh của set đang mở');
+await p.hover('[data-vm-bones-tab]');await p.waitForTimeout(400);await p.locator('[data-vm-tree] li[data-part="0"] .vm-bname').click();await p.waitForTimeout(300);
+ok(await setName()==='skin'&&await cards()===1&&await p.inputValue('[data-vm-uv-mesh]')==='0','chọn mesh ở outliner thì set và UV nhảy theo',await setName());
+await p.mouse.move(800,500,{steps:5});await p.waitForTimeout(600);
+await shot('vm-set');
+/* bấm lên model cũng chọn mesh */
+const h=await p.locator('[data-vm-host]').boundingBox();let hit=false;
+for(const fx of[.62,.58,.66,.7,.54]){await p.mouse.click(h.x+h.width*fx,h.y+h.height*.5);await p.waitForTimeout(200);if(await setName()==='hair'){hit=true;break}}
+ok(hit,'bấm lên model thì set đổi theo phần đó',await setName());
+await p.click('[data-vm-uv-open]');ok(await p.waitForSelector('.uvv',{timeout:20000}).then(()=>true,()=>false),'UV toàn màn hình mở được');await p.click('.uvv [data-z="x"]');
+/* bật / tắt xương */
+ok(await p.getAttribute('[data-tool="rig"]','aria-pressed')==='true','bấm bone thì bộ xương tự bật');await shot('vm-rig');
+await p.click('[data-tool="rig"]');await p.waitForTimeout(200);ok(await p.locator('[data-vm-bones-tab]').isVisible()&&await p.locator('[data-vm-weight]').isHidden(),'tắt xương thì outliner vẫn dùng được');
+await p.click('[data-tool="rig"]');await p.waitForSelector('[data-vm-rig]:not([hidden])');ok(true,'bật lại được');
+await p.click('.vm-top [data-vm-close]');await ctx.close();
+/* điện thoại */
+({ctx,p}=await open({width:390,height:780},{isMobile:true,hasTouch:true}));
+await p.tap('[data-vm-bones-tab]');await p.waitForTimeout(400);ok(await isOpen(),'điện thoại: chạm để mở outliner');await shot('vm-phone-outliner');
+await p.locator('[data-vm-tree] li[data-bone="Spine"] .vm-caret').tap();ok(await isOpen(),'thao tác trong danh sách không làm đóng');
+await p.tap('[data-vm-bones-tab]');await p.waitForTimeout(400);ok(!(await isOpen()),'chạm lần nữa thì đóng');
+await shot('vm-phone');
+ok(await p.evaluate(()=>{const s=document.querySelector('.vm-shade').getBoundingClientRect();const t=document.querySelector('[data-vm-bones-tab]').getBoundingClientRect();return s.left>t.right&&s.right<=innerWidth&&document.querySelector('.vm-panel').scrollWidth<=innerWidth}),'điện thoại: nút không đè nhau, không tràn ngang');
+await ctx.close();
+const bad=errs.filter(e=>!/403|404|Failed to load resource|Content Security Policy|Transition was aborted/.test(e));
+ok(!bad.length,'không lỗi trang',bad.slice(0,4).join(' | '));
+console.log(fails?`${fails} FAIL`:'ALL PASS');await b.close();process.exit(fails?1:0)})().catch(e=>{console.error(e);process.exit(2)});

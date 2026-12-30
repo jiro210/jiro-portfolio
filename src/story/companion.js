@@ -2,7 +2,7 @@
 // FSM của MC: hành lang dẫn đường, đoạn hỏi "sẵn sàng chưa", tuần tra phòng ngủ.
 import * as THREE from 'three';
 import {tr} from './core/i18n.js';
-import {shouldWait, shouldResume, wrapAngle, frameYaw, towStep} from './core/logic.js';
+import {shouldWait, shouldResume, wrapAngle, frameYaw, towStep, NEAR} from './core/logic.js';
 import {SPEED} from './char/CharacterAnimController.js';
 import {line, cfg, t as tx} from './content.js';
 import {say, ask, cardOpen} from './ui.js';
@@ -141,7 +141,7 @@ export function createCompanion(game) {
     if (game.state !== 'ROOM') social.closeTalk();
     switch (game.state) {
       case 'WAKE': if (t > .5) mc.drop('MC_Wake_Lean'); if (t > 1.6) { game.go('APPROACH'); say(line('wake')); } break;
-      case 'APPROACH': if (mc.walkTo(P.pos.x, P.pos.z, dt, .85)) { game.go('GRAB'); mc.act('MC_Reach_Offer'); say(line('go')); } break;
+      case 'APPROACH': if (mc.walkTo(P.pos.x, P.pos.z, dt, NEAR)) { game.go('GRAB'); mc.act('MC_Reach_Offer'); say(line('go')); } break;
       case 'GRAB':
         mc.face(P.pos.x, P.pos.z, dt);
         if (gap() > 1.9) { mc.drop('MC_Reach_Offer'); game.go('TO_LAMP'); say(line('walkedOff')); }
@@ -208,7 +208,7 @@ export function createCompanion(game) {
         break;
       case 'COME': /* bước tới sát người chơi đã, rồi mới nắm tay */
         mc.lookAt(meP());
-        if (mc.walkTo(P.pos.x, P.pos.z, dt, .85)) { game.go('GRAB2'); say(line('giveHand'), 1.6); }
+        if (mc.walkTo(P.pos.x, P.pos.z, dt, NEAR)) { game.go('GRAB2'); say(line('giveHand'), 1.6); }
         break;
       case 'GRAB2': /* nắm tay, rồi quay nửa người, mắt nhìn vào phòng */
         mc.act('MC_Take_Hand');

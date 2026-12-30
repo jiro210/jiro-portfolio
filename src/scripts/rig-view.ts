@@ -10,11 +10,8 @@ import type { ModelViewer } from './model-viewer';
 import { solveConstraints, findLimbs, type Constraint, type ConstraintKind } from './rig-constraints';
 export type { Constraint, ConstraintKind } from './rig-constraints';
 
+/** Only used to colour the bones in the 3D view. */
 export type BoneGroup = 'spine' | 'head' | 'arms' | 'hands' | 'legs' | 'other';
-export const GROUPS: BoneGroup[] = ['spine', 'head', 'arms', 'hands', 'legs', 'other'];
-/** A Blender-style bone collection: bones are listed by name pattern (spine, head, arm L/R, fingers L/R, leg L/R) or by the user. */
-export interface BoneCollection { id: string; group: BoneGroup; side: 'l' | 'r' | ''; custom: boolean }
-export const SIDE_LABEL = { l: 'L', r: 'R', '': '' } as const;
 export type RigKind = 'metahuman' | 'mixamo' | 'rigify' | 'autorig' | 'custom' | 'reference';
 
 const clean = (name: string) => name.toLowerCase().replace(/^.*:/, '').replace(/^mixamorig/, '').replace(/^(def|org|mch|tgt)[-_]/, '').replace(/\.\d{3}$/, '');
@@ -80,10 +77,8 @@ export class RigView {
   private handles = new Map<string, { o: THREE.Object3D; home: THREE.Vector3 }>();
   private constraints: Constraint[] = [];
   private nextId = 1;
-  private hidden = new Set<string>();
   private hiddenBones = new Set<THREE.Bone>();
   private deform: Set<THREE.Bone> | null = null;
-  private custom = new Map<string, Set<THREE.Bone>>();
   private mode: 'rotate' | 'translate' = 'rotate';
   private on = false;
   private down: { x: number; y: number } | null = null;
@@ -191,19 +186,6 @@ export class RigView {
     this.v.controls.enabled = true; this.v.invalidate();
   }
 
-  /** Collection id of a bone: a custom one when the user made it, otherwise "<group>" or "<group>:l|r". */
-  collectionOf(b: THREE.Bone): string {
-    for (const [id, set] of this.custom) if (set.has(b)) return id;
-    const g = groupOf(b.name); const side = g === 'spine' || g === 'head' || g === 'other' ? '' : sideOf(clean(b.name));
-    return side ? `${g}:${side}` : g;
-  }
-  /** Collections in display order with their bones. */
-  collections(): { id: string; bones: THREE.Bone[] }[] {
-    const map = new Map<string, THREE.Bone[]>();
-    for (const b of this.bones) { const id = this.collectionOf(b); (map.get(id) ?? map.set(id, []).get(id)!).push(b); }
-    const order = (id: string) => { const [g, s] = id.split(':'); const gi = GROUPS.indexOf(g as BoneGroup); return gi < 0 ? 100 : gi * 3 + (s === 'l' ? 1 : s === 'r' ? 2 : 0); };
-    return [...map].map(([id, bones]) => ({ id, bones })).sort((a, b) => order(a.id) - order(b.id));
-  }
   private selectedHidden() { const s = this.selected as THREE.Bone | null; return !!s && !!s.isBone && !this.visible(s); }
   /** Bones that actually carry skin weights (Blender "Deform"); null when the rig has no skinned mesh (reference rig). */
   private findDeform(): Set<THREE.Bone> | null {
@@ -221,29 +203,6 @@ export class RigView {
   /** Show / hide every bone that is not a deform bone (helpers, controls, IK, pole targets…). */
   setNonDeformVisible(on: boolean) { for (const b of this.bones) if (!this.isDeform(b)) { if (on) this.hiddenBones.delete(b); else this.hiddenBones.add(b); } if (this.selectedHidden()) this.select(null); this.v.invalidate(); }
   nonDeformShown() { return this.bones.some((b) => !this.isDeform(b) && !this.hiddenBones.has(b)); }
-  setCollectionVisible(id: string, visible: boolean) {
-    if (visible) this.hidden.delete(id); else this.hidden.add(id);
-    if (this.selectedHidden()) this.select(null);
-    this.v.invalidate();
-  }
-  /** Show only one collection (Blender "isolate"); call with null to show all. */
-  solo(id: string | null) {
-    this.hidden.clear();
-    if (id) for (const c of this.collections()) if (c.id !== id) this.hidden.add(c.id);
-    if (this.selectedHidden()) this.select(null);
-    this.v.invalidate();
-  }
-  isVisibleCollection(id: string) { return !this.hidden.has(id); }
-  /** New collection from the selected bone and everything below it. */
-  collectFromSelected(label?: string): string | null {
-    if (!this.selected || !(this.selected as THREE.Bone).isBone) return null;
-    const set = new Set<THREE.Bone>(); this.selected.traverse((o) => { if ((o as THREE.Bone).isBone) set.add(o as THREE.Bone); });
-    const id = `custom:${label?.trim() || this.selected.name}`;
-    for (const s of this.custom.values()) for (const b of set) s.delete(b);
-    this.custom.set(id, set); this.v.invalidate(); return id;
-  }
-  removeCustom(id: string) { this.custom.delete(id); this.hidden.delete(id); this.v.invalidate(); }
-
   /* ───── constraints & IK handles ───── */
   constraintList() { return this.constraints; }
   addConstraint(kind: ConstraintKind, boneName: string, targetName: string, chain = 2, influence = 1): Constraint | null {
@@ -334,7 +293,7 @@ export class RigView {
     this.bones = [...byName.values()];
   }
 
-  private visible(b: THREE.Bone) { return !this.hiddenBones.has(b) && !this.hidden.has(this.collectionOf(b)); }
+  private visible(b: THREE.Bone) { return !this.hiddenBones.has(b); }
 
   /** Rebuilds the bone buffers from the current pose (cheap: a couple of hundred bones). */
   private refresh() {
@@ -378,6 +337,12 @@ export class RigView {
   }
 
   private pick(clientX: number, clientY: number, touch: boolean) {
+    const best = this.jointAt(clientX, clientY, touch);
+    if (best) this.select(best.name);
+  }
+
+  /** The joint or IK handle close to this screen point. */
+  jointAt(clientX: number, clientY: number, touch = false): THREE.Object3D | null {
     const rect = this.v.renderer.domElement.getBoundingClientRect();
     const limit = touch ? 26 : 16; let best: THREE.Object3D | null = null; let bestD = limit;
     const wp = new THREE.Vector3();
@@ -394,6 +359,6 @@ export class RigView {
       const d = Math.hypot((wp.x * .5 + .5) * rect.width + rect.left - clientX, (-wp.y * .5 + .5) * rect.height + rect.top - clientY);
       if (d < bestD) { bestD = d; best = o; }
     }
-    if (best) this.select(best.name);
+    return best;
   }
 }

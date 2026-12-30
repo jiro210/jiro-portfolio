@@ -272,3 +272,103 @@ html.is-editing .chat{display:none}
 .ed-intro__side { padding: 4px 14px 16px; overflow: auto; border-left: 1px solid #2c2540; }
 .ed-intro__side h4 { margin: 14px 0 6px; }
 @media (max-width: 800px) { .ed-introwin__main { grid-template-columns: 1fr; overflow: auto; } .ed-intro__side { border-left: 0; border-top: 1px solid #2c2540; } }
+
+/* ── tab chính trên thanh trên ── */
+.ed-ui [hidden] { display: none !important; }
+.ed-nav { display: flex; align-self: stretch; align-items: stretch; gap: 1px; padding-left: 8px; border-left: 1px solid #2c2540; }
+.ed-tab { font: inherit; color: #b3a9c6; background: none; border: 0; border-block: 2px solid transparent; padding: 0 10px; cursor: pointer; white-space: nowrap; }
+.ed-tab:hover { color: #f4ede6; background: rgb(255 255 255 / 5%); }
+.ed-tab[aria-selected='true'] { color: #f4ede6; font-weight: 600; border-bottom-color: #b69a82; }
+.ed-tab:focus-visible { outline: 2px solid #8a72e0; outline-offset: -3px; }
+.ed-back { font-weight: 600; }
+.ed-side__head { gap: 8px; }
+.ed-mini[aria-pressed='true'], .ed-mini[aria-selected='true'] { border-color: #b69a82; background: rgb(182 154 130 / 22%); color: #fff; }
+html.is-editing .ed-ui summary { cursor: pointer; }
+
+/* ── bề rộng bảng phải theo tab ── */
+html.is-editing { --ed-side-w: 340px; }
+@media (min-width: 900px) {
+  html.is-editing[data-ed-tab='models'] { --ed-side-w: 360px; }
+  html.is-editing[data-ed-tab='story'] { --ed-side-w: 440px; }
+  .ed-side { width: var(--ed-side-w); }
+  .ed-toggle { right: calc(var(--ed-side-w) + 12px); }
+  html.is-editing:not(.ed-collapsed) .site-header { padding-right: calc(var(--ed-side-w) + 32px); }
+}
+@media (min-width: 900px) and (max-width: 1199px) { html.is-editing[data-ed-tab='story'] { --ed-side-w: 380px; } html.is-editing[data-ed-tab='models'] { --ed-side-w: 320px; } }
+
+/* ── khung lớn bên trái (Models, Story) ── */
+.ed-stage { position: fixed; z-index: 9985; inset: 52px 0 0 0; padding: 12px calc(var(--ed-side-w, 340px) + 24px) 12px 12px; background: #0a0810; }
+html.ed-collapsed .ed-stage { padding-right: 34px; }
+html.ed-stage-open body { overflow: hidden; }
+html.ed-stage-open body > *:not(.ed-ui):not(.uvv) { visibility: hidden !important; }
+html.ed-stage-open .ed-inbox, html.ed-stage-open .ed-inboxwin { display: none; }
+html.ed-stage-open .ed-toggle { z-index: 10002; }
+
+.ed-studio { display: grid; grid-template-columns: minmax(0, 1fr) 250px; grid-template-rows: minmax(0, 1fr); gap: 10px; height: 100%; }
+.ed-studio__view { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; border: 1px solid #2c2540; border-radius: 14px; overflow: hidden; background: radial-gradient(ellipse at 50% 35%, #2a2733, #0b0a10 72%); }
+.ed-studio__host { position: relative; flex: 1; min-height: 0; touch-action: none; }
+.ed-studio__host canvas { position: absolute; inset: 0; }
+html.is-editing .ed-studio__host canvas, html.is-editing .uvv__canvas { cursor: grab; }
+.ed-studio__bar { order: -1; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; padding: 8px; background: rgb(14 11 21 / 92%); border-bottom: 1px solid #241d36; }
+.ed-studio__channel { width: auto; padding: 2px 6px; }
+.ed-studio__sep { width: 1px; align-self: stretch; margin: 0 3px; background: #3a3050; }
+.ed-studio__note { position: absolute; left: 12px; right: 12px; bottom: 30px; margin: 0; text-align: center; color: #e6dcff; text-shadow: 0 1px 6px #000; pointer-events: none; }
+.ed-studio__info { margin: 0; min-height: 26px; padding: 4px 10px; color: #958aab; font-variant-numeric: tabular-nums; }
+.ed-studio__side { display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow: auto; scrollbar-width: thin; }
+.ed-studio__side > section { padding: 10px; border: 1px solid #2c2540; border-radius: 12px; background: #100c18; }
+.ed-studio__side > section > header { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+.ed-studio__parts { display: grid; gap: 3px; max-height: 38vh; overflow: auto; scrollbar-width: thin; }
+.ed-studio__file { display: block; margin: 6px 0 2px; color: #a794e0; overflow-wrap: anywhere; }
+.ed-studio__part { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px; align-items: center; border: 1px solid transparent; border-radius: 8px; }
+.ed-studio__part.is-on { border-color: #ffd166; background: rgb(255 209 102 / 9%); }
+.ed-studio__part.is-off .ed-studio__name { opacity: .45; text-decoration: line-through; }
+.ed-studio__name { display: grid; min-width: 0; padding: 3px 4px; font: inherit; color: #e8e2f0; text-align: left; background: none; border: 0; cursor: pointer; }
+.ed-studio__name span, .ed-studio__name small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ed-studio__name small { color: #85799c; font-size: 12px; }
+.ed-studio__uv { display: block; width: 100%; height: auto; aspect-ratio: 1; margin-bottom: 8px; border: 1px solid #332a4a; border-radius: 8px; background: #0c0912; }
+.ed-studio__side .ed-btn { width: 100%; }
+.is-editing .uvv { z-index: 10010; }
+
+.ed-preview { display: flex; flex-direction: column; gap: 8px; height: 100%; }
+.ed-preview__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.ed-preview__screen { position: relative; display: grid; place-items: center; flex: 1; min-height: 0; overflow: hidden; border: 1px solid #2c2540; border-radius: 14px; background: #05050a; }
+.ed-preview__holder { position: relative; width: 100%; height: 100%; overflow: hidden; }
+.ed-preview__holder.is-phone { border: 1px solid #4a3e6c; border-radius: 18px; box-sizing: content-box; }
+.ed-preview__frame { display: block; width: 100%; height: 100%; border: 0; transform-origin: 0 0; }
+.ed-stagenote { position: absolute; margin: 0; padding: 0 16px; color: #cbb8ff; text-align: center; }
+
+/* ── bảng Models ── */
+.ed-group.ed-mat { display: block; padding: 0; }
+.ed-mat > summary small { margin-left: auto; font-weight: 400; letter-spacing: 0; text-transform: none; color: #85799c; }
+.ed-mat__name { text-transform: none; letter-spacing: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ── bảng Story 3D ── */
+.story-tabs { position: sticky; top: -6px; z-index: 2; display: flex; flex-wrap: wrap; gap: 4px; padding: 8px 0; background: #0e0b15; border-bottom: 1px solid #241d36; }
+.story-tabbody { min-width: 0; }
+.ed-story .ed-field { margin: 6px 0; min-width: 0; }
+.ed-story h5 { margin: 0 0 4px; font-size: 12px; color: #cbb8ff; }
+.story-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0 6px; align-items: start; }
+.story-pair > button { grid-column: 1 / -1; justify-self: start; }
+.story-pair > span:empty { display: none; }
+.story-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 8px; align-items: end; }
+.story-item { margin: 0 0 8px; padding: 8px 10px; border: 1px solid #2c2540; border-radius: 10px; background: #100c18; }
+.story-item .story-item { background: #0c0912; }
+.story-item img, .story-item video { display: block; max-width: 100%; max-height: 160px; margin: 4px 0; border-radius: 8px; }
+.story-group { border-bottom: 1px solid #241d36; }
+.story-group > summary { padding: 9px 0; font-weight: 600; font-size: 12.5px; }
+.story-slot { margin: 0 0 4px; border: 1px solid #241d36; border-radius: 8px; }
+.story-slot > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; padding: 6px 8px; }
+.story-slot code, .story-key code { color: #85799c; font-size: 12px; }
+.story-chip { margin-left: auto; padding: 0 8px; font-size: 12px; color: #958aab; border: 1px solid #3a3050; border-radius: 999px; }
+.story-chip.is-file { color: #8fe3b4; border-color: #4f8f70; }
+.story-body { padding: 0 8px 8px; }
+.story-item.story-body { padding: 8px 10px; }
+.story-small { margin: 2px 0 6px; }
+.story-key { margin: 8px 0 2px; color: #cfc6e6; }
+
+@media (max-width: 899px) {
+  .ed-stage { inset: 48px 0 46vh 0; padding: 8px; }
+  html.ed-collapsed .ed-stage { inset: 48px 0 0 0; padding-right: 8px; }
+  .ed-studio { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(220px, 1fr) minmax(0, auto); overflow: auto; }
+  .ed-studio__side { max-height: 30vh; }
+}

@@ -27,8 +27,9 @@ if (root && html.dataset.intro === 'on') {   // look and loop: see the inline sc
   addEventListener('portfolio:layout', () => { flags.layout = true; }, { once: true });
   setTimeout(() => { flags.layout = true; }, 3500);   // the settings request never holds the opening up for long
 
-  // On the home page the opening ends at a "Press to enter" button that leads into the 3D hall (/world). Elsewhere it simply dissolves.
-  const toWorld = /^\/(vi\/?)?$/.test(location.pathname) && !/[?&]world=0/.test(location.search);
+  // On the home page the opening can end at a "Press to enter" button that leads into the 3D hall (/world), when the owner has
+  // switched the story on in the editor (Story 3D tab). Otherwise, and on every other page, it simply dissolves.
+  const home = /^\/(vi\/?)?$/.test(location.pathname) && !/[?&]world=0/.test(location.search);
   const enter = root.querySelector<HTMLElement>('[data-intro-enter]');
   let shown = 0, done = false, raf = 0, ready = false;
   const goal = () => {
@@ -54,7 +55,7 @@ if (root && html.dataset.intro === 'on') {   // look and loop: see the inline sc
     setTimeout(() => { stage.remove(); delete html.dataset.intro; dispatchEvent(new Event('portfolio:intro-done')); }, 1500);
   };
   const finish = () => {
-    if (!toWorld || !enter) { dissolve(); return; }
+    if (!home || !enter || (saved() as { story?: boolean }).story !== true) { dissolve(); return; }
     if (ready || done) return; ready = true;
     stage.classList.remove('intro--reveal'); stage.classList.add('intro--ready');
     enter.focus({ preventScroll: true });

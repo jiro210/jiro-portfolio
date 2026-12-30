@@ -34,7 +34,9 @@ export type ModelStats = {
   tris: number; verts: number; meshes: number; materials: number; bones: number; animations: number;
   textures: TextureInfo[]; vramBytes: number; size: [number, number, number]; fileBytes: number; skinned: boolean;
 };
-export type UVMesh = { name: string; uv: ArrayLike<number>; index: ArrayLike<number> | null; material: string };
+export type UVMesh = { name: string; uv: ArrayLike<number>; index: ArrayLike<number> | null; material: string; part?: number };
+/** One mesh of the loaded model, as listed in the editor's Parts panel. */
+export type PartInfo = { index: number; name: string; materials: string[]; tris: number; visible: boolean; file: number };
 
 const WIRE = new THREE.Color('#7fe7ff');
 /** A grey specular map becomes a texture whose alpha channel holds the value (what MeshPhysicalMaterial.specularIntensityMap reads). */
@@ -329,7 +331,7 @@ export class ModelViewer {
       const src = list[i]; const name = typeof src === 'string' ? src.split('?')[0] : src.name; const fbx = /\.fbx$/i.test(name);
       const part = (f: number) => onProgress?.((i + f) / list.length);
       const r = fbx ? await this.loadFbx(src, part) : await this.loadGltf(src, part);
-      r.scene.traverse((o: any) => { if (o.isMesh) o.userData.fbx = fbx; });
+      r.scene.traverse((o: any) => { if (o.isMesh) { o.userData.fbx = fbx; o.userData.file = i; } });
       group.add(r.scene); clips.push(...r.animations); fileBytes += r.bytes;
     }
     onProgress?.(1);
@@ -386,11 +388,13 @@ export class ModelViewer {
   async applyMaps(maps: Record<string, MatMaps>): Promise<ModelStats> {
     this.failedMaps = [];
     const limit = Math.min(this.renderer.capabilities.maxTextureSize, matchMedia('(max-width: 900px)').matches ? 2048 : 4096);
-    const cache = new Map<string, Promise<THREE.CanvasTexture>>();
-    const fetchTex = (url: string) => { let p = cache.get(url); if (!p) { p = loadTexture(url, limit); cache.set(url, p); } return p; };
+    // kept between calls, so the editor's live preview only downloads the picture that actually changed
+    const fetchTex = (url: string) => { let p = this.texCache.get(url); if (!p) { p = loadTexture(url, limit); this.texCache.set(url, p); p.catch(() => this.texCache.delete(url)); } return p; };
     const built = new Map<string, THREE.Material>();
+    const before = new Set<THREE.Material>(this.meshes.flatMap((m) => ([] as THREE.Material[]).concat(m.userData.orig)));
     for (const mesh of this.meshes) {
-      const orig = mesh.userData.orig as THREE.Material | THREE.Material[]; const list = Array.isArray(orig) ? orig : [orig];
+      // always start from the material that came in the file: removing a slot must really remove it
+      const orig = mesh.userData.base as THREE.Material | THREE.Material[]; const list = Array.isArray(orig) ? orig : [orig];
       const out: THREE.Material[] = [];
       for (const mat of list) {
         const spec = maps[mat.name];
@@ -401,10 +405,102 @@ export class ModelViewer {
       }
       mesh.userData.orig = Array.isArray(orig) ? out : out[0];
     }
+    for (const m of this.derived.values()) m.dispose();
+    for (const per of this.texDerived.values()) for (const m of per.values()) m.dispose();
     this.derived.clear(); this.texDerived.clear();
     this.stats = this.measure(this.stats?.fileBytes ?? 0);
     this.apply();
+    this.release(before);
     return this.stats;
+  }
+
+  private texCache = new Map<string, Promise<THREE.CanvasTexture>>();
+  /** The picture already loaded for `from` (a local file) also serves `url` (the same file once uploaded). */
+  aliasTexture(url: string, from: string) { const p = this.texCache.get(from); if (p) this.texCache.set(url, p); }
+
+  /** Frees materials built by an earlier applyMaps (and their textures) that no mesh uses any more. */
+  private release(before: Set<THREE.Material>) {
+    const texturesOf = (m: THREE.Material) => Object.values(m).filter((v): v is THREE.Texture => !!v && !!(v as THREE.Texture).isTexture);
+    const keep = new Set<THREE.Material>(this.meshes.flatMap((m) => [...([] as THREE.Material[]).concat(m.userData.orig), ...([] as THREE.Material[]).concat(m.userData.base)]));
+    const used = new Set([...keep].flatMap(texturesOf));
+    for (const mat of before) {
+      if (keep.has(mat)) continue;
+      for (const t of texturesOf(mat)) if (!used.has(t)) t.dispose();
+      mat.dispose();
+    }
+  }
+
+  /* ───── weight paint: how strongly one bone pulls each vertex (Blender colours: blue 0 → green 0.5 → red 1) ───── */
+  private weightBone: THREE.Bone | null = null;
+  private weightGeo = new Map<THREE.Mesh, THREE.BufferGeometry>();
+  private weightMat: THREE.MeshLambertMaterial | null = null;
+  /** The ramp is a picture looked up with the weight as u, so colours in between follow the weight instead of mixing red and blue. */
+  private weightMaterial() {
+    if (this.weightMat) return this.weightMat;
+    const c = document.createElement('canvas'); c.width = 256; c.height = 1;
+    const g = c.getContext('2d')!;
+    for (let x = 0; x < 256; x++) { g.fillStyle = `hsl(${(1 - x / 255) * 240} 100% 50%)`; g.fillRect(x, 0, 1, 1); }
+    const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace;
+    return (this.weightMat = new THREE.MeshLambertMaterial({ map, toneMapped: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
+  }
+  /** Paints the skin by the weights of `bone` (null = back to the normal look). Returns how many vertices the bone moves. */
+  showWeights(bone: THREE.Bone | null): number {
+    this.weightBone = bone;
+    let count = 0;
+    if (bone) for (const m of this.skinned()) count += this.paintWeights(m, bone);
+    this.apply();
+    return count;
+  }
+  private paintWeights(m: THREE.SkinnedMesh, bone: THREE.Bone): number {
+    const src = m.geometry, si = src.getAttribute('skinIndex'), sw = src.getAttribute('skinWeight'), pos = src.getAttribute('position');
+    if (!si || !sw) return 0;
+    let g = this.weightGeo.get(m);
+    if (!g) {
+      // shares every buffer with the original, only the colours are its own
+      g = new THREE.BufferGeometry(); g.setIndex(src.index);
+      for (const name of ['position', 'normal', 'skinIndex', 'skinWeight']) { const a = src.getAttribute(name); if (a) g.setAttribute(name, a); }
+      g.morphAttributes = src.morphAttributes; g.morphTargetsRelative = src.morphTargetsRelative;
+      g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(pos.count * 2), 2));
+      this.weightGeo.set(m, g);
+    }
+    const ramp = g.getAttribute('uv') as THREE.BufferAttribute, target = m.skeleton.bones.indexOf(bone);
+    let count = 0;
+    for (let i = 0; i < pos.count; i++) {
+      let w = 0;
+      if (target >= 0) for (let k = 0; k < 4; k++) if (si.getComponent(i, k) === target) w += sw.getComponent(i, k);
+      w = Math.min(1, w); if (w > 0.001) count++;
+      ramp.setXY(i, 1 / 512 + w * (255 / 256), 0.5);
+    }
+    ramp.needsUpdate = true;
+    return count;
+  }
+
+  /* ───── parts (editor: show / hide, highlight, click to pick) ───── */
+  parts(): PartInfo[] {
+    return this.meshes.map((m, index) => {
+      const g = m.geometry;
+      return { index, name: m.name || `Mesh ${index + 1}`, materials: ([] as THREE.Material[]).concat(m.userData.base).map((x) => x.name),
+        tris: Math.round((g.index ? g.index.count : g.attributes.position?.count ?? 0) / 3), visible: m.userData.hidden !== true, file: m.userData.file ?? 0 };
+    });
+  }
+  setPartVisible(index: number, on: boolean) {
+    const m = this.meshes[index]; if (!m) return;
+    m.userData.hidden = !on; this.apply();
+  }
+  private hl: THREE.Mesh | null = null;
+  private hlIndex: number | null = null;
+  private hlMat = new THREE.MeshBasicMaterial({ color: '#ffd166', wireframe: true, transparent: true, opacity: 0.9, depthTest: false });
+  highlightPart(index: number | null) { this.hlIndex = index; this.apply(); }
+  /** Which part is under this screen point (null = empty space). */
+  pickPart(clientX: number, clientY: number): number | null {
+    const box = this.renderer.domElement.getBoundingClientRect();
+    const ray = new THREE.Raycaster();
+    ray.layers.enableAll();   // in weight view the real meshes are moved to a hidden layer
+    ray.setFromCamera(new THREE.Vector2(((clientX - box.left) / box.width) * 2 - 1, -((clientY - box.top) / box.height) * 2 + 1), this.camera);
+    const targets = this.meshes.filter((m) => m.userData.hidden !== true);
+    for (const m of targets) if ((m as THREE.SkinnedMesh).isSkinnedMesh) { (m as THREE.SkinnedMesh).computeBoundingSphere(); (m as THREE.SkinnedMesh).computeBoundingBox(); }
+    const hit = ray.intersectObjects(targets, false)[0];
+    return hit ? this.meshes.indexOf(hit.object as THREE.Mesh) : null;
   }
 
   private async buildMaterial(base: THREE.MeshStandardMaterial, spec: MatMaps, fetchTex: (u: string) => Promise<THREE.CanvasTexture>, flipY: boolean): Promise<THREE.Material> {
@@ -455,6 +551,8 @@ export class ModelViewer {
       for (const per of this.texDerived.values()) for (const m of per.values()) freeMat(m);
     }
     for (const o of this.overlays) o.removeFromParent();
+    this.hl?.removeFromParent(); this.hl = null; this.hlIndex = null; this.texCache.clear();
+    this.weightBone = null; for (const g of this.weightGeo.values()) g.dispose(); this.weightGeo.clear();
     this.overlays = []; this.meshes = []; this.mixer = null; this.action = null; this.clips = []; this.derived.clear(); this.texDerived.clear();
     if (this.grid) { this.scene.remove(this.grid); this.grid.geometry.dispose(); this.grid = null; }
   }
@@ -463,7 +561,7 @@ export class ModelViewer {
     this.meshes = []; let unnamed = 0;
     this.root!.traverse((o: any) => {
       if (!o.isMesh) return;
-      o.userData.orig = o.material;
+      o.userData.orig = o.material; o.userData.base = o.material;
       for (const mat of (Array.isArray(o.material) ? o.material : [o.material]) as THREE.Material[]) if (!mat.name) mat.name = `Material ${++unnamed}`;
       o.frustumCulled = false; // skinned bounds are unreliable
       this.meshes.push(o);
@@ -559,7 +657,10 @@ export class ModelViewer {
     this.rtStale = true;
     for (const o of this.overlays) o.removeFromParent();
     this.overlays = [];
-    for (const m of this.meshes) {
+    this.hl?.removeFromParent(); this.hl = null;
+    for (const [i, m] of this.meshes.entries()) {
+      // a hidden part keeps its place in the scene graph (its children stay), it just is not drawn
+      m.layers.set(m.userData.hidden === true ? 1 : 0);
       const orig = m.userData.orig as THREE.Material | THREE.Material[];
       const wrap = (fn: (x: THREE.Material) => THREE.Material) => (Array.isArray(orig) ? orig.map(fn) : fn(orig));
       switch (this.mode) {
@@ -569,33 +670,40 @@ export class ModelViewer {
         case 'wire': m.material = this.wireDark; break;
         case 'texture': case 'uv': m.material = wrap((x) => this.derive(x)); break;
       }
-      if (this.mode === 'wire' || this.wireOverlay) this.addOverlay(m);
+      if (m.userData.hidden === true) continue;
+      const weights = this.weightBone ? this.weightGeo.get(m) : undefined;
+      if (weights) { m.layers.set(1); this.overlays.push(this.addOverlay(m, this.weightMaterial(), weights)); }
+      if (this.mode === 'wire' || this.wireOverlay) this.overlays.push(this.addOverlay(m, this.wireMat));
+      if (i === this.hlIndex) this.hl = this.addOverlay(m, this.hlMat);
     }
     this.dirty = true;
   }
 
   private tuned(mat: THREE.Material) { (mat as any).polygonOffset = true; (mat as any).polygonOffsetFactor = 1; (mat as any).polygonOffsetUnits = 1; return mat; }
 
-  private addOverlay(m: THREE.Mesh) {
+  private addOverlay(m: THREE.Mesh, material: THREE.Material, geometry: THREE.BufferGeometry = m.geometry): THREE.Mesh {
     const w: THREE.Mesh = (m as any).isSkinnedMesh
-      ? new THREE.SkinnedMesh(m.geometry, this.wireMat)
-      : new THREE.Mesh(m.geometry, this.wireMat);
+      ? new THREE.SkinnedMesh(geometry, material)
+      : new THREE.Mesh(geometry, material);
     if ((m as any).isSkinnedMesh) {
       const sm = m as THREE.SkinnedMesh; (w as THREE.SkinnedMesh).bind(sm.skeleton, sm.bindMatrix);
       w.position.copy(sm.position); w.quaternion.copy(sm.quaternion); w.scale.copy(sm.scale);
       (sm.parent ?? this.root!).add(w);
     } else { m.add(w); }
-    w.frustumCulled = false; w.renderOrder = 2; this.overlays.push(w);
+    w.morphTargetInfluences = m.morphTargetInfluences; w.morphTargetDictionary = m.morphTargetDictionary;
+    w.frustumCulled = false; w.renderOrder = 2;
+    return w;
   }
 
   /** UV sets, for the 2D UV-layout panel. */
   uvMeshes(): UVMesh[] {
-    return this.meshes.filter((m) => m.geometry.attributes.uv).map((m) => {
+    return this.meshes.flatMap((m, part) => {
+      if (!m.geometry.attributes.uv) return [];
       const mat = (Array.isArray(m.userData.orig) ? m.userData.orig[0] : m.userData.orig) as THREE.Material;
       // read through the attribute: packed models interleave and quantise UVs, so the raw array is not a list of u,v
       const attr = m.geometry.attributes.uv, uv = new Float32Array(attr.count * 2);
       for (let i = 0; i < attr.count; i++) { uv[i * 2] = attr.getX(i); uv[i * 2 + 1] = attr.getY(i); }
-      return { name: m.name || 'mesh', uv, index: m.geometry.index ? m.geometry.index.array : null, material: mat?.name || 'material' };
+      return [{ name: m.name || 'mesh', uv, index: m.geometry.index ? m.geometry.index.array : null, material: mat?.name || 'material', part }];
     });
   }
 
@@ -621,6 +729,7 @@ export class ModelViewer {
 
   dispose() {
     this.disposed = true; cancelAnimationFrame(this.raf); this.ro.disconnect(); this.clear();
+    this.weightMat?.map?.dispose(); this.weightMat?.dispose();
     this.post?.dispose(); this.tracer?.dispose(); this.studio?.dispose(); this.controls.dispose(); this.renderer.dispose(); this.renderer.forceContextLoss(); this.renderer.domElement.remove();
   }
 }

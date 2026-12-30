@@ -11,6 +11,9 @@ import { applyLayout, FONT_STACKS, locale } from '../scripts/layout-apply';
 import type { LayoutRuntime } from '../scripts/layout-runtime';
 import { characterPanel } from './panel-character';
 import { modelsPanel } from './panel-models';
+import { createModelStudio, type Studio } from './model-studio';
+import { createStoryStage } from './story-stage';
+import { saveStory, storyDirty, storyPanel } from './panel-story';
 import { galleryPanel, moveGalleryTile } from './panel-gallery';
 import { startGalleryResize } from './gallery-resize';
 import { edgeAt, markEdge, resetCrop, startEdgeCrop } from './gallery-crop';
@@ -23,12 +26,27 @@ import { readWorksFromDom } from '../scripts/works-render';
 import type { Ctx } from './ctx';
 import { clamp, clone, el } from './dom';
 import { openIntroDesigner } from './intro-designer';
-import { button, checkField, colorField, dropZone, hint, numField, rangeField, section, selectField, textArea, textField } from './fields';
+import { button, checkField, colorField, dropZone, group as fold, hint, numField, rangeField, section, selectField, textArea, textField } from './fields';
 import { localizedPath } from '../lib/localized-path';
 import { currentBody } from '../scripts/character-layers';
 import { musicSource } from '../scripts/site-audio';
 
 type Target = { kind: 'el'; id: string; el: HTMLElement } | { kind: 'char' } | { kind: 'work'; index: number } | { kind: 'gallery'; index: number } | { kind: 'price'; index: number } | { kind: 'skills' } | { kind: 'channels' } | { kind: 'breakdown' } | { kind: 'audio' } | { kind: 'models' };
+
+type Tab = 'home' | 'works' | 'models' | 'gallery' | 'about' | 'contact' | 'music' | 'story';
+/** Thanh trên: mỗi tab là một phần của web. `route` = trang cần mở để chỉnh (null = chỉnh tại chỗ). */
+const TABS: { id: Tab; en: string; vi: string; route: string | null; anchor?: string }[] = [
+  { id: 'home', en: 'Home', vi: 'Trang chủ', route: '/', anchor: 'hero' },
+  { id: 'works', en: 'Works', vi: 'Tác phẩm', route: '/', anchor: 'selected-work' },
+  { id: 'models', en: 'Models', vi: 'Models', route: '/models' },
+  { id: 'gallery', en: 'Gallery', vi: 'Gallery', route: '/gallery' },
+  { id: 'about', en: 'About me', vi: 'Về tôi', route: '/hire' },
+  { id: 'contact', en: 'Contact', vi: 'Liên hệ', route: '/contact', anchor: 'contact' },
+  { id: 'music', en: 'Music', vi: 'Nhạc nền', route: null },
+  { id: 'story', en: 'Story 3D', vi: 'Story 3D', route: null },
+];
+/** Đang chọn một trong những thứ này thì bảng phải hiện ô chỉnh riêng của nó, có nút quay lại. */
+const DETAIL = new Set<Target['kind']>(['el', 'char', 'skills', 'channels', 'breakdown', 'price']);
 
 export async function startEditor(rt: LayoutRuntime) {
   const route = location.pathname.replace(/^\/vi(?=\/|$)/, '').replace(/\/$/, '') || '/';
@@ -36,7 +54,8 @@ export async function startEditor(rt: LayoutRuntime) {
   const ui = el('div', { class: 'ed-ui ed-banner' });
   document.body.append(ui);
   const fail = (text: string) => {
-    const href = '/admin?lang=' + locale() + (route === '/gallery' ? '&tab=gallery' : new URLSearchParams(location.search).get('tab') === 'music' ? '&tab=music' : '');
+    const want = new URLSearchParams(location.search).get('tab');
+    const href = '/admin?lang=' + locale() + (route === '/gallery' ? '&tab=gallery' : want === 'music' || want === 'story' ? '&tab=' + want : '');
     ui.replaceChildren(el('b', { text }), el('a', { href, text: locale() === 'vi' ? 'Đăng nhập →' : 'Sign in →' }));
   };
   if (!session) return fail('Editor: please sign in first.');
@@ -55,46 +74,49 @@ export async function startEditor(rt: LayoutRuntime) {
   type GeoTarget = Extract<Target, { kind: 'el' } | { kind: 'char' }>;
   let group: GeoTarget[] = [];      // two or more elements picked with Shift+click: they move and align together
   let alignScreen = false;          // align to the screen instead of to the selection
+  const routeTab: Tab = route === '/' ? 'home' : TABS.find((x) => x.route === route)?.id ?? 'home';
+  const asked = TABS.find((x) => x.id === new URLSearchParams(location.search).get('tab'));
+  let tab: Tab = asked && (asked.route === null || asked.route === route) ? asked.id : routeTab;
 
   /* ── chrome ── */
   const statusEl = el('span', { class: 'ed-status', role: 'status' });
   const status = (m: string, err = false) => { statusEl.textContent = m; statusEl.classList.toggle('is-error', err); if (m && !err) setTimeout(() => { if (statusEl.textContent === m) statusEl.textContent = ''; }, 3200); };
-  const dirty = () => JSON.stringify(layout) !== saved;
+  const layoutDirty = () => JSON.stringify(layout) !== saved;
+  const dirty = () => layoutDirty() || storyDirty();
   const saveBtn = el('button', { type: 'button', class: 'ed-btn is-primary', text: 'Save', onClick: () => void save() });
   const undoBtn = el('button', { type: 'button', class: 'ed-btn', text: '↶', title: 'Undo (Ctrl+Z)', onClick: () => step(undo, redo) });
   const redoBtn = el('button', { type: 'button', class: 'ed-btn', text: '↷', title: 'Redo (Ctrl+Y)', onClick: () => step(redo, undo) });
   const refreshBar = () => { if (dirty()) addEventListener('beforeunload', protectDraft); else removeEventListener('beforeunload', protectDraft); saveBtn.textContent = dirty() ? 'Save ●' : 'Saved'; undoBtn.disabled = !undo.length; redoBtn.disabled = !redo.length; };
   const pathFor = (path: string) => localizedPath(path, locale());
   const editPage = (path: string) => pathFor((path === '/' ? path : path + '/') + '?edit=1');
-  const selectGallery = () => {
-    const index = (layout.works.items ?? rt.legacyWorks ?? []).findIndex((work) => work?.collections?.includes(GALLERY_COLLECTION_ID));
-    select({ kind: 'gallery', index });
-    setCollapsed(false);
+  const galleryIndex = () => (layout.works.items ?? rt.legacyWorks ?? []).findIndex((work) => work?.collections?.includes(GALLERY_COLLECTION_ID));
+  const scrollToId = (id?: string) => {
+    const target = id ? document.getElementById(id) : null;
+    if (target) scrollTo({ top: Math.max(0, target.getBoundingClientRect().top + scrollY - 52), behavior: 'smooth' });
   };
-  const goTo = (page: string, id?: string) => {
-    if (page === route) { const target = id ? document.getElementById(id) : null; if (target) scrollTo({ top: Math.max(0, target.getBoundingClientRect().top + scrollY - 52), behavior: 'smooth' }); }
-    else location.assign(editPage(page) + (id ? '#' + id : ''));
+  /** Mở một tab. Tab ở trang khác thì chuyển sang trang đó; `then` chỉ chạy khi không phải chuyển trang. */
+  const openTab = (id: Tab, anchor?: string, then?: () => void) => {
+    const def = TABS.find((x) => x.id === id)!;
+    const to = anchor ?? def.anchor;
+    if (def.route && def.route !== route) { location.assign(editPage(def.route) + '&tab=' + id + (to ? '#' + to : '')); return; }
+    setTab(id);
+    if (def.route) scrollToId(to);
+    then?.();
   };
   const protectDraft = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = true; };
   const vi = locale() === 'vi';
-  const page = (label: string, path: string, id?: string) => path === route && !id
-    ? el('b', { class: 'ed-chip is-on', text: label })
-    : button(label, () => goTo(path, id), 'ed-chip');
+  const tabButtons = TABS.map((x) => el('button', { type: 'button', role: 'tab', class: 'ed-tab', 'data-tab': x.id, text: vi ? x.vi : x.en, onClick: () => openTab(x.id) }));
+  const langLink = el('a', { class: 'ed-chip', text: vi ? 'VI → EN' : 'EN → VI', title: 'Text is stored per language' });
   const bar = el('div', { class: 'ed-ui ed-bar' },
     el('b', { class: 'ed-bar__logo', text: '✎ Editor' }),
-    el('span', { class: 'ed-bar__group', 'aria-label': vi ? 'Trang' : 'Pages' },
-      page('Home', '/', 'hero'), page('Works', '/', 'selected-work'), page('Models', '/models'), page('Gallery', '/gallery'),
-      page(vi ? 'Về tôi' : 'About me', '/hire'), page('Contact', '/contact', 'contact')),
-    el('span', { class: 'ed-bar__group' },
-      button(vi ? 'Nhạc nền' : 'Music', () => { setCollapsed(false); select({ kind: 'audio' }); }, 'ed-chip'),
-      el('a', { class: 'ed-chip', href: '/admin/story', target: '_blank', rel: 'noopener', text: 'Story 3D', title: vi ? 'Chỉnh câu chuyện 3D và animation ở trang /world' : 'Edit the 3D story and its animations (/world)' })),
+    el('div', { class: 'ed-nav', role: 'tablist', 'aria-label': vi ? 'Phần cần chỉnh' : 'Sections' }, ...tabButtons),
     el('span', { class: 'ed-bar__spacer' }),
     statusEl,
     el('span', { class: 'ed-bar__group' },
       isDesktop()
         ? el('a', { class: 'ed-chip', href: '/edit-mobile?lang=' + locale() + '&page=' + encodeURIComponent(route), target: '_blank', rel: 'noopener', text: '📱 Mobile', title: 'Edit the phone layout in a phone-sized preview (does not change the desktop layout)' })
         : el('b', { class: 'ed-chip is-on', text: '📱 Phone layout', title: 'You are editing the phone layout' }),
-      el('a', { class: 'ed-chip', href: localizedPath((route === '/' ? '/' : route + '/') + '?edit=1', vi ? 'en' : 'vi'), text: vi ? 'VI → EN' : 'EN → VI', title: 'Text is stored per language' })),
+      langLink),
     el('span', { class: 'ed-bar__group' }, undoBtn, redoBtn, saveBtn,
       el('a', { class: 'ed-chip', href: pathFor(route), text: 'Exit' })));
   const side = el('aside', { class: 'ed-ui ed-side', 'aria-label': 'Inspector' });
@@ -106,8 +128,13 @@ export async function startEditor(rt: LayoutRuntime) {
   toggle.addEventListener('click', () => setCollapsed(!document.documentElement.classList.contains('ed-collapsed')));
   let startCollapsed = false; try { startCollapsed = localStorage.getItem('jiro-editor-collapsed') === '1'; } catch { /* storage blocked */ }
   const alignBar = el('div', { class: 'ed-ui ed-align', role: 'toolbar', hidden: true, 'aria-label': locale() === 'vi' ? 'Căn hàng' : 'Align' });
-  document.body.append(bar, side, box, toggle, alignBar);
-  setCollapsed(route === '/gallery' || route === '/work' || route.startsWith('/work/') ? false : startCollapsed);
+  /* khung lớn bên trái của tab Models (3D) và tab Story (chơi thử) */
+  const stage = el('div', { class: 'ed-ui ed-stage', hidden: true, 'data-lenis-prevent': true });
+  side.setAttribute('data-lenis-prevent', '');
+  let studio: Studio | null = null;
+  let preview: ReturnType<typeof createStoryStage> | null = null;
+  document.body.append(bar, stage, side, box, toggle, alignBar);
+  setCollapsed(route === '/gallery' || route === '/work' || route.startsWith('/work/') || asked ? false : startCollapsed);
 
   /* ── state helpers ── */
   const scene = () => document.documentElement.dataset.scene ?? 'hero';
@@ -131,19 +158,25 @@ export async function startEditor(rt: LayoutRuntime) {
     const prev = from.pop(); if (!prev) return;
     to.push(JSON.stringify(layout)); layout = JSON.parse(prev); rt.set(layout); lastKey = ''; refreshBar(); renderSide(); positionBox();
   }
+  async function saveLayout() {
+    // The phone editor and the desktop editor can be open at the same time: only the sections THIS window changed are written,
+    // everything else is taken from what is stored now, so one window never wipes the other's work.
+    const token = await accessToken();
+    const latest = normalizeLayout((await rest<{ value: unknown }[]>('site_settings?select=value&key=eq.layout', { token }))[0]?.value);
+    const base = JSON.parse(saved) as Record<string, unknown>;
+    const merged: Record<string, unknown> = { ...latest };
+    for (const k of Object.keys(layout) as (keyof Layout)[]) if (JSON.stringify(layout[k]) !== JSON.stringify(base[k])) merged[k] = layout[k];
+    await rest('site_settings?on_conflict=key', { method: 'POST', token, body: { key: 'layout', value: merged, updated_at: new Date().toISOString() }, prefer: 'resolution=merge-duplicates,return=minimal' });
+    if (JSON.stringify(merged) !== JSON.stringify(layout)) { layout = normalizeLayout(merged); rt.set(layout); renderSide(); }   // pick up the other window's changes
+    saved = JSON.stringify(layout);
+  }
+  /** Một nút Save cho cả bố cục web và nội dung Story. */
   async function save() {
     saveBtn.disabled = true; status('Saving…');
     try {
-      // The phone editor and the desktop editor can be open at the same time: only the sections THIS window changed are written,
-      // everything else is taken from what is stored now, so one window never wipes the other's work.
-      const token = await accessToken();
-      const latest = normalizeLayout((await rest<{ value: unknown }[]>('site_settings?select=value&key=eq.layout', { token }))[0]?.value);
-      const base = JSON.parse(saved) as Record<string, unknown>;
-      const merged: Record<string, unknown> = { ...latest };
-      for (const k of Object.keys(layout) as (keyof Layout)[]) if (JSON.stringify(layout[k]) !== JSON.stringify(base[k])) merged[k] = layout[k];
-      await rest('site_settings?on_conflict=key', { method: 'POST', token, body: { key: 'layout', value: merged, updated_at: new Date().toISOString() }, prefer: 'resolution=merge-duplicates,return=minimal' });
-      if (JSON.stringify(merged) !== JSON.stringify(layout)) { layout = normalizeLayout(merged); rt.set(layout); renderSide(); }   // pick up the other window's changes
-      saved = JSON.stringify(layout); status('Saved ✓ — live for visitors');
+      if (layoutDirty() || !storyDirty()) await saveLayout();
+      if (storyDirty()) await saveStory();
+      status('Saved ✓ — live for visitors');
     } catch (e) { status(`Could not save: ${(e as Error).message}`, true); } finally { saveBtn.disabled = false; refreshBar(); }
   }
 
@@ -164,12 +197,51 @@ export async function startEditor(rt: LayoutRuntime) {
     if (list.length < 2) { select(list[0] ?? null); return; }
     sel = t; group = list; markSelected(); renderSide(); positionBox(); renderAlign();
   }
+  /** Chọn thứ gì thuộc tab nào thì tab đó sáng lên. */
+  function tabFor(t: Target): Tab {
+    switch (t.kind) {
+      case 'work': return 'works';
+      case 'gallery': return 'gallery';
+      case 'models': return 'models';
+      case 'audio': return 'music';
+      case 'char': case 'breakdown': case 'price': return 'home';
+      case 'skills': return tab === 'contact' ? 'contact' : 'about';
+      case 'channels': return tab === 'contact' ? 'contact' : 'about';
+      default: return tab;
+    }
+  }
+  function syncStage() {
+    if (tab !== 'models' && studio) { studio.destroy(); studio = null; }
+    if (tab !== 'story' && preview) { preview.destroy(); preview = null; }
+    if (tab === 'models' && !studio) { studio = createModelStudio(vi); stage.append(studio.el); }
+    if (tab === 'story' && !preview) { preview = createStoryStage(vi); stage.append(preview.el); }
+    const on = tab === 'models' || tab === 'story';
+    stage.hidden = !on;
+    document.documentElement.classList.toggle('ed-stage-open', on);
+    document.documentElement.dataset.edTab = tab;
+    tabButtons.forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
+    langLink.href = localizedPath((route === '/' ? '/' : route + '/') + '?edit=1&tab=' + tab, vi ? 'en' : 'vi');
+    if (on) setCollapsed(false);
+  }
+  function setTab(id: Tab) {
+    const changed = id !== tab;
+    tab = id;
+    sel = null; group = []; box.hidden = true;
+    document.querySelectorAll('.ed-selected').forEach((n) => n.classList.remove('ed-selected'));
+    const url = new URL(location.href); url.searchParams.set('tab', id); history.replaceState(history.state, '', url);
+    setCollapsed(false);
+    syncStage(); renderSide(); renderAlign();
+    if (changed) side.scrollTop = 0;
+  }
   function select(t: Target | null) {
+    const before = tab;
+    if (t) { tab = tabFor(t); if (tab !== before) syncStage(); }
     sel = t; group = []; box.hidden = t?.kind !== 'el' && t?.kind !== 'char'; document.querySelectorAll('.ed-selected').forEach((n) => n.classList.remove('ed-selected'));
     if (t?.kind === 'el') t.el.classList.add('ed-selected');
     if (t?.kind === 'work') pickWork(t.index);
     if (t?.kind === 'price') pickPrice(t.index);
     renderSide(); positionBox(); renderAlign();
+    if (tab !== before) side.scrollTop = 0;
   }
   const cardOf = (t: Target): HTMLElement | null => (t.kind === 'work' ? document.querySelector<HTMLElement>(`[data-wc-card][data-index="${t.index}"]`)
     : t.kind === 'price' ? document.querySelectorAll<HTMLElement>('.pricing-card')[t.index]
@@ -213,7 +285,7 @@ export async function startEditor(rt: LayoutRuntime) {
     if (onChar) return { kind: 'char' };
     return null;
   };
-  const inUi = (t: EventTarget | null) => !!(t as HTMLElement | null)?.closest?.('.ed-ui, [data-gallery-pages], [data-gallery-filters]');
+  const inUi = (t: EventTarget | null) => !!(t as HTMLElement | null)?.closest?.('.ed-ui, .uvv, [data-gallery-pages], [data-gallery-filters]');
 
   // while editing, links/buttons on the page must not fire — selecting is what a click means
   const galleryTile = (target: EventTarget | null) => (target as Element | null)?.closest?.<HTMLElement>('[data-gallery-edit-index]');
@@ -350,6 +422,8 @@ export async function startEditor(rt: LayoutRuntime) {
   });
   addEventListener('keydown', (e) => {
     const typing = (e.target as HTMLElement)?.matches?.('input, textarea, select');
+    // ô chữ của Story tự hoàn tác theo trình duyệt
+    if ((e.ctrlKey || e.metaKey) && /^[zy]$/i.test(e.key) && tab === 'story') return;
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); step(e.shiftKey ? redo : undo, e.shiftKey ? undo : redo); return; }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); step(redo, undo); return; }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); void save(); return; }
@@ -402,7 +476,9 @@ export async function startEditor(rt: LayoutRuntime) {
   }
   function docImport(t: Extract<Target, { kind: 'el' }>) {
     const key = t.el.dataset.doc as 'cv' | 'portfolio' | undefined;
-    if (!key) return null;
+    return key ? docSection(key) : null;
+  }
+  function docSection(key: 'cv' | 'portfolio') {
     const url = layout.docs[key];
     const set = (v: string) => ctx.commit((l) => { l.docs[key] = v; });
     return section(key === 'cv' ? 'CV file' : 'Portfolio file',
@@ -440,15 +516,14 @@ export async function startEditor(rt: LayoutRuntime) {
             const src = await ctx.upload(track, 'audio', (p) => status(`${vi ? 'Đang tải' : 'Uploading'} · ${Math.round(p * 100)}%`));
             ctx.commit((l) => { l.audio.src = src; });
             status(vi ? 'Đã tải nhạc. Bấm Save để xuất bản.' : 'Track uploaded. Choose Save to publish.');
-            if (sel?.kind === 'audio') renderSide();
+            if (tab === 'music') renderSide();
           } catch (error) { status((error as Error).message, true); }
           finally { uploadingMusic = false; }
         } }),
       src ? button(vi ? 'Dùng lại nhạc mặc định' : 'Use the default track', () => {
         ctx.commit((l) => { l.audio.src = ''; });
         renderSide();
-      }) : null,
-      introSection(vi));
+      }) : null);
   }
   function introSection(vi: boolean) {
     const revealUrl = layout.intro.reveal;
@@ -526,63 +601,71 @@ export async function startEditor(rt: LayoutRuntime) {
     status(vi ? `Đã căn ${ms.length} phần tử` : `Aligned ${ms.length} element${ms.length > 1 ? 's' : ''}`);
   }
 
+  /* ── bảng bên phải: chỉ những thứ chỉnh được của tab đang mở, từ tổng quát đến chi tiết ── */
+  const editables = () => [...document.querySelectorAll<HTMLElement>('[data-edit]')];
+  const elementButtons = (match: (id: string) => boolean) => editables().filter((n) => match(n.dataset.edit!)).map((node) =>
+    button(node.dataset.editLabel ?? node.dataset.edit!, () => {
+      node.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+      select({ kind: 'el', id: node.dataset.edit!, el: node });
+    }));
+  const textFold = (prefix: string, title: string, open = false) => {
+    const list = elementButtons((id) => id.split('.')[0] === prefix);
+    return list.length ? fold(title, { open }, el('div', { class: 'ed-list' }, ...list)) : null;
+  };
+  const list = (...kids: Node[]) => el('div', { class: 'ed-list' }, ...kids);
+  const T = (en: string, v: string) => (vi ? v : en);
+  function tabContent(): (Node | null)[] {
+    switch (tab) {
+      case 'home': return [
+        readinessCard(readinessItems(layout, {
+          works: () => openTab('works', undefined, () => select({ kind: 'work', index: 0 })),
+          process: () => openTab('home', 'process', () => select({ kind: 'breakdown' })),
+          hero: () => openTab('home', 'hero', () => select({ kind: 'char' })),
+          about: () => openTab('about'),
+        })),
+        fold(T('Whole site', 'Toàn trang'), {}, list(...elementButtons((id) => id.startsWith('site.'))), introSection(vi)),
+        section(T('Blocks on this page', 'Khối trên trang'), list(
+          button(T('Hero character and 2D rig', 'Nhân vật hero và rig 2D'), () => { scrollToId('hero'); select({ kind: 'char' }); }),
+          button(T('Process slider', 'Thanh quá trình'), () => { scrollToId('process'); select({ kind: 'breakdown' }); }))),
+        textFold('hero', T('Text · Hero', 'Chữ · Hero')),
+        textFold('services', T('Text · Hire teaser', 'Chữ · Mời làm việc')),
+      ];
+      case 'works': return [textFold('works', T('Text · Works', 'Chữ · Tác phẩm')), worksPanel(ctx)];
+      case 'models': return [modelsPanel(ctx, studio!)];
+      case 'gallery': return [textFold('illustration', T('Text · Gallery', 'Chữ · Gallery')), galleryPanel(ctx, sel?.kind === 'gallery' ? sel.index : galleryIndex())];
+      case 'about': return [
+        docSection('cv'), docSection('portfolio'),
+        section(T('Lists', 'Danh sách'), list(button(T('Skills and tools', 'Kỹ năng và công cụ'), () => select({ kind: 'skills' })), button(T('Channels', 'Kênh liên hệ'), () => select({ kind: 'channels' })))),
+        textFold('about', T('Text · About', 'Chữ · Giới thiệu'), true),
+        textFold('studio', T('Text · Studio', 'Chữ · Studio')),
+        textFold('skills', T('Text · Skills', 'Chữ · Kỹ năng')),
+      ];
+      case 'contact': return [
+        section(T('Lists', 'Danh sách'), list(button(T('Channels', 'Kênh liên hệ'), () => select({ kind: 'channels' })))),
+        textFold('contact', T('Text · Contact', 'Chữ · Liên hệ'), true),
+      ];
+      case 'music': return [musicPanel()];
+      case 'story': return [storyPanel({
+        status, changed: refreshBar,
+        published: () => layout.intro.story,
+        setPublished: (on) => ctx.commit((l) => { l.intro.story = on; }),
+      })];
+    }
+  }
+  const tabName = () => { const def = TABS.find((x) => x.id === tab)!; return vi ? def.vi : def.en; };
   function renderSide() {
     const keep = side.scrollTop;
     side.replaceChildren();
+    side.dataset.tab = tab;
     geoInputs = {};
-    if (!sel) {
-      const all = [...document.querySelectorAll<HTMLElement>('[data-edit]')];
-
-      const index = el('div', { class: 'ed-panel ed-index' });
-      const group = (title: string, children: HTMLElement[], expanded = false) => {
-        if (!children.length) return;
-        index.append(el('details', { class: 'ed-index__group', open: expanded },
-          el('summary', { text: title }), el('div', { class: 'ed-list' }, ...children)));
-      };
-      index.append(readinessCard(readinessItems(layout, {
-        works: () => { goTo('/', 'selected-work'); select({ kind: 'work', index: 0 }); },
-        process: () => { goTo('/', 'process'); select({ kind: 'breakdown' }); },
-        hero: () => { goTo('/', 'hero'); select({ kind: 'char' }); },
-        about: () => { location.href = editPage('/hire'); },
-      })));
-      group('What visitors see', [
-        ...(route === '/' ? [
-          button('Hero character and 2D rig', () => { goTo('/', 'hero'); select({ kind: 'char' }); }),
-          button('Works', () => select({ kind: 'work', index: 0 })),
-        ] : []),
-        route === '/hire' ? el('span', { class: 'ed-note', text: 'About me: click any text on the page, or pick it in “Text · About” below.' }) : el('a', { class: 'ed-btn', href: editPage('/hire'), text: 'About me (edit text)' }),
-        button('Skills and tools', () => select({ kind: 'skills' })),
-        route === '/hire' ? button('Channels', () => select({ kind: 'channels' })) : el('a', { class: 'ed-btn', href: editPage('/hire'), text: 'Channels' }),
-      ], true);
-      group('Media', [
-        route === '/gallery' ? button('Gallery', selectGallery) : el('a', { class: 'ed-btn', href: editPage('/gallery'), text: 'Gallery' }),
-        route === '/models' ? button('3D Models', () => select({ kind: 'models' })) : el('a', { class: 'ed-btn', href: editPage('/models'), text: '3D Models' }),
-        ...(route === '/' ? [button('Process slider', () => { goTo('/', 'process'); select({ kind: 'breakdown' }); })] : []),
-      ], true);
-      group(vi ? 'Thành phần trang (nav, lỗ đen, footer…)' : 'Site elements (nav, black hole, footer…)', all.filter((node) => node.dataset.edit?.startsWith('site.')).map((node) =>
-        button(node.dataset.editLabel ?? node.dataset.edit!, () => { node.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' }); select({ kind: 'el', id: node.dataset.edit!, el: node }); })), true);
-      group('Settings', [
-        button('Background music', () => { setCollapsed(false); select({ kind: 'audio' }); }),
-      ]);
-      const labels: Record<string, string> = {
-        hero: 'Text · Hero', works: 'Text · Works', services: 'Text · Hire teaser', about: 'Text · About',
-        skills: 'Text · Skills', illustration: 'Text · Gallery', contact: 'Text · Contact',
-      };
-      for (const [prefix, title] of Object.entries(labels)) {
-        group(title, all.filter((node) => node.dataset.edit?.split('.')[0] === prefix).map((node) =>
-          button(node.dataset.editLabel ?? node.dataset.edit!, () => {
-            node.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            select({ kind: 'el', id: node.dataset.edit!, el: node });
-          })));
-      }
-      side.append(index);
-    } else if (group.length > 1) {
-      side.append(groupPanel());
+    if (group.length > 1) side.append(groupPanel());
+    else if (sel && DETAIL.has(sel.kind)) {
+      const title = sel.kind === 'el' ? (sel.el.dataset.editLabel ?? sel.id) : ({ char: T('Character', 'Nhân vật'), price: 'Services & pricing', skills: T('Skills', 'Kỹ năng'), channels: T('Channels', 'Kênh liên hệ'), breakdown: T('Process slider', 'Quá trình') } as Record<string, string>)[sel.kind];
+      side.append(
+        el('div', { class: 'ed-side__head' }, button(`‹ ${tabName()}`, () => select(null), 'ed-mini ed-back'), el('b', { text: title })),
+        sel.kind === 'el' ? textInspector(sel) : sel.kind === 'char' ? characterPanel(ctx) : sel.kind === 'price' ? pricingPanel(ctx) : sel.kind === 'skills' ? skillsPanel(ctx) : sel.kind === 'channels' ? channelsPanel(ctx) : breakdownPanel(ctx));
     } else {
-      const title = sel.kind === 'el' ? (sel.el.dataset.editLabel ?? sel.id) : { char: 'Character', work: 'Works', gallery: 'Gallery', price: 'Services & pricing', journey: locale() === 'vi' ? 'Hành trình' : 'Journey', shading: locale() === 'vi' ? 'Đồ họa hành tinh' : 'Planet shading', skills: 'Skills', channels: 'Channels', breakdown: locale() === 'vi' ? 'Quá trình' : 'Process slider', audio: locale() === 'vi' ? 'Nhạc nền' : 'Music', models: locale() === 'vi' ? 'Mô hình 3D' : '3D Models' }[sel.kind];
-      side.append(el('div', { class: 'ed-side__head' }, el('b', { text: title }), button('✕', () => select(null), 'ed-mini')));
-      side.append( sel.kind === 'models' ? modelsPanel(ctx) : sel.kind === 'audio' ? musicPanel() : sel.kind === 'gallery' ? galleryPanel(ctx, sel.index)
-        : sel.kind === 'el' ? textInspector(sel) : sel.kind === 'char' ? characterPanel(ctx) : sel.kind === 'work' ? worksPanel(ctx) : sel.kind === 'price' ? pricingPanel(ctx) : sel.kind === 'skills' ? skillsPanel(ctx) : sel.kind === 'channels' ? channelsPanel(ctx) : sel.kind === 'breakdown' ? breakdownPanel(ctx) : el('div'));
+      side.append(el('div', { class: 'ed-side__head' }, el('b', { text: tabName() })), el('div', { class: 'ed-panel ed-index' }, ...tabContent().filter((n): n is Node => !!n)));
     }
     side.scrollTop = keep;
   }
@@ -590,9 +673,8 @@ export async function startEditor(rt: LayoutRuntime) {
   let lastScene = scene();
   new MutationObserver(() => { if (scene() !== lastScene) { lastScene = scene(); if (sel?.kind === 'char' && !side.contains(document.activeElement)) renderSide(); } }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-scene'] });
 
-  if (route === '/gallery') selectGallery();
-  else if (route === '/models') { setCollapsed(false); select({ kind: 'models' }); }
-  else if (new URLSearchParams(location.search).get('tab') === 'music') { setCollapsed(false); select({ kind: 'audio' }); }
+  syncStage();
+  if (tab === 'gallery') select({ kind: 'gallery', index: galleryIndex() });
   else renderSide();
   refreshBar();
   mountInbox(ctx);

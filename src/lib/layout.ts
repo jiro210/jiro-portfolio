@@ -118,8 +118,8 @@ export type CharMotion = { mouse: boolean; scroll: boolean; breathe: boolean; st
 export type Geo = { elements: Record<string, ElOverride>; character: Record<string, Placement>; fade: Record<string, Fade> };
 export const emptyGeo = (): Geo => ({ elements: {}, character: {}, fade: {} });
 export type IntroFrame = { x: number; y: number; z: number };   // where the video sits in the screen (percent) and how far it is zoomed
-export type IntroConfig = { enabled: boolean; loop: string; reveal: string; pc: IntroFrame; mobile: IntroFrame; logo: boolean; logoText: string; font: 'serif' | 'sans' | 'mono'; logoScale: number; meter: 'both' | 'number' | 'line' | 'none' };
-export const defaultIntro = (): IntroConfig => ({ enabled: true, loop: '', reveal: '', pc: { x: 50, y: 50, z: 1 }, mobile: { x: 50, y: 50, z: 1 }, logo: true, logoText: 'JIRO', font: 'serif', logoScale: 1, meter: 'both' });
+export type IntroConfig = { /** Story 3D (/world) có hiện cho khách không. */ story: boolean; enabled: boolean; loop: string; reveal: string; pc: IntroFrame; mobile: IntroFrame; logo: boolean; logoText: string; font: 'serif' | 'sans' | 'mono'; logoScale: number; meter: 'both' | 'number' | 'line' | 'none' };
+export const defaultIntro = (): IntroConfig => ({ story: false, enabled: true, loop: '', reveal: '', pc: { x: 50, y: 50, z: 1 }, mobile: { x: 50, y: 50, z: 1 }, logo: true, logoText: 'JIRO', font: 'serif', logoScale: 1, meter: 'both' });
 
 export type Layout = {
   mobile: Geo;                     // the phone layout (screens < 900 px wide); the fields below are the desktop layout
@@ -184,7 +184,7 @@ const frame = (f: Partial<IntroFrame> | undefined): IntroFrame => ({ x: num(f?.x
 export function normalizeIntro(i: Partial<IntroConfig> | undefined): IntroConfig {
   const d = defaultIntro();
   return {
-    enabled: i?.enabled !== false, loop: typeof i?.loop === 'string' ? i.loop : '', reveal: typeof i?.reveal === 'string' ? i.reveal : '',
+    enabled: i?.enabled !== false, story: i?.story === true, loop: typeof i?.loop === 'string' ? i.loop : '', reveal: typeof i?.reveal === 'string' ? i.reveal : '',
     pc: frame(i?.pc), mobile: frame(i?.mobile), logo: i?.logo !== false, logoText: typeof i?.logoText === 'string' && i.logoText.trim() ? i.logoText.slice(0, 24) : d.logoText,
     font: i?.font === 'sans' || i?.font === 'mono' ? i.font : 'serif', logoScale: num(i?.logoScale, .5, 1.8, 1),
     meter: i?.meter === 'number' || i?.meter === 'line' || i?.meter === 'none' ? i.meter : 'both',

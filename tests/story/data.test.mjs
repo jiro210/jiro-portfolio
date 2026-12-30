@@ -30,3 +30,17 @@ test('chỉ lưu phần khác mặc định, và ghép lại ra đúng bản đ�
   assert.deepEqual(Object.keys(d).sort(),['anims','clues','code','lines','paintings','riddles','rules']);
   assert.deepEqual(Object.keys(d.lines),['wake']);assert.deepEqual(d.rules,{askEvery:60});
   assert.deepEqual(mergeStory(JSON.parse(JSON.stringify(d))),s)});
+test('video loading: chỉ nhận link an toàn, được lưu, thiếu bản dọc thì dùng bản ngang',async()=>{
+  const{pickVideo}=await import('../../src/story/intro-video.js');
+  assert.equal(mergeStory({loadingVideo:'javascript:x'}).loadingVideo,'');
+  const s=mergeStory({loadingVideo:'https://a.b/pc.mp4'});
+  assert.deepEqual(diffStory(s),{loadingVideo:'https://a.b/pc.mp4'});
+  assert.equal(pickVideo(s,true),'https://a.b/pc.mp4');
+  s.loadingVideoPhone='https://a.b/m.mp4';assert.equal(pickVideo(s,true),'https://a.b/m.mp4');assert.equal(pickVideo(s,false),'https://a.b/pc.mp4');
+  assert.equal(pickVideo(mergeStory({}),false),'')});
+
+test('sửa bản đã ghép không đụng tới nội dung mặc định', () => {
+  const s = mergeStory({});
+  s.lines.wake[0].vi = 'khác'; s.riddles[0].q.vi = 'khác'; s.paintings[0].title.vi = 'khác';
+  assert.deepEqual(Object.keys(diffStory(s)).sort(), ['lines', 'paintings', 'riddles']);
+});

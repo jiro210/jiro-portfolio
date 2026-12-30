@@ -18,10 +18,15 @@ export function line(key) {
 }
 export const clue = i => ({title: t(story.clues[i].title), text: fillCode(t(story.clues[i].text), story.code)});
 
-/** `?draft=1` xem thử bản chưa lưu từ trang admin. Không tới được máy chủ thì dùng mặc định. */
+const draftStory = () => mergeStory(JSON.parse(localStorage.getItem(DRAFT_KEY) || '{}'));
+
+/** `?draft=1` xem thử bản chưa lưu từ trình chỉnh: sửa bên đó là lời thoại, câu đố đổi ngay ở đây. Không tới được máy chủ thì dùng mặc định. */
 export async function loadStory(useDraft) {
   try {
-    if (useDraft) { story = mergeStory(JSON.parse(localStorage.getItem(DRAFT_KEY) || '{}')); return story; }
+    if (useDraft) {
+      addEventListener('storage', e => { if (e.key === DRAFT_KEY) try { story = draftStory(); } catch { /* giữ bản đang chơi */ } });
+      story = draftStory(); return story;
+    }
     const rows = await rest('site_settings?select=value&key=eq.story', {signal: AbortSignal.timeout(2500)});
     story = mergeStory(rows?.[0]?.value);
   } catch { /* dùng mặc định */ }

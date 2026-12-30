@@ -11,6 +11,8 @@ import {createInput} from './input.js';
 import {createHands} from './hands.js';
 import {loadStory, cfg, line} from './content.js';
 import {inReach, pickCenter, spread} from './core/logic.js';
+import {gate} from './gate.js';
+import {pickVideo, playIntro} from './intro-video.js';
 import {setLang, isVi, tr} from './core/i18n.js';
 
 const qs = new URLSearchParams(location.search);
@@ -19,6 +21,7 @@ document.documentElement.lang = isVi() ? 'vi' : 'en';
 /** `?nav=0` giữ người xem lại trang này (để thử); `?debug` hiện thông số; `?draft=1` xem bản nháp từ admin. */
 const stay = qs.get('nav') === '0', debug = qs.has('debug'), draft = qs.get('draft') === '1', homeHref = isVi() ? '/vi/' : '/';
 const MC_URL = '/world/story-mc.glb';
+if (!stay && !draft) gate(homeHref);
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, coarse = matchMedia('(pointer: coarse)').matches;
 const renderer = new THREE.WebGLRenderer({canvas: $('c'), antialias: !coarse, powerPreference: 'high-performance'});
@@ -55,6 +58,8 @@ Object.assign(game, {
   bump: () => { if (game.state === 'ROOM') companion.social.bump(); },
 });
 let main = null, shown = [], flash = 0, nextBolt = 4, fps = 60, loaded = false;
+/* filmed: đang dùng video loading; covered: video che kín nên khỏi vẽ 3D phía sau */
+let filmed = false, covered = false;
 
 function reset() {
   game.go('LOADING'); Object.assign(game, {holding: false, doorOpen: 0, doorShut: false, exitOpen: 0, fade: 0, arrived: null});
@@ -79,6 +84,7 @@ function hint() {
 /** Hết truyện: vào web chính. */
 function portfolio() {
   if (game.state === 'END') return;
+  $('intro').pause(); covered = false;
   game.go('END'); game.fade = 0; $('load').hidden = true; $('dlg').hidden = true; hush(); puzzle.draw(); prompts([], null, press); hands.reset();
   if (!stay) { location.assign(homeHref); return; }
   show(tr('Portfolio chính', 'Main portfolio'), homeHref, [[tr('Chơi từ đầu', 'Play again'), replay]]);
@@ -88,7 +94,7 @@ function act2() {
   reset(); $('load').hidden = true; mc.reset(); mc.snap('MC_Hold_Lantern'); game.holding = true; game.doorShut = true;
   mc.position.set(-.9, 0, -36.2); mc.group.rotation.y = Math.PI; game.P.pos.set(0, 0, -35.4); game.P.yaw = .15; game.P.pitch = -.15; game.go('PLACE');
 }
-function replay() { reset(); if (loaded) { $('load').hidden = true; flash = 1; game.go('WAKE'); } else $('load').hidden = false; }
+function replay() { reset(); if (loaded) { $('intro').hidden = true; $('load').hidden = true; flash = 1; game.go('WAKE'); } else $('load').hidden = false; }
 
 /* ── các nút E nổi trên vật và trên người MC ── */
 const projected = new THREE.Vector3();
@@ -137,19 +143,21 @@ function step(dt) {
   if (game.holding && mc.socket) { mc.socket.getWorldPosition(lamp.position); lamp.position.y -= .2; lamp.scale.setScalar(.85); lampIn.rotation.set(0, 0, Math.sin(time * 3) * .05 * mc.walkWeight); }
   else if (mine) { camera.updateMatrixWorld(true); hands.worldPos(lamp.position); lamp.position.y += .045; lamp.scale.setScalar(.42); lampIn.rotation.set(0, 0, Math.sin(time * 2.4) * .03); }
   lampL.intensity = (mine ? 4.5 : game.holding ? 6 : lamp.position.y > .5 ? 9 : 3.5) * (1 + Math.sin(time * 13) * .05 + Math.sin(time * 7.3) * .05);
-  if (loading) { camera.position.set(.75 + Math.sin(time * .25) * .12, 1.05, -5.6); camera.lookAt(-.75, .85, -10.5); }
-  nextBolt -= dt;
+  /* có video loading thì camera đứng sẵn đúng khung đầu game, hết video là khớp */
+  if (loading && !filmed) { camera.position.set(.75 + Math.sin(time * .25) * .12, 1.05, -5.6); camera.lookAt(-.75, .85, -10.5); }
+  if (!(loading && filmed)) nextBolt -= dt;
   if (nextBolt < 0) { nextBolt = 7 + Math.random() * 7; flash = Math.max(flash, calm ? .25 : .8); setTimeout(() => audio.burst(180, .9, 2.8), 600 + Math.random() * 900); }
   flash = Math.max(0, flash - dt * 2.2);
   world.sky.intensity = .35 + flash * 2.4; world.glass.color.setScalar(.6 + flash * 1.4); world.rainT.offset.y = (world.rainT.offset.y + dt * 1.1) % 1;
   $('flash').style.opacity = game.fade || (calm ? 0 : Math.max(0, flash - .5) * .9); $('flash').style.background = game.fade ? '#fff3dc' : '';
   $('moves').hidden = loading || game.state === 'END';
+  $('hint').hidden = loading;
   updatePrompts();
 }
 $('dbg').hidden = !debug;
 const clock = new THREE.Timer();
 renderer.setAnimationLoop(() => {
-  clock.update(); const raw = clock.getDelta(); step(Math.min(raw, .05)); renderer.render(scene, camera);
+  clock.update(); const raw = clock.getDelta(); step(Math.min(raw, .05)); if (!covered) renderer.render(scene, camera);
   fps += (1 / Math.max(raw, .001) - fps) * .05;
   if (debug) $('dbg').textContent = `${game.state}\nMC ${companion.gap().toFixed(1)} m\n${fps.toFixed(0)} fps`;
 });
@@ -157,7 +165,7 @@ renderer.setAnimationLoop(() => {
 addEventListener('pointerdown', audio.unlock); addEventListener('keydown', audio.unlock);
 let muted = false;
 const soundLabel = () => tr('Âm thanh: ', 'Sound: ') + (muted ? tr('tắt', 'off') : tr('bật', 'on'));
-$('snd').onclick = () => { muted = audio.toggle(); $('snd').textContent = soundLabel(); };
+$('snd').onclick = () => { muted = audio.toggle(); $('intro').muted = muted; $('snd').textContent = soundLabel(); };
 $('snd').textContent = soundLabel(); $('hint').textContent = tr('Gợi ý', 'Hint');
 $('skip').textContent = tr('Vào web ›', 'Skip ›'); $('skip').href = homeHref;
 for (const b of $('moves').children) b.firstChild.textContent = {jump: tr('Nhảy', 'Jump'), crouch: tr('Cúi', 'Crouch'), lie: tr('Nằm', 'Lie')}[b.dataset.p];
@@ -171,24 +179,46 @@ function hangPaintings() {
     if (art.src && mesh) new THREE.TextureLoader().load(art.src, t => { t.colorSpace = THREE.SRGBColorSpace; mesh.material.map = t; mesh.material.needsUpdate = true; });
   });
 }
+/** Phát video loading nếu admin đã tải lên. Không có hoặc phát không được thì trả về false. */
+async function film(story) {
+  const url = location.hash === '#hoi2' ? '' : pickVideo(story, matchMedia('(orientation: portrait)').matches);
+  if (!url) { $('load').classList.remove('is-pending'); return false; }
+  filmed = true;
+  $('load').classList.replace('is-pending', 'is-video'); covered = true;
+  const ok = await playIntro($('intro'), url, muted);
+  if (ok) $('load').classList.add('is-waiting'); /* hết video mà chưa tải xong: giữ khung cuối, hiện thanh tải */
+  else { filmed = covered = false; $('intro').hidden = true; $('load').classList.remove('is-video'); }
+  return ok;
+}
+/** Vào game. Sau video thì không chớp sét, chỉ tan nhẹ cho khớp khung. */
+function begin() {
+  mc.snap('MC_Wake_Lean');
+  if (location.hash === '#hoi2') { act2(); return; }
+  if (!filmed) { $('load').hidden = true; flash = 1; audio.burst(180, .9, 2.8); game.go('WAKE'); return; }
+  covered = false; nextBolt = 6; game.go('WAKE');
+  step(0); renderer.render(scene, camera);
+  $('load').classList.add('is-out');
+  setTimeout(() => { $('load').hidden = true; }, 400);
+}
 reset();
 (async () => {
   try {
     const t0 = performance.now(); progress(20);
-    const [res, story] = await Promise.all([fetch(MC_URL), loadStory(draft)]);
+    const storyReady = loadStory(draft), video = storyReady.then(film);
+    const [res, story] = await Promise.all([fetch(MC_URL), storyReady]);
     world.drawMarks(Number(story.code[2])); hangPaintings();
     if (!res.ok) throw new Error(`${MC_URL}: ${res.status}`);
     const bytes = await res.arrayBuffer(); progress(55);
     await mc.load(bytes); progress(80);
     /* clip và model tay admin tải lên: chờ tối đa 4 giây, chậm hơn thì gắn vào sau */
     await Promise.race([Promise.all([mc.loadSlots(story.anims), hands.load(story)]), new Promise(r => setTimeout(r, 4000))]); progress(95);
-    await new Promise(r => setTimeout(r, Math.max(0, 3500 - (performance.now() - t0)))); progress(100);
-    loaded = true;
+    renderer.render(scene, camera); /* dựng sẵn shader khi video còn che, vào game khỏi khựng */
+    const played = await video;
+    if (!played) await new Promise(r => setTimeout(r, Math.max(0, 3500 - (performance.now() - t0))));
+    progress(100); loaded = true;
     if (game.state !== 'LOADING') return; // đã bấm Skip trong lúc tải
-    mc.snap('MC_Wake_Lean');
-    if (location.hash === '#hoi2') act2();
-    else { $('load').hidden = true; flash = 1; audio.burst(180, .9, 2.8); game.go('WAKE'); }
-  } catch (e) { $('pct').textContent = tr('Không tải được nhân vật. Tải lại trang hoặc bấm vào web.', 'Could not load the character. Reload, or skip to the site.'); console.error(e); }
+    begin();
+  } catch (e) { covered = false; $('intro').hidden = true; $('load').className = 'veil'; $('pct').textContent = tr('Không tải được nhân vật. Tải lại trang hoặc bấm vào web.', 'Could not load the character. Reload, or skip to the site.'); console.error(e); }
 })();
 
 // Cửa sau cho test tự động (tests/story/e2e.cjs), chỉ mở khi ?nav=0.

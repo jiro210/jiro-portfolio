@@ -172,7 +172,7 @@ async function enter() {
   const query = new URLSearchParams(location.search);
   const tab = query.get('tab');
   // The visual editor (the public page itself) is the main admin: go straight there, never paint the old table dashboard first.
-  if (!query.has('legacy')) { location.replace(localizedPath(tab === 'gallery' ? '/gallery?edit=1' : tab === 'music' ? '/?edit=1&tab=music' : '/?edit=1', query.get('lang') === 'vi' ? 'vi' : 'en')); return; }
+  if (!query.has('legacy')) { location.replace(localizedPath(tab === 'gallery' ? '/gallery?edit=1' : tab === 'music' ? '/?edit=1&tab=music' : tab === 'story' ? '/?edit=1&tab=story' : '/?edit=1', query.get('lang') === 'vi' ? 'vi' : 'en')); return; }
   const rows = await db<{ key: string; value: any }[]>('site_settings?select=key,value');
   const settings = Object.fromEntries(rows.map((r) => [r.key, r.value]));
   fillPricing(settings.pricing);

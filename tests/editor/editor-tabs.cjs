@@ -1,0 +1,160 @@
+// @ts-nocheck
+// Trình chỉnh web trên bản đã build: các tab, khung 3D của Models, tab Story, ẩn Story với khách. Máy chủ Supabase được giả lập hoàn toàn.
+// Dùng: pnpm build && pnpm preview --port 4399 &  rồi  node tests/editor/editor-tabs.cjs [thư mục ảnh] [địa chỉ gốc]
+const {chromium}=require('playwright'),fs=require('fs'),path=require('path'),os=require('os'),{execFileSync}=require('child_process');
+const [,, shots, base='http://127.0.0.1:4399']=process.argv;
+let fails=0;const ok=(c,n,info='')=>{console.log((c?'PASS ':'FAIL ')+n+(c?'':'  '+info));if(!c)fails++};
+const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'ed-')),GLB=path.join(tmp,'two.glb'),RED=path.join(tmp,'red.png'),CLIP=path.join(tmp,'load.webm');
+execFileSync('node',[path.join(__dirname,'make-fixture.mjs'),GLB]);
+execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=c=red:s=64x64','-frames:v','1',RED]);
+execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=c=0x203040:s=320x180:d=1:r=24','-c:v','libvpx',CLIP]);
+const MODEL={id:'m1',title:'Nhân vật thử',note:'',url:'https://x.supabase.co/storage/v1/object/public/media/models/two.glb',thumb:'/favicon.svg',tris:4,textures:0,bones:0,materials:['skin','hair'],createdAt:'2026-12-29'};
+(async()=>{
+const b=await chromium.launch({args:['--use-gl=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
+const errs=[],db={models:{items:[MODEL]}},posts=[];let slowUpload=0,glbDelay=0;
+const json=(r,body,status=200)=>r.fulfill({status,contentType:'application/json',headers:{'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'*'},body:JSON.stringify(body)});
+const file=(r,p,type)=>r.fulfill({status:200,headers:{'access-control-allow-origin':'*'},contentType:type,body:fs.readFileSync(p)});
+async function supabase(r){
+  const q=r.request(),u=q.url(),m=q.method();
+  if(m==='OPTIONS')return json(r,{});
+  if(u.includes('/rest/v1/admins'))return json(r,[{user_id:'1'}]);
+  if(u.includes('/rest/v1/site_settings')){
+    if(m==='POST'){const body=q.postDataJSON();posts.push(body);db[body.key]=body.value;return json(r,[body])}
+    const key=(u.match(/key=eq\.(\w+)/)||[])[1];
+    if(key)return json(r,db[key]?[{value:db[key]}]:[]);
+    return json(r,Object.entries(db).map(([key,value])=>({key,value})));
+  }
+  if(u.includes('/storage/v1/object/public/')){
+    if(/\.glb/.test(u))return file(r,GLB,'model/gltf-binary');
+    if(/\.webm/.test(u))return file(r,CLIP,'video/webm');
+    return file(r,RED,'image/png');
+  }
+  if(u.includes('/storage/v1/object/')){if(slowUpload)await new Promise(x=>setTimeout(x,slowUpload));return json(r,{Key:'ok'})}
+  return json(r,[]);
+}
+async function context(viewport,admin=true,userAgent){
+  const ctx=await b.newContext({viewport,userAgent});
+  await ctx.route('**/*.supabase.co/**',supabase);
+  await ctx.route('**/world/story-mc.glb',async r=>{if(glbDelay)await new Promise(x=>setTimeout(x,glbDelay));await r.continue()});
+  if(admin)await ctx.addInitScript(()=>localStorage.setItem('jiro-admin-session',JSON.stringify({access_token:'t',refresh_token:'t',expires_at:4e9,user:{email:'test@example.invalid'}})));
+  const p=await ctx.newPage();
+  p.on('pageerror',e=>errs.push(e.message));p.on('console',x=>{if(x.type()==='error')errs.push(x.text())});
+  p.on('dialog',d=>d.accept());
+  return{ctx,p};
+}
+let{ctx,p}=await context({width:1280,height:780});
+const shot=async name=>{if(shots){fs.mkdirSync(shots,{recursive:true});await p.screenshot({path:`${shots}/${name}.png`})}};
+const side=()=>p.textContent('.ed-side');
+const goto=async id=>{await p.click(`.ed-tab[data-tab="${id}"]`);await p.waitForSelector(`.ed-side[data-tab="${id}"]`,{timeout:60000})};
+
+/* ── các tab ── */
+await p.goto(base+'/?edit=1');await p.waitForSelector('.ed-side[data-tab="home"]',{timeout:60000});
+ok(await p.locator('.ed-tab').count()===8&&await p.getAttribute('.ed-tab[data-tab="home"]','aria-selected')==='true','thanh trên có 8 tab, đang ở Home');
+ok(!(await p.locator('a.ed-chip[href="/admin/story"]').count()),'không còn nút Story mở trang riêng');
+let text=await side();ok(/Ready to publish/.test(text)&&/Toàn trang|Whole site/.test(text)&&!/Lời thoại|Thư viện model|Nhạc nền toàn|Site background/.test(text),'tab Home chỉ có đồ của trang chủ',text.slice(0,200));
+await shot('tab-home');
+await goto('works');ok(new URL(p.url()).pathname==='/'&&/tab=works/.test(p.url()),'Works cùng trang thì đổi tại chỗ',p.url());
+ok(!/Toàn trang|Whole site|Ready to publish/.test(await side()),'tab Works không lẫn đồ của Home');await shot('tab-works');
+await goto('music');ok(await p.locator('.ed-side audio').count()===1&&!/Toàn trang|Whole site/.test(await side()),'tab Nhạc chỉ có phần nhạc');
+for(const[id,route]of[['gallery','/gallery'],['about','/hire'],['contact','/contact']]){
+  await goto(id);ok((new URL(p.url()).pathname.replace(/\/$/,'')||'/')===route&&await p.getAttribute(`.ed-tab[data-tab="${id}"]`,'aria-selected')==='true',`tab ${id} mở đúng trang`,p.url());await shot('tab-'+id);
+  if(id==='about'){
+    ok(/CV file/.test(await side())&&/Portfolio file/.test(await side()),'About có chỗ tải CV và Portfolio');
+    await p.locator('.ed-side .ed-btn',{hasText:/Skills and tools|Kỹ năng và công cụ/}).click();
+    ok(await p.locator('.ed-back').count()===1,'mở mục con thì có nút quay lại');await p.click('.ed-back');
+    ok(await p.locator('.ed-back').count()===0&&/CV file/.test(await side()),'quay lại danh sách của tab');
+  }
+}
+
+/* ── Models: khung 3D realtime ── */
+await goto('models');ok(new URL(p.url()).pathname.startsWith('/models'),'tab Models mở trang models');
+await p.waitForSelector('.ed-studio__part',{timeout:90000});
+ok(await p.locator('.ed-studio__part').count()===2,'danh sách có đủ 2 phần');
+const meshes=()=>p.getAttribute('[data-studio-uv]','data-meshes');
+ok(await meshes()==='2','UV hiện cả 2 phần');
+const uvInk=()=>p.evaluate(()=>{const c=document.querySelector('[data-studio-uv]');const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;const seen=new Set();for(let i=0;i<d.length;i+=16)seen.add(d[i]+','+d[i+1]+','+d[i+2]);return seen.size});
+ok(await uvInk()>1,'bản vẽ UV không trống');
+const reds=async()=>{await p.waitForTimeout(600);const png=(await p.locator('.ed-studio__host').screenshot()).toString('base64');return p.evaluate(async src=>{const i=new Image();i.src='data:image/png;base64,'+src;await i.decode();const c=document.createElement('canvas');c.width=i.width;c.height=i.height;const g=c.getContext('2d');g.drawImage(i,0,0);const d=g.getImageData(0,0,c.width,c.height).data;let n=0;for(let k=0;k<d.length;k+=4)if(d[k]>80&&d[k+1]<d[k]*.45&&d[k+2]<d[k]*.45)n++;return n},png)};
+const before=await reds();
+await p.click('.ed-mat[data-mat="skin"] > summary');await p.waitForSelector('.ed-studio__part.is-on');
+ok((await p.textContent('.ed-studio__part.is-on')).includes('skin'),'mở material nào thì phần dùng nó được tô sáng');
+ok(await meshes()==='1','UV chuyển sang phần đang chọn');
+await p.click('.ed-studio__part.is-on .ed-studio__name');
+slowUpload=5000;posts.length=0;
+await p.locator('.ed-mat[data-mat="skin"] input[data-slot="diffuse"]').setInputFiles(RED);
+await p.waitForFunction(()=>document.querySelector('.ed-studio__host').dataset.textures==='1',null,{timeout:20000});
+const during=await reds();ok(!posts.length&&during>before+2000,'model đổi màu ngay, trước khi tải lên xong',`${before} -> ${during}`);await shot('models-texture');
+await p.waitForFunction(()=>document.querySelector('.ed-mat[data-mat="skin"] .ed-slot img[src^="https"]'),null,{timeout:30000});slowUpload=0;
+ok(posts.at(-1)?.key==='models'&&/\/media\/models\/.*red\.png$/.test(posts.at(-1).value.items[0].maps.skin.diffuse),'texture được lưu bằng link đã tải lên',JSON.stringify(posts.at(-1)?.value.items[0].maps));
+ok(await p.getAttribute('.ed-mat[data-mat="skin"]','open')!==null,'material đang mở vẫn mở sau khi lưu');
+ok(await reds()>before+2000,'sau khi lưu model vẫn giữ texture mới');
+/* tắt / mở phần */
+await p.locator('.ed-studio__part',{hasText:'skin'}).locator('[data-part-eye]').click();
+ok(await p.locator('.ed-studio__part.is-off').count()===1&&await reds()<during/3,'tắt phần thì biến khỏi khung 3D');
+await p.click('.ed-studio__side header .ed-mini');ok(await p.locator('.ed-studio__part.is-off').count()===0,'hiện lại tất cả');
+await p.locator('.ed-studio__part',{hasText:'hair'}).locator('[data-part-solo]').click();ok((await p.textContent('.ed-studio__part.is-off')).includes('skin'),'"Chỉ" tắt các phần còn lại');
+await p.click('.ed-studio__side header .ed-mini');
+/* gỡ texture thì về như cũ */
+await p.locator('.ed-mat[data-mat="skin"] .ed-slot button[title="Remove"], .ed-mat[data-mat="skin"] .ed-slot button[title="Gỡ"]').first().click();
+await p.waitForFunction(()=>document.querySelector('.ed-studio__host').dataset.textures==='0',null,{timeout:20000});ok(await reds()<before+200,'gỡ texture thì model về màu gốc');
+/* chế độ xem và UV toàn màn hình */
+for(const mode of['uv','wire','clay','normals','texture','shaded'])await p.click(`.ed-studio__bar [data-mode="${mode}"]`);
+ok(await p.locator('.ed-studio__channel').isHidden(),'đổi chế độ xem được');
+await p.locator('.ed-studio__side .ed-btn').click();ok(await p.locator('.uvv').isVisible(),'mở được UV toàn màn hình');await shot('models-uv');
+await p.click('.uvv [data-z="x"]');ok(await p.locator('.uvv').count()===0,'đóng được UV toàn màn hình');
+await shot('tab-models');
+await goto('gallery');ok(await p.locator('.ed-studio').count()===0&&await p.locator('.ed-stage').isHidden(),'rời tab Models thì khung 3D đóng');
+
+/* ── Story ── */
+await p.goto(base+'/admin/story');await p.waitForSelector('.ed-side[data-tab="story"]',{timeout:60000});
+ok(true,'đường dẫn /admin/story cũ đưa vào tab Story');
+await p.waitForSelector('.story-tabs button');
+ok(/\/world\/\?draft=1/.test(await p.waitForSelector('iframe[data-story-preview][src]').then(f=>f.getAttribute('src'))),'có khung chơi thử bên cạnh');
+const sub=()=>p.evaluate(()=>document.querySelector('iframe[data-story-preview]').contentDocument?.querySelector('#sub')?.textContent??'');
+const stab=name=>p.getByRole('tab',{name,exact:true}).click();
+/* sửa lời thoại khi game đang tải: không phải tải lại vẫn thấy câu mới */
+glbDelay=7000;await p.click('[data-stage="vi"]');await p.click('[data-stage="start"]');await p.waitForTimeout(1500);const src=await p.getAttribute('iframe[data-story-preview]','src');
+await stab('Lời thoại');await p.locator('details[data-key="lines:Mở đầu và hành lang"] > summary').click();
+const wake=p.locator('.story-item',{has:p.locator('code',{hasText:/^wake$/})});
+await wake.locator('textarea').first().fill('Câu mới từ trình chỉnh.');
+await p.waitForFunction(()=>document.querySelector('iframe[data-story-preview]').contentDocument?.querySelector('#sub')?.textContent==='Câu mới từ trình chỉnh.',null,{timeout:60000}).then(async()=>ok(await p.getAttribute('iframe[data-story-preview]','src')===src,'sửa chữ là khung chơi thử đổi theo, không tải lại'),async()=>ok(false,'sửa chữ là khung chơi thử đổi theo',await sub()));
+glbDelay=0;await shot('tab-story');
+ok((await p.textContent('.ed-bar .is-primary')).includes('●'),'nút Save báo có thay đổi');
+await p.click('[data-stage="phone"]');ok(await p.evaluate(()=>document.querySelector('iframe[data-story-preview]').style.width)==='390px','xem theo cỡ điện thoại');await shot('story-phone');await p.click('[data-stage="pc"]');
+/* mã sai thì không lưu */
+posts.length=0;await stab('Manh mối');await p.getByLabel('Mật mã',{exact:true}).fill('12');await p.click('.ed-bar .is-primary');
+await p.waitForSelector('.ed-status.is-error');ok((await p.textContent('.ed-status')).includes('4 chữ số')&&!posts.some(x=>x.key==='story'),'mật mã sai thì không lưu',await p.textContent('.ed-status'));
+await p.getByLabel('Mật mã',{exact:true}).fill('2345');
+/* video loading */
+await stab('Cài đặt');await p.locator('.story-item input[type=file]').first().setInputFiles(CLIP);await p.waitForSelector('.story-item video');
+ok(true,'tải được video loading');
+/* bật cho khách + lưu */
+await p.getByLabel('Hiện Story 3D cho khách').check();posts.length=0;await p.click('.ed-bar .is-primary');
+await p.waitForFunction(()=>document.querySelector('.ed-bar .is-primary').textContent==='Saved',null,{timeout:30000});
+const story=posts.find(x=>x.key==='story')?.value,layout=posts.find(x=>x.key==='layout')?.value;
+ok(story&&JSON.stringify(Object.keys(story).sort())==='["code","lines","loadingVideo"]','chỉ lưu phần story đã sửa',JSON.stringify(Object.keys(story??{})));
+ok(/\/media\/story\/.*load\.webm$/.test(story?.loadingVideo??''),'link video loading được lưu',story?.loadingVideo);
+ok(layout?.intro?.story===true,'công tắc hiện cho khách được lưu',JSON.stringify(layout?.intro));
+await goto('music');ok(await p.locator('iframe[data-story-preview]').count()===0,'rời tab Story thì game dừng');
+await ctx.close();
+
+/* ── khách: Story ẩn hay hiện ── */
+delete db.story;delete db.layout;
+({ctx,p}=await context({width:1100,height:700},false));
+await p.goto(base+'/world/');await p.waitForURL(u=>['/','/vi/'].includes(new URL(u).pathname),{timeout:20000}).then(()=>ok(true,'đang ẩn: khách mở /world bị đưa về trang chủ'),()=>ok(false,'đang ẩn: khách mở /world bị đưa về trang chủ',p.url()));
+await ctx.close();({ctx,p}=await context({width:1100,height:700},false,'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36'));
+await p.goto(base+'/');await p.waitForSelector('[data-intro-root]',{state:'detached',timeout:30000}).then(()=>ok(true,'đang ẩn: mở đầu tự tan, không có nút vào Story'),()=>ok(false,'đang ẩn: mở đầu tự tan'));
+db.layout={intro:{story:true}};
+await p.goto(base+'/');await p.waitForSelector('.intro--ready',{timeout:30000}).then(()=>ok(true,'đang hiện: có nút Nhấn để vào'),()=>ok(false,'đang hiện: có nút Nhấn để vào'));
+await p.goto(base+'/world/');await p.waitForTimeout(2500);ok(new URL(p.url()).pathname.startsWith('/world'),'đang hiện: khách vào được /world',p.url());
+await ctx.close();
+
+/* ── điện thoại ── */
+({ctx,p}=await context({width:390,height:760}));
+for(const t of['story','models']){
+  await p.goto(base+(t==='models'?'/models/?edit=1&tab=models':'/?edit=1&tab=story'));await p.waitForSelector(t==='models'?'.ed-studio__part':'.story-tabs button',{timeout:90000});await p.waitForTimeout(800);await shot('dien-thoai-'+t);
+  ok(await p.evaluate(()=>document.querySelector('.ed-stage').scrollWidth<=innerWidth+1&&document.querySelector('.ed-side').scrollWidth<=document.querySelector('.ed-side').clientWidth+1),`điện thoại: tab ${t} không tràn ngang`);
+}
+const bad=errs.filter(e=>!/403|404|Failed to load resource|Content Security Policy|Transition was aborted/.test(e));
+ok(!bad.length,'không lỗi trang',bad.slice(0,4).join(' | '));
+console.log(fails?`${fails} FAIL`:'ALL PASS');await b.close();process.exit(fails?1:0)})().catch(e=>{console.error(e);process.exit(2)});

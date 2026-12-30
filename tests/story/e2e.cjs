@@ -36,8 +36,13 @@ async function open(story,query=''){
   return g;
 }
 
+/* ── đầu game: MC tiến lại không được ủi người chơi ── */
+let g=await open();let p0=await g.me();await g.run('GRAB',false,40);let p1=await g.me();
+ok(Math.hypot(p1.x-p0.x,p1.z-p0.z)<.02,'đứng yên thì MC tiến lại không đẩy đi đâu',`bị đẩy ${Math.hypot(p1.x-p0.x,p1.z-p0.z).toFixed(2)} m`);
+ok(await g.gap()>1,'MC dừng trước mặt, không áp sát',(await g.gap()).toFixed(2));await g.ctx.close();
+
 /* ── hành lang: bị kéo, giật tay ra ── */
-let g=await open();
+g=await open();
 await g.run('PULL');await g.at(...await g.p.evaluate(()=>[__t.P.pos.x,__t.P.pos.z]),0,0);
 await g.hold('KeyS',.8);ok(['FREED','TO_LAMP'].includes(await g.st()),'đi ngược lại thì giật được tay ra',await g.st());
 await g.sim(.6);ok((await g.get('line')).match(/giật|lạnh/),'MC quay lại thắc mắc',await g.get('line'));await g.shot('giat_tay');

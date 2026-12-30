@@ -2,7 +2,7 @@
 // Bàn phím, chuột, cảm ứng và Player Controller (đi, nhảy, cúi, nằm, giật tay ra).
 import * as THREE from 'three';
 import {$, cardOpen} from './ui.js';
-import {clampPlayer, separate, breakFree, jumpStep, eyeHeight} from './core/logic.js';
+import {clampPlayer, separate, breakFree, jumpStep, eyeHeight, PERSONAL} from './core/logic.js';
 
 /* chỉ khoá lúc đang được kéo qua cửa, lúc ra cửa và khi hết truyện */
 const LOCKED = ['LOADING', 'GRAB2', 'ENTER', 'END', 'EXIT'];
@@ -92,7 +92,7 @@ export function createInput(game, camera, actions) {
     if (posture !== 'bed') {
       let [x, z] = clampPlayer(P.pos.x + wx * v, P.pos.z + wz * v, state, P.pos);
       if (!LOCKED.includes(state) && state !== 'PULL' && posture !== 'lie') { /* không đi xuyên qua MC */
-        const hit = separate([x, z], [mc.position.x, mc.position.z], .9);
+        const hit = separate([x, z], [mc.position.x, mc.position.z], PERSONAL);
         if (hit.hit) { [x, z] = clampPlayer(hit.pos[0], hit.pos[1], state, P.pos); if (l > .2) game.bump(); }
       }
       P.pos.x = x; P.pos.z = z;

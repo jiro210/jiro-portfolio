@@ -41,16 +41,16 @@ const t = (en: string, vi: string) => (locale === 'vi' ? vi : en);
           <div class="vm-loading" data-vm-loading role="status" aria-live="polite"><div class="vm-loading__orb" aria-hidden="true"></div><strong data-vm-loading-text>{t('Preparing 3D model…', 'Đang chuẩn bị mô hình 3D…')}</strong><i><b data-vm-bar></b></i><small>{t('Big models take a few seconds to build. The viewer opens as soon as it is ready.', 'Mô hình lớn cần vài giây để dựng. Khung xem sẽ mở ngay khi xong.')}</small></div>
           <p class="vm-error" data-vm-error hidden></p>
 
-          <div class="vm-modes" data-vm-modes role="group" aria-label={t('View mode', 'Chế độ xem')}>
-            <button type="button" class="vm-modes__lead" data-vm-modes-lead aria-expanded="false" aria-label={t('View mode', 'Chế độ xem')} title={t('View mode', 'Chế độ xem')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg><span data-vm-modes-label>Lit</span><svg class="vm-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
-            <div class="vm-modes__opts">
-              <button type="button" data-mode="shaded" aria-pressed="true">{t('Lit', 'Lit (đủ sáng)')}</button>
-              <button type="button" data-mode="texture" aria-pressed="false">{t('Unlit', 'Unlit (texture)')}</button>
-              <button type="button" data-mode="clay" aria-pressed="false">{t('Lighting only', 'Chỉ ánh sáng')}</button>
-              <button type="button" data-mode="wire" aria-pressed="false">{t('Wireframe', 'Lưới')}</button>
-              <button type="button" data-mode="uv" aria-pressed="false">{t('UV check', 'Kiểm UV')}</button>
-              <button type="button" data-mode="normals" aria-pressed="false">{t('Normals', 'Normals')}</button>
+          <div class="vm-shade" role="group" aria-label={t('View mode', 'Chế độ xem')}>
+            <div class="vm-modes" data-vm-modes>
+            <button type="button" data-mode="wire" aria-pressed="false" data-label={t('Wireframe', 'Lưới')} aria-label={t('Wireframe', 'Lưới')} title={t('Wireframe', 'Lưới')}><i class="vm-orb vm-orb--wire" aria-hidden="true"></i></button>
+            <button type="button" data-mode="clay" aria-pressed="false" data-label={t('Solid', 'Khối đặc')} aria-label={t('Solid', 'Khối đặc')} title={t('Solid', 'Khối đặc')}><i class="vm-orb vm-orb--clay" aria-hidden="true"></i></button>
+            <button type="button" data-mode="texture" aria-pressed="false" data-label={t('Unlit (texture)', 'Texture (không đèn)')} aria-label={t('Unlit (texture)', 'Texture (không đèn)')} title={t('Unlit (texture)', 'Texture (không đèn)')}><i class="vm-orb vm-orb--texture" aria-hidden="true"></i></button>
+            <button type="button" data-mode="shaded" aria-pressed="true" data-label={t('Lit', 'Đủ sáng')} aria-label={t('Lit', 'Đủ sáng')} title={t('Lit', 'Đủ sáng')}><i class="vm-orb vm-orb--shaded" aria-hidden="true"></i></button>
+            <button type="button" data-mode="uv" aria-pressed="false" data-label={t('UV check', 'Kiểm UV')} aria-label={t('UV check', 'Kiểm UV')} title={t('UV check', 'Kiểm UV')}><i class="vm-orb vm-orb--uv" aria-hidden="true"></i></button>
+            <button type="button" data-mode="normals" aria-pressed="false" data-label={t('Normals', 'Normals')} aria-label={t('Normals', 'Normals')} title={t('Normals', 'Normals')}><i class="vm-orb vm-orb--normals" aria-hidden="true"></i></button>
             </div>
+            <span class="vm-shade__name" data-vm-modes-label aria-hidden="true">{t('Lit', 'Đủ sáng')}</span>
           </div>
           <div class="vm-channel" data-vm-channel hidden>
             <label>{t('Map', 'Map')}
@@ -78,11 +78,11 @@ const t = (en: string, vi: string) => (locale === 'vi' ? vi : en);
             <button type="button" data-tool="fx" aria-pressed="false" title={t('Render: post process, Lit, Lumen-style', 'Render: post process, Lit, Lumen-style')}>✨</button>
             <button type="button" data-tool="anim" aria-pressed="false" title={t('Play animation', 'Chạy animation')} hidden>▶</button>
           </div>
-          <aside class="vm-bones" data-vm-bones aria-label={t('Bones', 'Bone')}>
-            <header><b>{t('Bones', 'Bone')}</b><button type="button" class="vm-ico vm-nondef" data-vm-nondef hidden aria-pressed="false" aria-label={t('Show non-deform bones', 'Hiện bone không deform')} title={t('Show non-deform bones (controls, IK, helpers)', 'Hiện bone không deform (control, IK, phụ trợ)')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/><circle cx="12" cy="12" r="3"/></svg></button><input type="search" data-vm-bones-q placeholder={t('Find…', 'Tìm…')} aria-label={t('Find bone', 'Tìm bone')} /></header>
+          <aside class="vm-bones" data-vm-bones aria-label="Outliner">
+            <header><b>Outliner</b><button type="button" class="vm-ico vm-nondef" data-vm-nondef hidden aria-pressed="false" aria-label={t('Show non-deform bones', 'Hiện bone không deform')} title={t('Show non-deform bones (controls, IK, helpers)', 'Hiện bone không deform (control, IK, phụ trợ)')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/><circle cx="12" cy="12" r="3"/></svg></button><input type="search" data-vm-bones-q placeholder={t('Find…', 'Tìm…')} aria-label={t('Find bone or mesh', 'Tìm bone hoặc mesh')} /></header>
             <ul class="vm-tree" role="tree" data-vm-tree></ul>
           </aside>
-          <button type="button" class="vm-bones-tab" data-vm-bones-tab hidden aria-expanded="false" aria-label={t('Bones panel', 'Bảng bone')} title={t('Bones panel', 'Bảng bone')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h6M8 12h6M12 19h8M4 5v7h4M8 12v7h4"/></svg></button>
+          <button type="button" class="vm-bones-tab" data-vm-bones-tab hidden aria-expanded="false" aria-label={t('Outliner: meshes and bones', 'Outliner: mesh và bone')} title={t('Outliner: meshes and bones', 'Outliner: mesh và bone')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h6M8 12h6M12 19h8M4 5v7h4M8 12v7h4"/></svg></button>
           <div class="vm-pop vm-rig" data-vm-rig hidden>
             <h4>{t('Skeleton', 'Xương')} <small data-vm-rig-kind></small></h4>
             <p class="vm-note" data-vm-rig-note></p>
@@ -91,9 +91,7 @@ const t = (en: string, vi: string) => (locale === 'vi' ? vi : en);
               <button type="button" class="vm-ico" data-vm-rig-mode="translate" aria-pressed="false" aria-label={t('Move', 'Di chuyển')} title={t('Move', 'Di chuyển')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/></svg></button>
               <button type="button" class="vm-ico" data-vm-rig-space aria-pressed="false" aria-label={t('Global axes', 'Trục thế giới')} title={t('Global axes', 'Trục thế giới')}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg></button>
               <button type="button" class="vm-ico" data-vm-rig-reset aria-label={t('Reset pose', 'Về tư thế gốc')} title={t('Reset pose', 'Về tư thế gốc')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>
-              <button type="button" class="vm-ico" data-vm-rig-collect aria-label={t('New collection from bone', 'Collection từ bone chọn')} title={t('New collection from bone', 'Collection từ bone chọn')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 10v6M9 13h6"/></svg></button>
             </div>
-            <p class="vm-note">{t('Open the bone list on the left, tap a bone, then drag the gizmo. The eye hides a collection; double-tap a collection name to isolate it.', 'Mở danh sách bone bên trái, bấm một bone rồi kéo gizmo. Con mắt để ẩn collection; bấm đúp tên collection để chỉ hiện collection đó.')}</p>
           </div>
           <div class="vm-pop vm-fx" data-vm-fx hidden>
             <h4>{t('Render', 'Render')} <small>UE5-style</small></h4>
@@ -121,6 +119,11 @@ const t = (en: string, vi: string) => (locale === 'vi' ? vi : en);
             <p class="vm-note">{t('Lumen-style is an approximation (screen-space AO, bounce light, soft shadows), not real-time ray-traced Lumen.', 'Lumen-style chỉ là mô phỏng gần đúng (AO, ánh sáng dội, bóng mềm), không phải Lumen thật của UE5.')}</p>
           </div>
           <p class="vm-rt" data-vm-rt role="status" hidden></p>
+          <div class="vm-weight" data-vm-weight hidden role="status">
+            <b data-vm-weight-name></b><small data-vm-weight-count></small>
+            <button type="button" data-vm-weight-off aria-label={t('Hide weights', 'Tắt xem weight')} title={t('Hide weights', 'Tắt xem weight')}>✕</button>
+            <span class="vm-weight__ramp" aria-hidden="true"></span><span class="vm-weight__ends" aria-hidden="true"><i>0</i><i>0.5</i><i>1</i></span>
+          </div>
           <p class="vm-controls-hint">{t('Drag: orbit · Wheel/pinch: zoom · Right-drag/two fingers: pan', 'Kéo: xoay · Lăn/chụm: zoom · Chuột phải/hai ngón: dịch')}</p>
         </div>
 
@@ -130,7 +133,11 @@ const t = (en: string, vi: string) => (locale === 'vi' ? vi : en);
             <dl class="vm-stats" data-vm-stats></dl>
           </section>
           <section>
-            <h3>{t('Texture maps', 'Map texture')}</h3>
+            <h3>Texture set</h3>
+            <div class="vm-dd" data-vm-set hidden>
+              <button type="button" class="vm-dd__btn" aria-expanded="false" aria-controls="vm-set-list"><span data-vm-set-name></span><small data-vm-set-info></small><i aria-hidden="true">▾</i></button>
+              <div class="vm-dd__wrap"><ul class="vm-dd__list" id="vm-set-list" data-vm-set-list></ul></div>
+            </div>
             <div class="vm-textures" data-vm-textures></div>
             <p class="vm-note" data-vm-textures-empty hidden>{t('This model has no embedded textures.', 'Mô hình này không có texture nhúng.')}</p>
           </section>

@@ -27,6 +27,9 @@ export type Story = {
   anims: Record<string, AnimOverride>;
   paintings: Painting[];
   handsUrl: string;
+  /** Video chạy lúc tải trang /world; hết video là vào game luôn (màn hình ngang / dọc). */
+  loadingVideo: string;
+  loadingVideoPhone: string;
 };
 
 const l = (vi: string, en: string): L => ({ vi, en });
@@ -239,6 +242,8 @@ export const DEFAULT_STORY: Story = {
   anims: {},
   paintings: [1, 2, 3].map((n) => ({ src: '', title: l(`Tác phẩm ${n}`, `Artwork ${n}`), caption: l('', '') })),
   handsUrl: '',
+  loadingVideo: '',
+  loadingVideoPhone: '',
 };
 
 /* ── ghép phần admin đã lưu vào giá trị mặc định ── */
@@ -282,7 +287,8 @@ export function mergeStory(saved: unknown, base: Story = DEFAULT_STORY): Story {
     if (Object.keys(o).length) anims[slotInfo.id] = o;
   }
   const riddles = questions(s.riddles, base.riddles).filter((r) => r.options.some((o) => o.ok));
-  return {
+  // bản sao riêng: trình chỉnh sửa thẳng vào đối tượng này, không được đụng tới nội dung mặc định
+  return structuredClone({
     lines,
     questions: questions(s.questions, base.questions),
     riddles: riddles.length ? riddles : base.riddles,
@@ -298,7 +304,9 @@ export function mergeStory(saved: unknown, base: Story = DEFAULT_STORY): Story {
     anims,
     paintings: base.paintings.map((p, i) => ({ src: safeUrl(s.paintings?.[i]?.src) || p.src, title: lt(s.paintings?.[i]?.title, p.title), caption: lt(s.paintings?.[i]?.caption, p.caption) })),
     handsUrl: safeUrl(s.handsUrl) || base.handsUrl,
-  };
+    loadingVideo: safeUrl(s.loadingVideo) || base.loadingVideo,
+    loadingVideoPhone: safeUrl(s.loadingVideoPhone) || base.loadingVideoPhone,
+  });
 }
 
 /** Thay {d1}…{d4} và {tally} trong manh mối bằng con số thật của mật mã. */
@@ -324,7 +332,7 @@ export function diffStory(story: Story, base: Story = DEFAULT_STORY): Record<str
   const out: Record<string, unknown> = {};
   const lines = Object.fromEntries(Object.entries(story.lines).filter(([key, list]) => !same(list, base.lines[key])));
   if (Object.keys(lines).length) out.lines = lines;
-  for (const key of ['questions', 'riddles', 'clues', 'code', 'paintings', 'handsUrl'] as const) if (!same(story[key], base[key])) out[key] = story[key];
+  for (const key of ['questions', 'riddles', 'clues', 'code', 'paintings', 'handsUrl', 'loadingVideo', 'loadingVideoPhone'] as const) if (!same(story[key], base[key])) out[key] = story[key];
   const rules = Object.fromEntries(Object.entries(story.rules).filter(([key, value]) => value !== base.rules[key as keyof Rules]));
   if (Object.keys(rules).length) out.rules = rules;
   if (Object.keys(story.anims).length) out.anims = story.anims;

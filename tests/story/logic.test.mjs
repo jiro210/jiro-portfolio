@@ -1,7 +1,7 @@
 // @ts-nocheck
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {wrapAngle,shouldWait,shouldResume,clampPlayer,checkCode,nextStep,pickTarget,separate,bumpMood,frameYaw,towStep,steer,breakFree,jumpStep,eyeHeight,spread,pickCenter,pickLine} from '../../src/story/core/logic.js';
+import {wrapAngle,shouldWait,shouldResume,clampPlayer,checkCode,nextStep,pickTarget,separate,bumpMood,frameYaw,towStep,steer,breakFree,jumpStep,eyeHeight,spread,pickCenter,pickLine,NEAR,PERSONAL} from '../../src/story/core/logic.js';
 const near=(a,b,e=1e-6)=>assert.ok(Math.abs(a-b)<e,`${a} != ${b}`);
 
 test('wrapAngle đưa góc về (-π, π]',()=>{near(wrapAngle(3*Math.PI/2),-Math.PI/2);near(wrapAngle(-3*Math.PI/2),Math.PI/2)});
@@ -78,3 +78,6 @@ test('va liên tiếp thì thái độ nặng dần, để yên thì nguội d�
   let m={level:0,last:0};const hit=t=>(m=bumpMood(m,t)).level;
   assert.equal(hit(10),1);assert.equal(hit(14),2);assert.equal(hit(18),3);assert.equal(hit(22),3);
   assert.equal(hit(22+65),2)});                               // nguội 2 bậc rồi va thêm 1 lần
+test('MC dừng ngoài vùng va chạm nên không ủi người chơi vào tường',()=>{
+  assert.ok(NEAR>PERSONAL+.2);
+  assert.equal(separate([0,-6],[0,-6-NEAR+.01],PERSONAL).hit,false)});

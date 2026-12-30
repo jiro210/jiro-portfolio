@@ -1,6 +1,10 @@
 // @ts-nocheck
 // Hàm thuần, không phụ thuộc DOM hay three.js. Test: tests/logic.test.mjs
 export const WAIT_FAR = 4.5, WAIT_NEAR = 2.5;
+/** Bán kính va chạm giữa người chơi và MC. */
+export const PERSONAL = .9;
+/** MC đi tới chỗ người chơi thì dừng ở khoảng này. Phải lớn hơn PERSONAL, nếu không MC cứ ủi người chơi vào tường. */
+export const NEAR = 1.15;
 /** Sau khi cửa phòng đóng, không lùi qua vạch này. */
 export const DOOR_Z = -34.5;
 export const wrapAngle = a => Math.atan2(Math.sin(a), Math.cos(a));

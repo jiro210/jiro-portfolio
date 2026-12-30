@@ -43,6 +43,12 @@ import '@fontsource-variable/inter';
       .veil { position: absolute; inset: 0; pointer-events: none; }
       #flash { background: #dfe9ff; opacity: 0; z-index: 3; }
       #load { display: flex; flex-direction: column; justify-content: flex-end; gap: 10px; padding: 0 24px 8%; background: linear-gradient(#0000 55%, #05070ae6); z-index: 2; }
+      #load > :not(video) { position: relative; }
+      #intro { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+      #load.is-pending, #load.is-video { background: #000; }
+      #load.is-pending > :not(video), #load.is-video:not(.is-waiting) > :not(video), #load.is-video.is-waiting > :is(h1, .tag) { visibility: hidden; }
+      #load.is-video { transition: opacity .35s ease; }
+      #load.is-out { opacity: 0; }
       #load h1 { margin: 0; font: 500 clamp(40px, 9vw, 84px)/1 var(--serif); letter-spacing: .32em; }
       #load p { margin: 0; color: var(--mute); font-variant-numeric: tabular-nums; }
       #load .tag { letter-spacing: .3em; text-transform: uppercase; font-size: 12px; }
@@ -79,7 +85,8 @@ import '@fontsource-variable/inter';
     <main id="stage">
       <canvas id="c"></canvas>
       <div id="flash" class="veil"></div>
-      <div id="load" class="veil">
+      <div id="load" class="veil is-pending">
+        <video id="intro" playsinline preload="auto" disablepictureinpicture hidden></video>
         <h1>JIRO</h1>
         <p class="tag">He hears colors</p>
         <p id="pct"></p>
