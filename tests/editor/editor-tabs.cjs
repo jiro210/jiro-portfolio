@@ -13,7 +13,7 @@ execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=c=0x203040:s=320x18
 const MODEL={id:'m1',title:'Nhân vật thử',note:'',url:'https://x.supabase.co/storage/v1/object/public/media/models/two.glb',thumb:'/favicon.svg',tris:4,textures:0,bones:0,materials:['skin','hair'],createdAt:'2026-12-29'};
 (async()=>{
 const b=await chromium.launch({args:['--use-gl=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
-const errs=[],db={models:{items:[MODEL]}},posts=[];const uploads=[];let slowUpload=0,glbDelay=0,slowModel=0;
+const errs=[],db={models:{items:[MODEL]}},posts=[];const uploads=[],deleted=[];let listing={};let slowUpload=0,glbDelay=0,slowModel=0;
 const json=(r,body,status=200)=>r.fulfill({status,contentType:'application/json',headers:{'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'*'},body:JSON.stringify(body)});
 const file=(r,p,type)=>r.fulfill({status:200,headers:{'access-control-allow-origin':'*'},contentType:type,body:fs.readFileSync(p)});
 async function supabase(r){
@@ -34,6 +34,8 @@ async function supabase(r){
     if(/\.webm/.test(u))return file(r,CLIP,'video/webm');
     return file(r,/half\.png/.test(u)?HALF:RED,'image/png');
   }
+  if(u.includes('/storage/v1/object/list/media'))return json(r,listing[q.postDataJSON().prefix]??[]);
+  if(u.includes('/storage/v1/object/media')&&m==='DELETE'){const x=q.postDataJSON().prefixes;deleted.push(...x);return json(r,x.map(name=>({name})))}
   if(u.includes('/storage/v1/object/')&&m==='POST')uploads.push({url:u,type:q.headers()['content-type'],size:q.postDataBuffer()?.length??0});
   if(u.includes('/storage/v1/object/')&&!u.includes('/public/')){if(slowUpload)await new Promise(x=>setTimeout(x,slowUpload));return json(r,{Key:'ok'})}
   return json(r,[]);
@@ -243,6 +245,17 @@ uploads.length=0;await p2.locator('input[data-slot="diffuse"]').first().setInput
 for(let k=0;k<100&&!uploads.length;k++)await p2.waitForTimeout(300);
 ok(uploads[0]?.type==='image/webp'&&uploads[0].size<fs.statSync(BIG).size/2,'ảnh tải mới được nén',JSON.stringify(uploads[0]));
 await p2.waitForTimeout(1000);await c2.close();}
+/* xoá file không dùng */
+{const root='https://x.supabase.co/storage/v1/object/public/media/models/';
+db.layout={works:{items:[{title:'a',image:root.replace('models/','works/')+'shown.png'}]}};
+db.models={items:[{...MODEL,thumb:root+'new.webp',originals:{[root+'new.webp']:root+'old-original.png'}}]};
+const f=(name,created='2026-01-01T00:00:00Z')=>({name,id:name,created_at:created,metadata:{size:1048576}});
+listing={'':[{name:'models',id:null},{name:'works',id:null}],models:[f('two.glb'),f('new.webp'),f('old-original.png'),f('replaced.fbx'),f('just-uploaded.png',new Date().toISOString())],works:[f('shown.png'),f('unused.png')]};
+const{ctx:c4,p:p4}=await context({width:1280,height:780});await p4.goto(base+'/?edit=1');await p4.waitForSelector('.ed-side',{timeout:60000});await p4.click('.ed-tab[data-tab="models"]');await p4.waitForSelector('[data-clean]:not([disabled])',{timeout:60000});
+posts.length=0;await p4.click('[data-clean]');await p4.waitForFunction(()=>/Deleted|Đã xoá/.test(document.querySelector('.ed-status')?.textContent??''),null,{timeout:30000});
+ok(JSON.stringify([...deleted].sort())===JSON.stringify(['models/old-original.png','models/replaced.fbx','works/unused.png']),'chỉ xoá file web không dùng',JSON.stringify(deleted));
+ok(posts.at(-1)?.value.items[0]&&!posts.at(-1).value.items[0].originals,'bỏ ghi nhớ ảnh gốc đã xoá');
+deleted.length=0;delete db.layout;await p4.click('[data-clean]');await p4.waitForTimeout(2000);ok(!deleted.length,'không đọc được cài đặt thì không xoá gì');await c4.close();}
 /* khung chờ thay cho câu "sắp có" */
 {let release;const gate=new Promise(x=>release=x);const c3=await b.newContext({viewport:{width:1280,height:780}});
 await c3.route('**/*.supabase.co/**',async r=>{await gate;await json(r,[])});const p3=await c3.newPage();

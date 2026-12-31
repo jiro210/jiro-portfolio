@@ -1,3 +1,4 @@
+import { DRAFT_KEY } from './panel-story';
 /**
  * Editor sidebar for the 3D Models tab, ordered from general to detailed:
  *  1. Library: every published character; add a model WITHOUT textures (.glb / .fbx, or a .zip of parts).
@@ -15,6 +16,7 @@ import type { Ramp } from '../scripts/color-ramp';
 import { expandUpload, fetchModels, mapPictures, publishModel, renderCover, replaceModelFiles, MAX_BYTES, saveModels, type ModelEntry } from '../lib/models-store';
 import { uploadMedia } from '../lib/media';
 import { compressImage } from '../lib/compress-image';
+import { deleteFiles, findUnused } from '../lib/storage-clean';
 import type { ChannelTarget, MatMaps, Slot } from '../scripts/model-viewer';
 import type { Studio } from './model-studio';
 
@@ -199,9 +201,37 @@ export function modelsPanel(ctx: Ctx, studio: Studio): HTMLElement {
     const { originals, ...rest } = x;
     return mapPictures(rest, (url) => originals[url] ?? url);
   }), t('Original pictures are back ✓', 'Đã dùng lại ảnh gốc ✓'));
+  /* ───── delete stored files the site no longer shows ───── */
+  let cleaning = false;
+  async function cleanStorage() {
+    if (cleaning || compressing) return;
+    cleaning = true; draw();
+    try {
+      ctx.status(t('Looking for unused files…', 'Đang tìm file không dùng…'));
+      let draft = ''; try { draft = localStorage.getItem(DRAFT_KEY) ?? ''; } catch { /* storage blocked */ }
+      const unused = await findUnused(JSON.stringify(ctx.layout) + draft);
+      if (!unused.length) { ctx.status(t('Nothing to delete ✓', 'Không có file thừa ✓')); return; }
+      const size = mb(unused.reduce((a, f) => a + f.size, 0));
+      if (!confirm(t(`Permanently delete ${unused.length} files (${size}) that the site does not show? This includes replaced files and the originals of compressed pictures. It cannot be undone.`,
+        `Xoá vĩnh viễn ${unused.length} file (${size}) không hiện trên web? Gồm file đã bị thay thế và ảnh gốc của ảnh đã nén. Không khôi phục được.`))) { ctx.status(''); return; }
+      ctx.status(t('Deleting…', 'Đang xoá…'));
+      const gone = new Set(await deleteFiles(unused.map((f) => f.path)));
+      const names = new Set([...gone].map((p) => p.split('/').pop()));
+      if (items.some((m) => m.originals)) await persist((all) => all.map((x) => {
+        if (!x.originals) return x;
+        const left = Object.entries(x.originals).filter(([, old]) => !names.has(old.split('/').pop()));
+        const { originals: _, ...others } = x;
+        return left.length ? { ...others, originals: Object.fromEntries(left) } : others;
+      }));
+      const freed = mb(unused.filter((f) => gone.has(f.path)).reduce((a, f) => a + f.size, 0));
+      ctx.status(`${t('Deleted', 'Đã xoá')} ${gone.size}/${unused.length} file · ${freed}`, gone.size < unused.length);
+    } catch (e) { ctx.status(`${t('Could not delete', 'Không xoá được')}: ${(e as Error).message}`, true); }
+    finally { cleaning = false; draw(); }
+  }
   const compressRow = () => el('div', { class: 'ed-compress' },
     el('button', { type: 'button', class: 'ed-btn', 'data-compress': true, disabled: compressing || !items.length, text: t('Compress old textures', 'Nén texture cũ'), onClick: () => void compressOld() }),
     items.some((m) => m.originals) && el('button', { type: 'button', class: 'ed-btn', 'data-restore': true, disabled: compressing, text: t('Use the original pictures', 'Dùng lại ảnh gốc'), onClick: restoreOld }),
+    el('button', { type: 'button', class: 'ed-btn', 'data-clean': true, disabled: cleaning || compressing || !fetched, text: t('Delete unused files (whole site)', 'Xoá file không dùng (toàn web)'), onClick: () => void cleanStorage() }),
     hint(t('New uploads are compressed automatically (WebP, up to 2048 px). Originals of old pictures stay in storage.', 'Ảnh tải lên mới được nén sẵn (WebP, tối đa 2048 px). Ảnh gốc của ảnh cũ vẫn nằm trong kho.')));
   const compressSlot = el('div', {});
 
