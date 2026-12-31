@@ -121,26 +121,13 @@ html.vm-open.has-cursor .vm-uv-open{cursor:zoom-in}
 @media (max-width:600px){.uvv__opts{width:calc(100vw - 24px);top:auto;bottom:12px;max-height:46svh}.uvv__opts:not([open]){width:auto}}
 
 /* skeleton + render panels */
-.vm-pop{position:absolute;z-index:3;right:64px;top:14px;display:grid;gap:9px;width:min(280px,calc(100% - 92px));max-height:calc(100% - 60px);overflow:auto;padding:12px 14px;border:1px solid var(--line);border-radius:12px;color:#e8e4ee;background:rgb(10 10 14 / 86%);backdrop-filter:blur(10px);font-size:13px}
-.vm-pop[hidden]{display:none}
-.vm-pop h4{margin:0;font-size:13px;letter-spacing:.14em;text-transform:uppercase}
-.vm-pop h4 small{margin-left:6px;color:#7fe7ff;font-size:12px;letter-spacing:.04em;text-transform:none}
-.vm-pop label{display:grid;gap:4px;font-size:12px;color:#cfc9d6}
-.vm-pop select{min-height:34px;border:1px solid var(--line);border-radius:8px;color:#fff;background:#15141a;font-size:13px}
-.vm-pop input[type=range]{width:100%}
-.vm-pop .vm-check{display:flex;align-items:center;gap:8px}
-.vm-pop .vm-note{margin:0;font-size:12px;line-height:1.45;color:#a9a3b1}
 .vm-chips{display:flex;flex-wrap:wrap;gap:6px}
 .vm-chip,.vm-btn-sm{min-height:32px;padding:0 10px;border:1px solid var(--line);border-radius:999px;color:#cfc9d6;background:transparent;font-size:12px;cursor:pointer}
 .vm-chip[aria-pressed=true]{color:#04141a;background:#7fe7ff;border-color:#7fe7ff}
 .vm-btn-sm:hover{border-color:var(--accent);color:#fff}
-@media (max-width:900px){.vm-pop{right:auto;left:10px;top:auto;bottom:34px;width:calc(100% - 20px);max-height:62%}}
+@media (max-width:900px){}
 /* mobile: keep the model visible while a panel is open; two cards per row */
 @media (max-width:900px){
-  .vm-body:has(.vm-pop:not([hidden])){grid-template-rows:minmax(320px,74%) minmax(0,1fr)}
-  .vm-pop{max-height:44%;padding:10px 12px;gap:7px}
-  .vm-pop .vm-note{display:none}
-  .vm-pop .vm-note:first-of-type{display:block}
 }
 @media (max-width:640px){
   .vm-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
@@ -151,18 +138,8 @@ html.vm-open.has-cursor .vm-uv-open{cursor:zoom-in}
 @media (min-width:1500px){.vm-grid{grid-template-columns:repeat(auto-fill,minmax(280px,1fr))}}
 
 /* pop-up panels sit along the bottom so the model stays visible */
-.vm-pop{top:auto;right:64px;bottom:34px;left:14px;width:auto;max-height:36%;display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px 14px}
-.vm-pop>h4,.vm-pop>.vm-note,.vm-pop>.vm-chips{flex:1 1 100%}
-.vm-pop>label{flex:1 1 150px;min-width:130px}
-.vm-pop>.vm-check{flex:1 1 220px}
-.vm-pop>.vm-btn-sm{flex:0 0 auto}
 @media (max-width:900px){
-  .vm-pop{right:10px;left:10px;bottom:30px;max-height:40%}
-  .vm-body:has(.vm-pop:not([hidden])){grid-template-rows:minmax(340px,78%) minmax(0,1fr)}
 }
-.vm-pop>h4{flex:0 0 100%}
-.vm-pop>.vm-chips{flex:1 1 auto}
-.vm-pop{padding:8px 12px}
 .vm-bg__row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .vm-bg input[type=color]{width:42px;height:32px;padding:0;border:1px solid var(--line);border-radius:8px;background:none;cursor:pointer}
 .vm-swatch{width:24px;height:24px;border:1px solid rgb(255 255 255 / 35%);border-radius:50%;cursor:pointer}
@@ -170,9 +147,6 @@ html.vm-open.has-cursor .vm-uv-open{cursor:zoom-in}
 /* minimise buttons on pop-ups and side sections */
 .vm-min{float:right;width:28px;height:28px;margin:-4px 0 0 8px;border:1px solid var(--line);border-radius:8px;color:#cfc9d6;background:transparent;font-size:16px;line-height:1;cursor:pointer}
 .vm-min:hover{border-color:#7fe7ff;color:#fff}
-.vm-pop.is-min{width:auto;max-height:none;overflow:visible;padding:8px 12px;flex-wrap:nowrap}
-.vm-pop.is-min>*:not(h4){display:none}
-.vm-pop.is-min>h4{flex:0 0 auto;margin:0}
 .vm-side section.is-min>*:not(h3){display:none}
 .vm-side section.is-min>h3{margin-bottom:0}
 .vm-cons{display:grid;gap:8px;font-size:12px}
@@ -182,7 +156,6 @@ html.vm-open.has-cursor .vm-uv-open{cursor:zoom-in}
 .vm-conlist{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:5px}
 .vm-conlist li{display:flex;align-items:center;gap:8px;font-size:12px}
 .vm-conlist li span{flex:1;min-width:0;overflow-wrap:anywhere}
-.vm-pop input[type=number]{min-height:34px;border:1px solid var(--line);border-radius:8px;color:#fff;background:#15141a;font-size:13px;padding:0 8px}
 
 .vm-tree { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; }
 .vm-tree li { display: flex; align-items: center; padding-left: calc(var(--d, 0) * 13px); border-radius: 6px; }
@@ -207,7 +180,7 @@ html.vm-open.has-cursor .vm-uv-open{cursor:zoom-in}
 html.vm-open .site-header, html.vm-open .scene-rail, html.vm-open .page-dots, html.vm-open .chat__bubbles,
 html.vm-open .character-stage, html.vm-open canvas:not(.vm-modal *, .uvv *) { visibility: hidden; }   /* the full-screen UV window sits outside the dialog */
 html.vm-open .vm-backdrop { backdrop-filter: none; background: rgb(5 5 8 / 94%); }
-html.vm-open .vm-shade, html.vm-open .vm-channel, html.vm-open .vm-tools button, html.vm-open .vm-pop, html.vm-open .vm-bones { backdrop-filter: none; }
+html.vm-open .vm-shade, html.vm-open .vm-channel, html.vm-open .vm-tools button,  html.vm-open .vm-bones { backdrop-filter: none; }
 html[data-quality="hd"] .vm-panel, html[data-quality="hd"] .vm-panel * { animation: none !important; transition-duration: 0s !important; }
 
 /* ── outliner rows (Armature → collection folders → bones) ── */
@@ -240,7 +213,6 @@ html[data-quality="hd"] .vm-panel, html[data-quality="hd"] .vm-panel * { animati
 
 /* PC: the shading modes are listed straight away, wrapping if the stage is narrow */
 @media (min-width: 901px) {
-  .vm-pop.vm-fx { max-height: 48%; }
 }
 
 /* textures grouped by material set */
@@ -348,8 +320,6 @@ html[data-quality="hd"] .vm-panel, html[data-quality="hd"] .vm-panel * { animati
 /* the list makes room for the weight card and the Render panel instead of running under them */
 :has(> .vm-weight:not([hidden])) > .vm-bones { max-height: calc(100% - 226px); }
 :has(> .vm-weight:not([hidden])) > .vm-controls-hint { display: none; }
-.vm-stage:has(> .vm-fx:not([hidden])) > .vm-bones { max-height: calc(64% - 110px); }
-.vm-stage:has(> .vm-fx:not([hidden])) > .vm-weight { bottom: auto; top: 58px; left: auto; right: 64px; transform: none; }
 @media (max-width: 900px) {
   .vm-weight-mode { padding: 0; }
   .vm-weight-mode span { display: none; }
@@ -375,16 +345,31 @@ html[data-cosmic-motion="off"] { .vm-bones, .vm-bones.is-open, .vm-weight-mode[a
 @media (max-width: 1100px) { :has(> .vm-weight:not([hidden])) > .vm-anim { bottom: 136px; } }
 
 /* ── shader balls under the Lit button (public viewer and admin) ── */
-.vm-shaders { position: absolute; z-index: 20; display: flex; gap: 4px; padding: 6px; border: 1px solid var(--line, #332a4a); border-radius: 14px; background: rgb(10 10 14 / 95%); animation: vm-fan .18s ease-out; }
+.vm-shaders { position: absolute; z-index: 20; display: grid; align-content: start; gap: 6px; width: min(300px, calc(100% - 12px)); overflow: auto; overscroll-behavior: contain; padding: 6px; border: 1px solid var(--line, #332a4a); border-radius: 14px; background: rgb(10 10 14 / 95%); animation: vm-fan .18s ease-out; }
 .vm-shaders[hidden] { display: none; }
-.vm-shaders button { display: grid; justify-items: center; gap: 4px; width: 68px; padding: 6px 2px; border: 1px solid transparent; border-radius: 10px; color: #e8e4ee; background: none; font: inherit; font-size: 12px; line-height: 1.2; cursor: pointer; }
-.vm-shaders button:hover { background: rgb(255 255 255 / 10%); }
-.vm-shaders button[aria-pressed="true"] { border-color: #7fe7ff; background: rgb(127 231 255 / 18%); }
+.vm-shaders__balls { display: flex; justify-content: space-around; gap: 4px; }
+.vm-shaders__balls button { display: grid; justify-items: center; gap: 4px; width: 68px; padding: 6px 2px; border: 1px solid transparent; border-radius: 10px; color: #e8e4ee; background: none; font: inherit; font-size: 12px; line-height: 1.2; cursor: pointer; }
+.vm-shaders__balls button:hover { background: rgb(255 255 255 / 10%); }
+.vm-shaders__balls button[aria-pressed="true"] { border-color: #7fe7ff; background: rgb(127 231 255 / 18%); }
 .vm-shaders .vm-orb { width: 26px; height: 26px; border-radius: 50%; }
 .vm-orb--off { background: radial-gradient(circle at 35% 30%, #fff, #c97b6a 45%, #3a1f30); }
 .vm-orb--pathtrace { background: radial-gradient(circle at 35% 28%, #fff 0 8%, #8fd6ff 22%, #2b5c9e 55%, #0a1630); }
 .vm-orb--cycles { background: radial-gradient(circle at 35% 28%, #fff 0 8%, #ffc078 24%, #b5541c 55%, #2a0f05); }
 .vm-orb--lumen { background: radial-gradient(circle at 35% 28%, #fff 0 8%, #b9a6ff 24%, #4b3a9e 55%, #ff9d62 100%); }
 @keyframes vm-fan { from { transform: translateY(-8px) scale(.9); opacity: 0; } }
-@media (max-width: 420px) { .vm-shaders button { width: 60px; } }
+@media (max-width: 420px) { .vm-shaders__balls { display: flex; justify-content: space-around; gap: 4px; }
+.vm-shaders__balls button { width: 60px; } }
 html[data-cosmic-motion="off"] .vm-shaders { animation: none; }
+
+.vm-shaders__samples { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 0 6px; color: #e8e4ee; font-size: 12px; }
+.vm-shaders__samples[hidden] { display: none; }
+.vm-shaders input[type=number], .vm-shaders select { min-height: 34px; padding: 0 8px; border: 1px solid var(--line, #332a4a); border-radius: 8px; color: #fff; background: #15141a; font-size: 13px; }
+.vm-shaders__samples input { width: 100px; }
+.vm-shaders__more { border-top: 1px solid var(--line, #332a4a); padding-top: 4px; color: #e8e4ee; font-size: 12px; }
+.vm-shaders__more summary { padding: 6px; cursor: pointer; }
+.vm-fx { display: grid; gap: 9px; padding: 4px 6px 2px; }
+.vm-fx label { display: grid; gap: 4px; font-size: 12px; color: #cfc9d6; }
+.vm-fx label[hidden] { display: none; }
+.vm-fx input[type=range] { width: 100%; }
+.vm-fx .vm-check { display: flex; align-items: center; gap: 8px; }
+.vm-fx .vm-note { margin: 0; font-size: 12px; line-height: 1.45; color: #a9a3b1; }

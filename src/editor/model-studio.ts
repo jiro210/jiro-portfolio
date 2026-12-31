@@ -8,7 +8,7 @@ import type { Channel, FittedClip, MatMaps, ModelStats, ModelViewer, PartInfo, U
 import { el } from './dom';
 import { createViewerOutliner, ICONS } from '../scripts/viewer-outliner';
 import { createAnimList } from '../scripts/viewer-anim';
-import { createShadingMenu, type Shader } from '../scripts/viewer-shading';
+import { createShadingMenu, cyclesSamples, type Shader } from '../scripts/viewer-shading';
 import { LOOKS } from '../scripts/viewer-post';
 
 export type Studio = {
@@ -61,7 +61,7 @@ export function createModelStudio(vi: boolean): Studio {
   function applyShader() {
     if (!viewer) return;
     viewer.onRayTrace = (n, total, error) => { rtLine.textContent = error ? t('Ray tracing is not available on this device.', 'Máy này không chạy được ray tracing.') : n === null ? '' : n >= total ? t('Ray traced ✓', 'Ray tracing xong ✓') : `Ray tracing ${Math.floor(n)}/${total}`; };
-    viewer.setLook(LOOKS[shader]);
+    viewer.setLook(shader === 'cycles' ? { ...LOOKS.cycles, samples: cyclesSamples() } : LOOKS[shader]);
     if (!LOOKS[shader].rt) rtLine.textContent = '';
   }
   function setMode(mode: ViewMode) {
@@ -167,6 +167,7 @@ export function createModelStudio(vi: boolean): Studio {
     t,
     available: () => (matchMedia('(min-width: 901px)').matches ? ['off', 'pathtrace', 'cycles', 'lumen'] : ['off', 'lumen']),
     current: () => shader,
+    resample: () => applyShader(),
     pick: (id) => { shader = id; setMode('shaded'); applyShader(); },
   });
 

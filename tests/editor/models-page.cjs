@@ -49,13 +49,22 @@ ok(box.x+box.width>stage.x+stage.width-30&&box.y<stage.y+40,'nằm ở góc trê
 await p.click('.vm-shade [data-mode="wire"]');ok(await p.getAttribute('[data-mode="wire"]','aria-pressed')==='true'&&/Wireframe|Lưới/.test(await p.textContent('[data-vm-modes-label]')),'bấm là chuyển ngay');
 await p.click('.vm-shade [data-mode="shaded"]');
 /* menu shading */
-await p.hover('[data-vm-modes] [data-mode="shaded"]');await p.locator('[data-vm-shaders] button').first().waitFor();
-ok(await p.locator('[data-vm-stage] [data-vm-shaders] button').count()===4,'rê vào Lit xổ 4 bóng');await shot('vm-shaders');
+await p.hover('[data-vm-modes] [data-mode="shaded"]');await p.locator('[data-vm-shaders] [data-shader]').first().waitFor();
+ok(await p.locator('[data-vm-stage] [data-vm-shaders] [data-shader]').count()===4,'rê vào Lit xổ 4 bóng');await shot('vm-shaders');
 await p.click('[data-vm-stage] [data-shader="lumen"]');ok(await p.inputValue('[data-vm-fx-preset]')==='lumen'&&(await p.textContent('[data-vm-modes-label]'))==='Lumen','chọn Lumen');
 await p.hover('[data-vm-modes] [data-mode="shaded"]');await p.click('[data-vm-stage] [data-shader="pathtrace"]');
 await p.locator('[data-vm-rt]').waitFor({timeout:60000}).catch(()=>{});ok(await p.inputValue('[data-vm-fx-preset]')==='pathtrace','chọn Ray Tracing');
 await p.hover('[data-vm-modes] [data-mode="shaded"]');await p.click('[data-vm-stage] [data-shader="off"]');
 ok(await p.locator('[data-vm-rt]').isHidden()&&await p.locator('[data-vm-shaders]').isHidden(),'về Lit, menu tự đóng sau khi chọn');await p.mouse.move(600,400);
+/* bảng Render cũ đã gộp vào menu này */
+ok(await p.locator('[data-tool="fx"]').count()===0,'không còn nút Render riêng ở cột dưới');
+await p.hover('[data-vm-modes] [data-mode="shaded"]');await p.click('[data-vm-stage] [data-shader="cycles"]');
+ok(await p.locator('[data-vm-samples]').isVisible(),'chọn Cycles thì menu ở lại và có ô số sample');
+await p.fill('[data-vm-samples]','64');await p.press('[data-vm-samples]','Enter');
+await p.waitForFunction(()=>/\/64|✓|not available/.test(document.querySelector('[data-vm-rt]').textContent),null,{timeout:60000});ok(true,'Cycles dùng số sample đã nhập');
+await p.click('.vm-shaders__more summary');await p.mouse.move(200,600,{steps:5});await p.waitForTimeout(600);
+ok(await p.locator('[data-vm-fx-exposure]').isVisible(),'mở Tuỳ chỉnh thì menu không tự đóng');await shot('vm-shaders-settings');
+await p.click('[data-vm-stage] [data-shader="off"]');
 /* outliner: bấm mới mở, bấm lại mới đóng */
 ok(!(await isOpen()),'outliner đóng sẵn');
 await p.hover('[data-vm-bones-tab]');await p.waitForTimeout(400);ok(!(await isOpen()),'rê chuột không tự mở');

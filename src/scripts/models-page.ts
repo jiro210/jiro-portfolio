@@ -7,7 +7,7 @@ import { isCosmicMotionReduced } from './cosmic-motion';
 import { fetchModels, partsOf, type ModelEntry as Entry } from '../lib/models-store';
 import { createViewerOutliner } from './viewer-outliner';
 import { createAnimList } from './viewer-anim';
-import { createShadingMenu, SHADERS, type Shader } from './viewer-shading';
+import { createShadingMenu, cyclesSamples, SHADERS, type Shader } from './viewer-shading';
 import { LOOKS, LOOK_OFF, type Look, type ToneName } from './viewer-post';
 import { quality } from './quality';
 import type { Channel, ModelStats, ModelViewer, PartInfo, UVMesh, ViewMode } from './model-viewer';
@@ -63,15 +63,15 @@ function init(page: HTMLElement) {
     button.addEventListener('click', (e) => { clearTimeout(timer); set(mouse && e.detail ? true : !isOpen()); });
   }
 
-  // every pop-up and side section gets a minimise button so it doesn't cover the model
-  document.querySelectorAll<HTMLElement>('.vm-pop > h4, .vm-side > section > h3').forEach((h) => {
+  // every side section gets a minimise button so it doesn't cover the model
+  document.querySelectorAll<HTMLElement>('.vm-side > section > h3').forEach((h) => {
     const box = h.parentElement as HTMLElement; const b = document.createElement('button');
     b.type = 'button'; b.className = 'vm-min'; b.setAttribute('aria-expanded', 'true'); b.textContent = '–'; b.title = t('Minimise / expand', 'Thu nhỏ / mở rộng');
     b.addEventListener('click', () => { const min = !box.classList.contains('is-min'); box.classList.toggle('is-min', min); b.setAttribute('aria-expanded', String(!min)); b.textContent = min ? '+' : '–'; });
     h.append(b);
   });
   function readLook(): Look {
-    if (LOOKS[fxPreset.value]?.rt) return { ...LOOKS[fxPreset.value], exposure: +fx('exposure').value, tone: fxTone.value as ToneName };
+    if (LOOKS[fxPreset.value]?.rt) return { ...LOOKS[fxPreset.value], exposure: +fx('exposure').value, tone: fxTone.value as ToneName, ...(fxPreset.value === 'cycles' ? { samples: cyclesSamples() } : {}) };
     const on = fxPreset.value !== 'off' || fx('ao').checked || fx('lumen').checked || +fx('bloom').value > 0 || +fx('vignette').value > 0 || +fx('aberration').value > 0 || fxTone.value !== 'aces' || +fx('exposure').value !== 1;
     return { ...LOOK_OFF, on, tone: fxTone.value as ToneName, exposure: +fx('exposure').value, bloom: +fx('bloom').value, vignette: +fx('vignette').value, aberration: +fx('aberration').value, grain: fxPreset.value === 'off' ? 0 : .04, ao: fx('ao').checked, lumen: fx('lumen').checked };
   }
@@ -127,7 +127,7 @@ function init(page: HTMLElement) {
   }
   function closeModal() {
     token++; modal.hidden = true; document.documentElement.classList.remove('vm-open');
-    outliner.reset(); viewer?.dispose(); viewer = null; host.replaceChildren(); stats = null; fxBox.hidden = true; uvClose?.(); uvClose = null;
+    outliner.reset(); viewer?.dispose(); viewer = null; host.replaceChildren(); stats = null; shading.close(); uvClose?.(); uvClose = null;
     const u = new URL(location.href); if (u.searchParams.has('m')) { u.searchParams.delete('m'); history.replaceState(null, '', u); }
     opener?.focus();
   }
@@ -158,7 +158,7 @@ function init(page: HTMLElement) {
 
   const paint = () => new Promise<void>((r) => requestAnimationFrame(() => setTimeout(r, 0)));
   async function show(source: (string | File)[], label: { title: string; note: string }, fromEl: HTMLElement | null, entry?: Entry) {
-    fxBox.hidden = true; fxPreset.value = 'off'; pushLook(LOOK_OFF);
+    shading.close(); fxPreset.value = 'off'; pushLook(LOOK_OFF);
     resetUI(); titleEl.textContent = label.title; descEl.textContent = label.note;
     openModal(fromEl);
     const my = ++token;
@@ -358,18 +358,18 @@ function init(page: HTMLElement) {
   }
   const wide = matchMedia('(min-width: 901px)');   // PC has room to keep every shading mode on screen
   if (!wide.matches) for (const id of ['pathtrace', 'cycles']) fxPreset.querySelector(`option[value="${id}"]`)?.remove();   // ray tracing is for PCs
-  createShadingMenu($('[data-vm-modes] [data-mode="shaded"]'), $('[data-vm-stage]'), {
+  const shading = createShadingMenu($('[data-vm-modes] [data-mode="shaded"]'), $('[data-vm-stage]'), {
     t,
+    settings: fxBox,
+    resample: () => applyLook(),
     available: () => (wide.matches ? ['off', 'pathtrace', 'cycles', 'lumen'] : quality().model.fx ? ['off', 'lumen'] : ['off']),
     current: () => (SHADERS.some((s) => s.id === fxPreset.value) ? (fxPreset.value as Shader) : 'off'),
     pick: (id) => { setMode('shaded'); fxPreset.value = id; fxPreset.dispatchEvent(new Event('change')); $('[data-vm-modes-label]').textContent = SHADERS.find((s) => s.id === id)!.name; },
   });
   modal.querySelectorAll<HTMLElement>('[data-mode]').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode as ViewMode)));
   channelSel.addEventListener('change', () => viewer?.setChannel(channelSel.value as Channel));
-  if (!quality().model.fx && !wide.matches) $('[data-tool="fx"]').hidden = true;   // HD on phones: no post-processing; a PC keeps the Render panel
   modal.querySelectorAll<HTMLElement>('[data-tool]').forEach((b) => b.addEventListener('click', () => {
     if (!viewer) return; const tool = b.dataset.tool, on = b.getAttribute('aria-pressed') !== 'true';
-    if (tool === 'fx') { fxBox.hidden = !on; setPressed('fx', on); return; }
     if (tool === 'zoom-in') viewer.zoom(0.8); else if (tool === 'zoom-out') viewer.zoom(1.25); else if (tool === 'reset') viewer.resetView();
     else if (tool === 'wire-overlay') { viewer.setWireOverlay(on); b.setAttribute('aria-pressed', String(on)); }
     else if (tool === 'grid') { viewer.setGrid(on); b.setAttribute('aria-pressed', String(on)); }

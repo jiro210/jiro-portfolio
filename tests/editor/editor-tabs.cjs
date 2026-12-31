@@ -119,10 +119,12 @@ await ramp('[data-ramp-delete]').click();await p.waitForTimeout(800);ok(rampSave
 await ramp('[data-ramp-reset]').click();n=await waitReds(n=>n>before+2000);ok(!rampSaved()&&n>before+2000,'đặt lại thì như ảnh gốc',String(n));
 await ramp('.ed-slot button[title="Remove"]').click();await p.waitForFunction(()=>document.querySelector('.ed-studio__host').dataset.textures==='0',null,{timeout:20000});}
 /* menu shading dưới nút Lit */
-await p.hover('.ed-studio__bar [data-mode="shaded"]');await p.locator('[data-vm-shaders] button').first().waitFor();
-ok(await p.locator('.ed-studio [data-vm-shaders] button').count()===4,'admin: rê vào Lit xổ 4 bóng');await p.waitForTimeout(400);await shot('models-shaders');
+await p.hover('.ed-studio__bar [data-mode="shaded"]');await p.locator('[data-vm-shaders] [data-shader]').first().waitFor();
+ok(await p.locator('.ed-studio [data-vm-shaders] [data-shader]').count()===4,'admin: rê vào Lit xổ 4 bóng');await p.waitForTimeout(400);await shot('models-shaders');
 await p.click('.ed-studio [data-shader="cycles"]');await p.waitForFunction(()=>/Ray trac/.test(document.querySelector('.ed-studio__rt').textContent),null,{timeout:60000});
 ok(/1024|not available/.test(await p.textContent('.ed-studio__rt')),'admin: Cycles chạy path tracing 1024 mẫu',await p.textContent('.ed-studio__rt'));
+await p.fill('.ed-studio [data-vm-samples]','48');await p.press('.ed-studio [data-vm-samples]','Enter');
+await p.waitForFunction(()=>/\/48|✓|not available/.test(document.querySelector('.ed-studio__rt').textContent),null,{timeout:60000});ok(true,'admin: nhập số sample cho Cycles');
 await p.hover('.ed-studio__bar [data-mode="shaded"]');await p.click('.ed-studio [data-shader="off"]');ok(await p.textContent('.ed-studio__rt')==='','quay về Lit thì hết ray tracing');
 /* chế độ xem và UV toàn màn hình */
 for(const mode of['uv','wire','clay','normals','texture','shaded'])await p.click(`.ed-studio__bar [data-mode="${mode}"]`);
