@@ -67,6 +67,9 @@ const head=await colours();
 ok((await p.textContent('[data-vm-weight-name]'))==='Head'&&/2 (vertices|đỉnh)/.test(await p.textContent('[data-vm-weight-count]')),'bật Weight Mode thì hiện weight của bone đang chọn',await p.textContent('[data-vm-weight-count]'));
 ok(head.red>before.red+500&&head.blue>before.blue+500,'mesh tô đỏ chỗ bone kéo, xanh chỗ không',JSON.stringify({before,head}));
 await shot('vm-weight-head');
+await p.locator('[data-vm-weight-opacity]').fill('0.2');const faint=await colours();
+ok(faint.red<head.red/2,'hạ độ đậm thì màu weight mờ đi',JSON.stringify({head,faint}));
+await p.locator('[data-vm-weight-opacity]').fill('1');
 await p.locator('[data-vm-tree] li[data-bone="Leg_L"] .vm-bname').click();await p.waitForTimeout(300);
 const leg=await colours();ok((await p.textContent('[data-vm-weight-name]'))==='Leg_L'&&leg.red<head.red/3&&leg.blue>head.blue,'đổi bone thì weight đổi theo',JSON.stringify(leg));
 {const hb=await p.locator('[data-vm-host]').boundingBox(),was=await p.textContent('[data-vm-set-name]');for(const fx of[.62,.66,.7]){await p.mouse.click(hb.x+hb.width*fx,hb.y+hb.height*.3);await p.waitForTimeout(200)}

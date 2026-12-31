@@ -109,7 +109,11 @@ export function createViewerOutliner(stage: HTMLElement, hooks: OutlinerHooks): 
   const weightName = make('b', { 'data-vm-weight-name': '' });
   const weightCount = make('small', { 'data-vm-weight-count': '' });
   const weightOff = make('button', { type: 'button', 'data-vm-weight-off': '', 'aria-label': t('Leave Weight Mode', 'Thoát Weight Mode'), title: t('Leave Weight Mode', 'Thoát Weight Mode') }, '✕');
-  card.append(weightName, weightCount, weightOff, make('span', { class: 'vm-weight__ramp', 'aria-hidden': 'true' }), make('span', { class: 'vm-weight__ends', 'aria-hidden': 'true' }, '<i>0</i><i>0.5</i><i>1</i>'));
+  const opacity = make('input', { type: 'range', min: '0.1', max: '1', step: '0.05', value: '1', 'data-vm-weight-opacity': '' });
+  const opacityRow = make('label', { class: 'vm-weight__opacity' });
+  const opacityOut = make('i', {}, '100%');
+  opacityRow.append(make('span', {}, t('Opacity', 'Độ đậm')), opacity, opacityOut);
+  card.append(weightName, weightCount, weightOff, make('span', { class: 'vm-weight__ramp', 'aria-hidden': 'true' }), make('span', { class: 'vm-weight__ends', 'aria-hidden': 'true' }, '<i>0</i><i>0.5</i><i>1</i>'), opacityRow);
   card.hidden = true;
   stage.append(panel, bar, card);
 
@@ -185,9 +189,11 @@ export function createViewerOutliner(stage: HTMLElement, hooks: OutlinerHooks): 
     weightBtn.setAttribute('aria-pressed', String(next));
     stage.classList.toggle('is-weight-mode', next);
     card.hidden = !next;
+    rig?.setWeightView(next);
     if (next) {
+      hooks.viewer()?.setWeightOpacity(Number(opacity.value));
       paintWeights(null);
-      if (await ensureRig() && weightMode) paintWeights(rig!.selectedName());
+      if (await ensureRig() && weightMode) { rig!.setWeightView(true); paintWeights(rig!.selectedName()); }
     } else {
       hooks.viewer()?.showWeights(null);
       releaseRig();
@@ -250,7 +256,7 @@ export function createViewerOutliner(stage: HTMLElement, hooks: OutlinerHooks): 
     const selected = rigOn() ? rig!.selectedName() : null;
     const shown = (b: Bone) => !rigOn() || rig!.isBoneVisible(b);
     const rows: HTMLElement[] = [];
-    const meshRow = (p: PartInfo, depth: number) => makeRow({ kind: 'mesh', depth, label: p.name, part: p.index, selected: hooks.selectedPart() === p.index, related: hooks.relatedPart?.(p), dim: !p.visible, onClick: () => hooks.onPart(p.index), eye: { on: p.visible, toggle: () => showMesh(p.index, !p.visible) } });
+    const meshRow = (p: PartInfo, depth: number) => makeRow({ kind: 'mesh', depth, label: p.name, part: p.index, selected: hooks.selectedPart() === p.index, related: hooks.relatedPart?.(p), dim: !p.visible, onClick: () => { if (!weightMode) hooks.onPart(p.index); }, eye: { on: p.visible, toggle: () => showMesh(p.index, !p.visible) } });
     const boneRow = (b: Bone, depth: number, kids: number, isOpen: boolean | null, badge?: number) => makeRow({
       kind: 'bone', depth, label: b.name, bone: b.name, selected: selected === b.name, dim: !shown(b), tag: IK_NAME.test(b.name) ? 'IK' : undefined, badge, open: kids ? isOpen : null,
       onOpen: (all) => {
@@ -312,6 +318,7 @@ export function createViewerOutliner(stage: HTMLElement, hooks: OutlinerHooks): 
   }
 
   /* ───── events ───── */
+  opacity.addEventListener('input', () => { opacityOut.textContent = `${Math.round(Number(opacity.value) * 100)}%`; hooks.viewer()?.setWeightOpacity(Number(opacity.value)); });
   tab.addEventListener('click', () => void setOpen(!open));
   weightBtn.addEventListener('click', () => void setWeightMode(!weightMode));
   weightOff.addEventListener('click', () => void setWeightMode(false));

@@ -35,7 +35,8 @@ export function rigKindOf(names: string[]): RigKind {
   return set.has('pelvis') && set.has('spine_01') && (set.has('upperarm_l') || set.has('thigh_l')) ? 'metahuman' : 'custom';
 }
 
-const GROUP_COLOR: Record<BoneGroup, string> = { spine: '#ffd166', head: '#c3a6ff', arms: '#7fe7ff', hands: '#7cf2b2', legs: '#ff8fa3', other: '#b9b3c0' };
+/* Blender's solid octahedral bones: grey faces shaded by their angle to the view, dark edges, light blue when picked. */
+const BONE = { face: '#aeb0b8', edge: '#17161d', joint: '#d9dae0', pickedFace: '#58c8ff', pickedEdge: '#eafaff' };
 
 /* ───── MetaHuman reference skeleton: [name, parent, x, y, z] as fractions of body height, character faces +Z, its left is +X ───── */
 type Row = [string, string | null, number, number, number];
@@ -82,6 +83,14 @@ export class RigView {
   private hiddenBones = new Set<THREE.Bone>();
   private deform: Set<THREE.Bone> | null = null;
   private mode: 'rotate' | 'translate' = 'rotate';
+  private weightView = false;
+  /** While weights are shown the bones turn see-through and the gizmo goes away, so the colours under them stay readable. */
+  setWeightView(on: boolean) {
+    this.weightView = on;
+    if (this.fill) (this.fill.material as THREE.MeshBasicMaterial).opacity = on ? .16 : .92;
+    if (on) this.tc?.detach(); else if (this.selected) this.tc?.attach(this.selected);
+    this.v.invalidate();
+  }
   private on = false;
   private down: { x: number; y: number } | null = null;
   private tick = () => { solveConstraints(this.constraints); this.refresh(); };
@@ -154,7 +163,7 @@ export class RigView {
     const mat = (size: number) => new THREE.PointsMaterial({ size, sizeAttenuation: false, vertexColors: true, depthTest: false, transparent: true });
     this.lines = new THREE.LineSegments(lineGeo, new THREE.LineBasicMaterial({ vertexColors: true, depthTest: false, transparent: true, opacity: .95 }));
     // Blender's standard "Octahedral" bone: wide near the head, pointing at the tail
-    this.fill = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ vertexColors: true, depthTest: false, transparent: true, opacity: .42, side: THREE.DoubleSide }));
+    this.fill = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ vertexColors: true, depthTest: false, transparent: true, opacity: this.weightView ? .16 : .92, side: THREE.DoubleSide }));
     this.points = new THREE.Points(pointGeo, mat(matchMedia('(pointer: coarse)').matches ? 9 : 6));
     this.ring = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0], 3)).setAttribute('color', new THREE.Float32BufferAttribute([1, 1, 1], 3)), mat(17));
     for (const o of [this.fill, this.lines, this.points, this.ring]) { o.frustumCulled = false; o.renderOrder = o === this.fill ? 997 : 999; this.v.scene.add(o); }
@@ -277,7 +286,7 @@ export class RigView {
   select(name: string | null) {
     const bone: THREE.Object3D | null = name ? this.bones.find((b) => b.name === name) ?? this.handles.get(name)?.o ?? null : null;
     this.selected = bone;
-    if (bone) this.tc?.attach(bone); else this.tc?.detach();
+    if (bone && !this.weightView) this.tc?.attach(bone); else this.tc?.detach();
     if (this.ring) this.ring.visible = !!bone;
     this.onSelect(bone?.name ?? null); this.v.invalidate();
   }
@@ -314,7 +323,10 @@ export class RigView {
     const jp: number[] = [], jc: number[] = [], tp: number[] = [], tc: number[] = [], lp: number[] = [], lc: number[] = [], dp: number[] = [];
     const head = new THREE.Vector3(), tail = new THREE.Vector3(), dir = new THREE.Vector3(), side = new THREE.Vector3(), up = new THREE.Vector3(), color = new THREE.Color();
     const ring = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
-    const bone = (a: THREE.Vector3, b: THREE.Vector3, c: THREE.Color) => {
+    const face = new THREE.Color(), edge = new THREE.Color(), shade = new THREE.Color(), view = new THREE.Vector3();
+    const n = new THREE.Vector3(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
+    this.v.camera.getWorldDirection(view);
+    const bone = (a: THREE.Vector3, b: THREE.Vector3, picked: boolean) => {
       dir.subVectors(b, a); const len = dir.length(); if (len < 1e-7) return; dir.divideScalar(len);
       side.set(0, 1, 0); if (Math.abs(dir.y) > .95) side.set(1, 0, 0);
       side.cross(dir).normalize(); up.crossVectors(dir, side).normalize();
@@ -323,22 +335,33 @@ export class RigView {
       ring[1].copy(a).addScaledVector(dir, at).addScaledVector(up, w);
       ring[2].copy(a).addScaledVector(dir, at).addScaledVector(side, -w);
       ring[3].copy(a).addScaledVector(dir, at).addScaledVector(up, -w);
+      face.set(picked ? BONE.pickedFace : BONE.face); edge.set(picked ? BONE.pickedEdge : BONE.edge);
+      const faces: [number, THREE.Vector3[]][] = [];
       for (let i = 0; i < 4; i++) {
         const r1 = ring[i], r2 = ring[(i + 1) % 4];
-        for (const [x, y, z] of [[a, r1, r2], [b, r2, r1]]) { tp.push(x.x, x.y, x.z, y.x, y.y, y.z, z.x, z.y, z.z); for (let k = 0; k < 3; k++) tc.push(c.r, c.g, c.b); }
-        lp.push(a.x, a.y, a.z, r1.x, r1.y, r1.z, r1.x, r1.y, r1.z, b.x, b.y, b.z); for (let k = 0; k < 4; k++) lc.push(c.r, c.g, c.b);
+        for (const tri of [[a, r1, r2], [b, r2, r1]]) faces.push([e1.subVectors(tri[0], view).dot(view), tri]);
+        lp.push(a.x, a.y, a.z, r1.x, r1.y, r1.z, r1.x, r1.y, r1.z, r2.x, r2.y, r2.z, r1.x, r1.y, r1.z, b.x, b.y, b.z);
+        for (let k = 0; k < 6; k++) lc.push(edge.r, edge.g, edge.b);
+      }
+      // no depth test (bones show through the model), so each bone paints its far faces first
+      faces.sort((p, q) => q[0] - p[0]);
+      for (const [, [x, y, z]] of faces) {
+        n.crossVectors(e1.subVectors(y, x), e2.subVectors(z, x)).normalize();
+        shade.copy(face).multiplyScalar(.38 + .62 * Math.abs(n.dot(view)));
+        tp.push(x.x, x.y, x.z, y.x, y.y, y.z, z.x, z.y, z.z); for (let k = 0; k < 3; k++) tc.push(shade.r, shade.g, shade.b);
       }
     };
     for (const b of this.bones) {
       if (!this.visible(b)) continue;
-      color.set(GROUP_COLOR[groupOf(b.name)]);
+      const picked = b === this.selected;
+      color.set(picked ? BONE.pickedFace : BONE.joint);
       b.getWorldPosition(head); jp.push(head.x, head.y, head.z); jc.push(color.r, color.g, color.b);
       const up1 = this.visibleAncestor(b);
       if (up1 && up1 !== b.parent) { up1.getWorldPosition(tail); dp.push(tail.x, tail.y, tail.z, head.x, head.y, head.z); }
       const kids = b.children.filter((k): k is THREE.Bone => (k as THREE.Bone).isBone && this.visible(k as THREE.Bone));
-      for (const k of kids) { k.getWorldPosition(tail); bone(head, tail, color); }
+      for (const k of kids) { k.getWorldPosition(tail); bone(head, tail, picked); }
       if (!kids.length && b.parent && (b.parent as THREE.Bone).isBone) { // leaf: short stub continuing the parent's direction
-        (b.parent as THREE.Bone).getWorldPosition(tail); tail.subVectors(head, tail).multiplyScalar(.5).add(head); bone(head, tail, color);
+        (b.parent as THREE.Bone).getWorldPosition(tail); tail.subVectors(head, tail).multiplyScalar(.5).add(head); bone(head, tail, picked);
       }
     }
     const set = (g: THREE.BufferGeometry, pos: number[], cols: number[]) => {

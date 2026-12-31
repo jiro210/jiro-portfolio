@@ -457,8 +457,12 @@ export class ModelViewer {
     const g = c.getContext('2d')!;
     for (let x = 0; x < 256; x++) { g.fillStyle = `hsl(${(1 - x / 255) * 240} 100% 50%)`; g.fillRect(x, 0, 1, 1); }
     const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace;
-    return (this.weightMat = new THREE.MeshLambertMaterial({ map, toneMapped: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
+    // drawn over the normal skin (pulled towards the camera), so lowering the opacity shows the model through the colours
+    return (this.weightMat = new THREE.MeshLambertMaterial({ map, toneMapped: false, side: THREE.DoubleSide, transparent: true, opacity: this.weightOpacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
   }
+  private weightOpacity = 1;
+  /** How strongly the weight colours cover the model (0.1 – 1). */
+  setWeightOpacity(v: number) { this.weightOpacity = THREE.MathUtils.clamp(v, 0.1, 1); if (this.weightMat) this.weightMat.opacity = this.weightOpacity; this.dirty = true; }
   /** Paints the skin by the weights of `bone` (null = back to the normal look). Returns how many vertices the bone moves. */
   showWeights(bone: THREE.Bone | null): number {
     this.weightBone = bone;
@@ -688,7 +692,7 @@ export class ModelViewer {
       }
       if (m.userData.hidden === true) continue;
       const weights = this.weightBone ? this.weightGeo.get(m) : undefined;
-      if (weights) { m.layers.set(1); this.overlays.push(this.addOverlay(m, this.weightMaterial(), weights)); }
+      if (weights) { this.overlays.push(this.addOverlay(m, this.weightMaterial(), weights)); }
       if (this.mode === 'wire' || this.wireOverlay) this.overlays.push(this.addOverlay(m, this.wireMat));
       if (i === this.hlIndex) this.hl = this.addOverlay(m, this.hlMat);
     }
