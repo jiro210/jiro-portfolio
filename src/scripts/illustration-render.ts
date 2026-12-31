@@ -1,5 +1,6 @@
 import { isCosmicMotionReduced } from './cosmic-motion';
 import { createPagination } from '../lib/pagination-bar';
+import { createArc } from './gallery-arc';
 import { normalizeCrop, paintEdgeCrop } from '../lib/gallery-crop-math';
 import { GALLERY_COLLECTION_ID, type Layout, type WorkItem } from '../lib/layout';
 import { normalizeUrl } from '../lib/url';
@@ -18,6 +19,18 @@ let lastArgs: [WorkItem[] | null, Layout['galleryLayout']] | null = null;
 let preview: { index: number; span: Span } | null = null;
 /** After a resize the view jumps to the page where the picture ended up. */
 let follow: number | null = null;
+/* Two views: the grid the owner lays out, or the curved wall. The choice is remembered per visitor. */
+const VIEW_KEY = 'jiro-gallery-view';
+let view: 'grid' | 'arc' = 'grid';
+try { if (localStorage.getItem(VIEW_KEY) === 'arc') view = 'arc'; } catch { /* storage blocked */ }
+let arc: ReturnType<typeof createArc> | null = null;
+let arcAt = 0;
+let toggle: HTMLButtonElement | null = null;
+const ICONS = {
+  arc: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h8v14H8z"/><path d="M5 7 2 6v12l3-1M19 7l3-1v12l-3-1"/></svg>',
+  grid: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>',
+};
+
 export function previewGallerySpan(next: { index: number; span: Span } | null, followItem = false) {
   preview = next;
   if (followItem && next) follow = next.index;
@@ -36,7 +49,7 @@ function button(text: string, label: string, action: () => void) {
 
 /* Thumbnail-to-lightbox zoom after Lucian UX/UI Prompt #061 (MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#061):
    the picture grows out of its thumbnail and shrinks back into it, double-click zooms (drag to pan), swipe sideways to change picture, drag down to close. */
-function lightbox(items: WorkItem[], initial: number, trigger: HTMLElement) {
+function lightbox(items: WorkItem[], initial: number, trigger: HTMLElement, onClose?: (index: number) => void) {
   let index = initial;
   const reduced = isCosmicMotionReduced();
   const dialog = document.createElement('dialog');
@@ -78,7 +91,7 @@ function lightbox(items: WorkItem[], initial: number, trigger: HTMLElement) {
   controls.className = 'gallery-viewer__controls';
   controls.append(previous, caption, next, close);
   dialog.append(img, controls);
-  dialog.addEventListener('close', () => { dialog.remove(); if (trigger.isConnected) trigger.focus(); });
+  dialog.addEventListener('close', () => { dialog.remove(); if (trigger.isConnected) trigger.focus({ preventScroll: true }); onClose?.(index); });
   dialog.addEventListener('cancel', (event) => { event.preventDefault(); dismiss(); });
   dialog.addEventListener('click', (event) => { if (event.target === dialog) dismiss(); });
   dialog.addEventListener('keydown', (event) => {
@@ -182,6 +195,7 @@ export function renderIllustrations(works: WorkItem[] | null, layout: Layout['ga
       const control = button(label, label, () => {
         category = name;
         page = 0;
+        arcAt = 0; arc?.show(0);
         render();
         renderFilters();
         filters!.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus();
@@ -195,6 +209,37 @@ export function renderIllustrations(works: WorkItem[] | null, layout: Layout['ga
     pageLabel: (n) => `${vi ? 'Trang' : 'Page'} ${n}`, prevLabel: vi ? 'Trang trước' : 'Previous page', nextLabel: vi ? 'Trang sau' : 'Next page',
     onChange: (n) => { page = n - 1; render(true); },
   });
+  /* the button in the corner */
+  const stage = grid.parentElement!;
+  if (!toggle?.isConnected) {
+    toggle = button('', '', () => {
+      view = view === 'arc' ? 'grid' : 'arc';
+      try { localStorage.setItem(VIEW_KEY, view); } catch { /* storage blocked */ }
+      applyView(true);
+    });
+    toggle.className = 'gallery-view';
+    toggle.setAttribute('data-gallery-view', '');
+    pagination.parentElement!.append(toggle);
+  }
+  let shownItems: typeof all = [];
+  function applyView(animate = false) {
+    const on = view === 'arc' && shownItems.length > 0;
+    stage.classList.toggle('is-arc', on);
+    pagination!.parentElement!.classList.toggle('is-arc', on);
+    toggle!.hidden = !shownItems.length;
+    toggle!.innerHTML = view === 'arc' ? ICONS.grid : ICONS.arc;
+    const name = view === 'arc' ? (vi ? 'Xem dạng lưới' : 'Grid view') : (vi ? 'Xem dạng vòng cung' : 'Arc view');
+    toggle!.setAttribute('aria-label', name); toggle!.title = name;
+    if (arc) { arcAt = arc.index; arc.el.remove(); arc = null; }
+    if (on) {
+      const list = shownItems;
+      arc = createArc(list, { vi, start: arcAt, reduced: isCosmicMotionReduced(), open: (i, card) => lightbox(list, i, card, (at) => arc?.show(at)) });
+      stage.append(arc.el);
+      arc.start();
+    }
+    if (animate && !isCosmicMotionReduced()) (arc?.el ?? grid!).animate([{ opacity: 0, transform: 'scale(.96)' }, { opacity: 1, transform: 'none' }], { duration: 450, easing: 'cubic-bezier(.2, .8, .2, 1)' });
+  }
+
   function render(focus = false) {
     const items = category ? all.filter((item) => item.category === category) : all;
     const device: Device = mobile ? 'mobile' : 'desktop';
@@ -253,6 +298,8 @@ export function renderIllustrations(works: WorkItem[] | null, layout: Layout['ga
       return slot;
     }));
     bar.set(pageCount, page + 1);
+    shownItems = items;
+    applyView();
     if (focus) {
       grid!.querySelector('button')?.focus({ preventScroll: true });
     }
