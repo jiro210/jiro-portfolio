@@ -4,9 +4,10 @@
  */
 import '../styles/models.css';   // dùng lại giao diện cửa sổ UV toàn màn hình của trang /models
 import { partsOf, type ModelEntry } from '../lib/models-store';
-import type { Channel, MatMaps, ModelStats, ModelViewer, PartInfo, UVMesh, ViewMode } from '../scripts/model-viewer';
+import type { Channel, FittedClip, MatMaps, ModelStats, ModelViewer, PartInfo, UVMesh, ViewMode } from '../scripts/model-viewer';
 import { el } from './dom';
 import { createViewerOutliner, ICONS } from '../scripts/viewer-outliner';
+import { createAnimList } from '../scripts/viewer-anim';
 
 export type Studio = {
   el: HTMLElement;
@@ -15,6 +16,8 @@ export type Studio = {
   /** Ảnh đã nạp từ file trên máy dùng luôn cho link sau khi tải lên, khỏi tải lại. */
   alias(url: string, from: string): void;
   focusMaterial(name: string): void;
+  /** Đọc một file animation và khớp với bộ xương của model đang hiện (để kiểm tra trước khi tải lên). */
+  readAnimations(file: File): Promise<FittedClip[]>;
   destroy(): void;
   readonly viewer: ModelViewer | null;
 };
@@ -34,6 +37,7 @@ export function createModelStudio(vi: boolean): Studio {
   let picked: number | null = null;
   let loadedKey = '';
   let mapsKey = '';
+  let animKey = '';
   let gone = false;
   let closeUV: (() => void) | null = null;
   let queue: Promise<void> = Promise.resolve();
@@ -64,9 +68,8 @@ export function createModelStudio(vi: boolean): Studio {
   const wireBtn = toggle(t('Wire on top', 'Lưới phủ'), false, (v) => viewer?.setWireOverlay(v));
   const gridBtn = toggle(t('Floor', 'Sàn'), true, (v) => viewer?.setGrid(v));
   const spinBtn = toggle(t('Spin', 'Xoay'), false, (v) => viewer?.setAutoRotate(v));
-  const animBtn = el('button', { type: 'button', class: 'ed-mini', 'aria-pressed': 'false', hidden: true, text: '▶ Anim', onclick: () => { const playing = viewer?.toggleAnimation() ?? false; animBtn.setAttribute('aria-pressed', String(playing)); animBtn.textContent = playing ? '❚❚ Anim' : '▶ Anim'; } });
   const resetBtn = el('button', { type: 'button', class: 'ed-mini', text: t('Reset view', 'Góc gốc'), onclick: () => viewer?.resetView() });
-  const bar = el('div', { class: 'ed-studio__bar', role: 'toolbar', 'aria-label': t('View', 'Chế độ xem') }, ...modeButtons, channel, el('i', { class: 'ed-studio__sep' }), wireBtn, gridBtn, spinBtn, animBtn, resetBtn);
+  const bar = el('div', { class: 'ed-studio__bar', role: 'toolbar', 'aria-label': t('View', 'Chế độ xem') }, ...modeButtons, channel, el('i', { class: 'ed-studio__sep' }), wireBtn, gridBtn, spinBtn, resetBtn);
 
   /* ── phần (mesh) ── */
   const partList = el('div', { class: 'ed-studio__parts' });
@@ -146,6 +149,7 @@ export function createModelStudio(vi: boolean): Studio {
     selectedPart: () => picked,
     onParts: () => { parts = viewer?.parts() ?? []; paintParts(); paintUVList(); paintUV(); },
   });
+  const anims = createAnimList(viewStage, { t, viewer: () => viewer });
   const root = el('div', { class: 'ed-studio' },
     el('div', { class: 'ed-studio__view' }, viewStage, bar, note, info), side);
 
@@ -160,7 +164,6 @@ export function createModelStudio(vi: boolean): Studio {
     parts = viewer.parts();
     uvAll = viewer.uvMeshes();
     paintParts(); paintUVList(); paintUV();
-    animBtn.hidden = !viewer.hasAnimation();
     info.textContent = `${next.tris.toLocaleString('en-US')} tris · ${next.materials} material · ${next.textures.length} texture${next.bones ? ` · ${next.bones} bone` : ''}`;
     host.dataset.textures = String(next.textures.length);
   }
@@ -170,12 +173,13 @@ export function createModelStudio(vi: boolean): Studio {
     if (!job || gone) return;
     const key = `${job.entry.id}|${partsOf(job.entry).join('|')}`;
     const next = JSON.stringify(job.maps);
-    if (key === loadedKey && next === mapsKey) return;
+    const nextAnims = JSON.stringify(job.entry.anims ?? []);
+    if (key === loadedKey && next === mapsKey && nextAnims === animKey) return;
     try {
       let result: ModelStats | null = null;
       const reloaded = key !== loadedKey;
       if (key !== loadedKey) {
-        closeUV?.(); outliner.reset(); picked = null; loadedKey = ''; mapsKey = '{}';
+        closeUV?.(); outliner.reset(); anims.reset(); picked = null; loadedKey = ''; mapsKey = '{}'; animKey = '';
         parts = []; uvAll = []; stats = null; info.textContent = ''; paintParts(); paintUVList(); paintUV();
         say(t('Loading the model…', 'Đang tải mô hình…'));
         [lib, uvLib] = await Promise.all([import('../scripts/model-viewer'), import('../scripts/uv-viewer')]);
@@ -199,7 +203,13 @@ export function createModelStudio(vi: boolean): Studio {
         if (picked !== null) viewer.highlightPart(picked);
       }
       if (result) { refresh(result); if (reloaded) outliner.load(); else outliner.render(); }
-      const failed = viewer?.failedMaps ?? [];
+      const failed = [...(viewer?.failedMaps ?? [])];
+      if (viewer && nextAnims !== animKey) {
+        failed.push(...await viewer.syncAnimations(job.entry.anims ?? []));
+        if (gone) return;
+        animKey = nextAnims;
+      }
+      anims.render();
       say(failed.length ? `${t('Could not load', 'Không tải được')}: ${failed.slice(0, 3).join(', ')}` : '');
     } catch (e) {
       say(`${t('Could not open this model', 'Không mở được mô hình')}: ${(e as Error).message}`);
@@ -220,6 +230,11 @@ export function createModelStudio(vi: boolean): Studio {
       return queue;
     },
     alias(url, from) { viewer?.aliasTexture(url, from); },
+    async readAnimations(file) {
+      await queue;
+      if (!viewer || !loadedKey) throw new Error(t('Wait for the model to finish loading.', 'Đợi model tải xong đã.'));
+      return viewer.readAnimations(file);
+    },
     focusMaterial(name) {
       const hit = parts.find((p) => p.materials.includes(name) && p.visible);
       if (hit && !(picked !== null && parts[picked]?.materials.includes(name))) pick(hit.index);

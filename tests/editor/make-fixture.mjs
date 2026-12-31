@@ -26,4 +26,17 @@ if (process.argv[3] === 'rigged') {
     .setAttribute('JOINTS_0', acc('VEC4', new Uint8Array([0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0])))
     .setAttribute('WEIGHTS_0', acc('VEC4', new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0])));
 }
+// "anim": file animation rời, chỉ có xương cùng tên và clip "Wave" (xoay Hips), thêm một xương model không có
+if (process.argv[3] === 'anim') {
+  for (const n of scene.listChildren()) n.dispose();
+  const hips = doc.createNode('Hips').setTranslation([0, .5, 0]), tail = doc.createNode('Tail').setTranslation([0, .5, 0]);
+  hips.addChild(tail); scene.addChild(hips);
+  const anim = doc.createAnimation('Wave');
+  const times = acc('SCALAR', new Float32Array([0, .5, 1]));
+  const turn = acc('VEC4', new Float32Array([0, 0, .5, .866, 0, 0, .707, .707, 0, 0, .5, .866]));
+  for (const node of [hips, tail]) {
+    const sampler = doc.createAnimationSampler().setInput(times).setOutput(turn);
+    anim.addSampler(sampler).addChannel(doc.createAnimationChannel().setTargetNode(node).setTargetPath('rotation').setSampler(sampler));
+  }
+}
 await new NodeIO().write(process.argv[2], doc);

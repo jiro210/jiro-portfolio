@@ -15,6 +15,12 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 
+/** One animation file (or one clip inside it) added on top of a model, as stored with the published entry. */
+export type AnimRef = { id: string; name: string; url: string; index: number };
+/** A clip that can be played: either from the model file itself or from a separate file. */
+export type AnimInfo = { id: string; name: string; duration: number; extra: boolean };
+/** A clip read from an animation file, fitted to the loaded model. `matched` of `total` animated bones exist in the model. */
+export type FittedClip = { clip: THREE.AnimationClip; matched: number; total: number };
 export type ViewMode = 'shaded' | 'texture' | 'clay' | 'wire' | 'uv' | 'normals';
 export type Channel = 'map' | 'normalMap' | 'roughnessMap' | 'metalnessMap' | 'aoMap' | 'emissiveMap' | 'alphaMap' | 'clearcoatMap' | 'transmissionMap' | 'specularIntensityMap' | 'sssMap';
 export const CHANNELS: Channel[] = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'clearcoatMap', 'transmissionMap', 'specularIntensityMap', 'emissiveMap', 'sssMap', 'alphaMap'];
@@ -96,7 +102,8 @@ export class ModelViewer {
   private mixer: THREE.AnimationMixer | null = null;
   /** Local transform of every bone exactly as it came out of the file (before any animation or posing). */
   private rest = new Map<THREE.Bone, { p: THREE.Vector3; q: THREE.Quaternion; s: THREE.Vector3 }>();
-  private clips: THREE.AnimationClip[] = [];
+  private clips: { id: string; name: string; clip: THREE.AnimationClip; url?: string; index: number }[] = [];
+  private current = '';
   private action: THREE.AnimationAction | null = null;
   private clock = new THREE.Clock();
   private dirty = true;
@@ -343,8 +350,8 @@ export class ModelViewer {
     this.collect();
     this.rest.clear();
     for (const b of this.bones()) this.rest.set(b, { p: b.position.clone(), q: b.quaternion.clone(), s: b.scale.clone() });
-    this.clips = clips;
-    if (this.clips.length) { this.mixer = new THREE.AnimationMixer(this.root); this.action = this.mixer.clipAction(this.clips[0]); this.action.play(); this.action.paused = true; }
+    this.clips = clips.map((clip, index) => ({ id: `model-${index}`, name: clip.name || `Animation ${index + 1}`, clip, index }));
+    if (this.clips.length) this.select(this.clips[0].id);
     this.stats = this.measure(fileBytes);
     this.frame();
     this.setMode('shaded');
@@ -573,7 +580,7 @@ export class ModelViewer {
     for (const o of this.overlays) o.removeFromParent();
     this.hl?.removeFromParent(); this.hl = null; this.hlIndex = null; this.texCache.clear(); this.matCache.clear(); this.aliases.clear();
     this.weightBone = null; for (const g of this.weightGeo.values()) g.dispose(); this.weightGeo.clear();
-    this.overlays = []; this.meshes = []; this.mixer = null; this.action = null; this.clips = []; this.derived.clear(); this.texDerived.clear();
+    this.overlays = []; this.meshes = []; this.mixer = null; this.action = null; this.clips = []; this.current = ''; this.animFiles.clear(); this.derived.clear(); this.texDerived.clear();
     if (this.grid) { this.scene.remove(this.grid); this.grid.geometry.dispose(); this.grid = null; }
   }
 
@@ -646,7 +653,94 @@ export class ModelViewer {
   setGrid(on: boolean) { if (this.grid) this.grid.visible = on; this.dirty = true; }
   setAutoRotate(on: boolean) { this.autoRotate = on; this.controls.autoRotate = on; this.dirty = true; }
   hasAnimation() { return this.clips.length > 0; }
-  toggleAnimation(): boolean { if (!this.action) return false; this.action.paused = !this.action.paused; this.dirty = true; return !this.action.paused; }
+  animationList(): AnimInfo[] { return this.clips.map((c) => ({ id: c.id, name: c.name, duration: c.clip.duration, extra: !!c.url })); }
+  get currentAnimation() { return this.current; }
+  get playing() { return !!this.action && !this.action.paused; }
+
+  /** Makes `id` the current clip, paused on its first frame. */
+  private select(id: string) {
+    const entry = this.clips.find((c) => c.id === id); if (!entry || !this.root) return false;
+    this.mixer ??= new THREE.AnimationMixer(this.root);
+    this.mixer.stopAllAction();
+    this.applyRestPose();   // bones the new clip does not animate must not keep the previous clip's pose
+    this.current = id; this.action = this.mixer.clipAction(entry.clip); this.action.reset().play(); this.action.paused = true;
+    this.mixer.update(0);
+    return true;
+  }
+  /** Plays this clip from the start; calling it again for the current clip pauses / resumes. */
+  playAnimation(id: string): boolean {
+    if (id === this.current && this.action) return this.toggleAnimation();
+    if (!this.select(id)) return false;
+    this.action!.paused = false; this.clock.getDelta(); this.dirty = true;
+    return true;
+  }
+  /** Back to the pose stored in the model file. */
+  stopAnimation() {
+    this.mixer?.stopAllAction(); this.action = null; this.current = '';
+    this.applyRestPose();
+  }
+
+  /** Reads an animation file and renames / rescales its tracks so they drive the bones of the loaded model (same skeleton, no retargeting). */
+  async readAnimations(src: Src): Promise<FittedClip[]> {
+    if (!this.root) throw new Error('The model is not loaded yet.');
+    const name = typeof src === 'string' ? src.split('?')[0] : src.name;
+    sharedDraco ??= new DRACOLoader().setDecoderPath('/draco/');
+    const file = /\.fbx$/i.test(name) ? await this.loadFbx(src, () => {}) : await this.loadGltf(src, () => {});
+    const plain = (n: string) => n.replace(/^mixamorig\d*/i, '').toLowerCase();
+    const exact = new Set<string>(), loose = new Map<string, string>();
+    this.root.traverse((o) => { if (o.name) { exact.add(o.name); loose.set(plain(o.name), o.name); } });
+    const targetOf = (n: string) => (exact.has(n) ? n : loose.get(plain(n)));
+    // a file exported in other units (cm vs m) has bone offsets many times longer: rescale its position keys
+    const ratios: number[] = [];
+    file.scene.traverse((o) => {
+      const to = targetOf(o.name), bone = to ? this.root!.getObjectByName(to) : null;
+      if (!bone || !(bone as THREE.Bone).isBone) return;
+      const rest = this.rest.get(bone as THREE.Bone)?.p ?? bone.position;
+      if (o.position.length() > 1e-4 && rest.length() > 1e-4) ratios.push(rest.length() / o.position.length());
+    });
+    ratios.sort((a, b) => a - b);
+    const ratio = ratios.length ? ratios[ratios.length >> 1] : 1;
+    const scale = ratio < 0.5 || ratio > 2 ? ratio : 1;
+    return file.animations.map((source) => {
+      const seen = new Set<string>(), found = new Set<string>(), tracks: THREE.KeyframeTrack[] = [];
+      for (const track of source.tracks) {
+        const node = THREE.PropertyBinding.parseTrackName(track.name).nodeName;
+        seen.add(node);
+        const to = targetOf(node); if (!to) continue;
+        found.add(node);
+        const copy = track.clone(); copy.name = to + track.name.slice(node.length);
+        if (scale !== 1 && copy.name.endsWith('.position')) for (let i = 0; i < copy.values.length; i++) copy.values[i] *= scale;
+        tracks.push(copy);
+      }
+      return { clip: new THREE.AnimationClip(source.name, source.duration, tracks), matched: found.size, total: seen.size };
+    });
+  }
+
+  private animFiles = new Map<string, Promise<FittedClip[]>>();
+  /** Makes the separately uploaded clips match `refs`. Returns the names that could not be loaded. */
+  async syncAnimations(refs: AnimRef[]): Promise<string[]> {
+    const root = this.root; if (!root) return [];
+    const failed: string[] = [];
+    for (const old of this.clips.filter((c) => c.url && !refs.some((r) => r.id === c.id))) {
+      if (old.id === this.current) this.stopAnimation();
+      this.mixer?.uncacheClip(old.clip); this.clips.splice(this.clips.indexOf(old), 1);
+    }
+    for (const ref of refs) {
+      const have = this.clips.find((c) => c.id === ref.id);
+      if (have) { have.name = ref.name; continue; }
+      let file = this.animFiles.get(ref.url);
+      if (!file) { file = this.readAnimations(ref.url); this.animFiles.set(ref.url, file); file.catch(() => this.animFiles.delete(ref.url)); }
+      try {
+        const hit = (await file)[ref.index];
+        if (this.root !== root) return failed;   // another model was opened meanwhile
+        if (!hit?.matched) failed.push(ref.name);
+        else if (!this.clips.some((c) => c.id === ref.id)) this.clips.push({ id: ref.id, name: ref.name, clip: hit.clip, url: ref.url, index: ref.index });
+      } catch { failed.push(ref.name); }
+    }
+    if (this.stats) this.stats.animations = this.clips.length;
+    return failed;
+  }
+  toggleAnimation(): boolean { if (!this.action && !(this.clips[0] && this.select(this.clips[0].id))) return false; if (!this.action) return false; this.action.paused = !this.action.paused; this.dirty = true; return !this.action.paused; }
 
   setChannel(c: Channel) { this.channel = c; if (this.mode === 'texture') this.apply(); }
   setWireOverlay(on: boolean) { this.wireOverlay = on; this.apply(); }

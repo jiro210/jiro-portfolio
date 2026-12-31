@@ -2,7 +2,7 @@
 import { rest } from './supabase-public';
 import { accessToken } from './session';
 import { uploadMedia } from './media';
-import type { MatMaps } from '../scripts/model-viewer';
+import type { AnimRef, MatMaps } from '../scripts/model-viewer';
 
 export type ModelPart = { name: string; url: string };
 export type ModelEntry = {
@@ -13,6 +13,8 @@ export type ModelEntry = {
   materials?: string[];
   /** Textures per material name. */
   maps?: Record<string, MatMaps>;
+  /** Animation files uploaded separately from the model. */
+  anims?: AnimRef[];
 };
 
 export const MODEL_EXT = /\.(glb|fbx)$/i;
@@ -63,10 +65,10 @@ const CHANNEL_SLOT: Record<string, import('../scripts/model-viewer').Slot> = { m
 
 /** The textures that are already inside the model are uploaded as files and put into the matching slot of each material
     (Diffuse, Normal, Roughness…), so they show up in the editor's texture boxes ready to be replaced or adjusted. */
-async function importEmbeddedMaps(stats: import('../scripts/model-viewer').ModelStats, onProgress?: (what: string, fraction: number) => void): Promise<Record<string, MatMaps>> {
+async function importEmbeddedMaps(stats: import('../scripts/model-viewer').ModelStats, onProgress?: (what: string, fraction: number) => void, skip = new Set<string>()): Promise<Record<string, MatMaps>> {
   const maps: Record<string, MatMaps> = {};
   const done = new Map<unknown, string>();
-  const list = stats.textures.filter((x) => x.source && x.materials.length);
+  const list = stats.textures.filter((x) => x.source && x.materials.some((m) => !skip.has(m)));
   for (let i = 0; i < list.length; i++) {
     const tx = list[i]; onProgress?.(`Importing textures ${i + 1}/${list.length}`, i / list.length);
     let url = done.get(tx.source);
@@ -81,7 +83,7 @@ async function importEmbeddedMaps(stats: import('../scripts/model-viewer').Model
       } catch { continue; }   // an unreadable texture simply stays embedded in the model
     }
     const packed = ['aoMap', 'roughnessMap', 'metalnessMap'].filter((k) => tx.slots.includes(k as never));
-    for (const mat of tx.materials) {
+    for (const mat of tx.materials.filter((m) => !skip.has(m))) {
       const m = (maps[mat] ??= {});
       if (packed.length >= 2) m.packed = { url, r: tx.slots.includes('aoMap' as never) ? 'ao' : 'none', g: tx.slots.includes('roughnessMap' as never) ? 'roughness' : 'none', b: tx.slots.includes('metalnessMap' as never) ? 'metallic' : 'none' };
       else for (const ch of tx.slots) { const slot = CHANNEL_SLOT[ch]; if (slot && !m[slot]) m[slot] = url; }
@@ -90,32 +92,61 @@ async function importEmbeddedMaps(stats: import('../scripts/model-viewer').Model
   return maps;
 }
 
-/** Measures the model, renders a cover image, uploads the part files + cover, and prepends the entry. */
-export async function publishModel(files: File[], meta: { title: string; note: string }, opts: { viewer?: Viewer | null; onProgress?: (what: string, fraction: number) => void } = {}): Promise<ModelEntry[]> {
-  // shrink textures (WebP, max 2048 px) before the size check and upload
-  const shrunk: File[] = [];
-  for (let i = 0; i < files.length; i++) {
-    opts.onProgress?.(`Optimising ${files[i].name}`, 0);
-    const result = await optimizeGlb(files[i], { onProgress: (f) => opts.onProgress?.(`Optimising ${files[i].name}`, f) });
-    opts.onProgress?.(`Packing ${files[i].name}`, 0);
-    shrunk.push((await packGlb(result.file, { onProgress: (f) => opts.onProgress?.(`Packing ${files[i].name}`, f) })).file);
+type Progress = (what: string, fraction: number) => void;
+
+/** Shrinks textures (WebP, max 2048 px) and packs geometry before the size check and upload. */
+async function prepare(files: File[], onProgress?: Progress): Promise<File[]> {
+  const out: File[] = [];
+  for (const file of files) {
+    onProgress?.(`Optimising ${file.name}`, 0);
+    const result = await optimizeGlb(file, { onProgress: (f) => onProgress?.(`Optimising ${file.name}`, f) });
+    onProgress?.(`Packing ${file.name}`, 0);
+    out.push((await packGlb(result.file, { onProgress: (f) => onProgress?.(`Packing ${file.name}`, f) })).file);
   }
-  files = shrunk;
-  const big = files.find((f) => f.size > MAX_BYTES);
+  const big = out.find((f) => f.size > MAX_BYTES);
   if (big) throw new Error(`"${big.name}" is over 50 MB (Supabase Free limit). Split the model into parts and upload them as a .zip.`);
+  return out;
+}
+
+async function uploadParts(files: File[], onProgress?: Progress): Promise<ModelPart[]> {
+  const parts: ModelPart[] = [];
+  for (let i = 0; i < files.length; i++) parts.push({ name: files[i].name, url: await uploadMedia(files[i], 'models', (f) => onProgress?.(`${files.length > 1 ? `${i + 1}/${files.length} ` : ''}${files[i].name.replace(/^.*\./, '').toUpperCase()}`, f)) });
+  return parts;
+}
+
+/** Measures the model, renders a cover image, uploads the part files + cover, and prepends the entry. */
+export async function publishModel(files: File[], meta: { title: string; note: string }, opts: { viewer?: Viewer | null; onProgress?: Progress } = {}): Promise<ModelEntry[]> {
+  files = await prepare(files, opts.onProgress);
   const { stats, thumb, materials, maps } = await withViewer(files, async (v) => {
     let maps: Record<string, MatMaps> = {};
     try { maps = await importEmbeddedMaps(v.stats!, opts.onProgress); } catch { /* optional: the textures stay inside the model */ }   // while the viewer still holds the images
     return { stats: v.stats!, thumb: await v.thumbnail(), materials: v.materialNames(), maps };
   }, opts.viewer);
-  const parts: ModelPart[] = [];
-  for (let i = 0; i < files.length; i++) parts.push({ name: files[i].name, url: await uploadMedia(files[i], 'models', (f) => opts.onProgress?.(`${files.length > 1 ? `${i + 1}/${files.length} ` : ''}${files[i].name.replace(/^.*\./, '').toUpperCase()}`, f)) });
+  const parts = await uploadParts(files, opts.onProgress);
   const thumbUrl = await uploadMedia(new File([thumb], 'thumb.jpg', { type: 'image/jpeg' }), 'models');
   const items = await fetchModels(true);
   const entry: ModelEntry = { id: Date.now().toString(36), title: meta.title, note: meta.note, url: parts[0].url, parts, thumb: thumbUrl, tris: stats.tris, verts: stats.verts, bones: stats.bones, textures: stats.textures.length, fileBytes: files.reduce((a, f) => a + f.size, 0), createdAt: new Date().toISOString(), materials, maps };
   const next = [entry, ...items];
   await saveModels(next);
   return next;
+}
+
+/** New files for an existing entry. Name, note, cover, animations and the textures set per material name are kept;
+    `lost` lists materials that had textures but are not in the new file (their settings stay stored). */
+export async function replaceModelFiles(entry: ModelEntry, files: File[], opts: { onProgress?: Progress } = {}): Promise<{ patch: (e: ModelEntry) => ModelEntry; lost: string[] }> {
+  files = await prepare(files, opts.onProgress);
+  const kept = entry.maps ?? {};
+  const textured = Object.keys(kept).filter((m) => Object.keys(kept[m]).length);
+  const { stats, materials, maps } = await withViewer(files, async (v) => {
+    let maps: Record<string, MatMaps> = {};
+    try { maps = await importEmbeddedMaps(v.stats!, opts.onProgress, new Set(textured)); } catch { /* optional */ }
+    return { stats: v.stats!, materials: v.materialNames(), maps };
+  });
+  const parts = await uploadParts(files, opts.onProgress);
+  return {
+    lost: textured.filter((m) => !materials.includes(m)),
+    patch: (e) => ({ ...e, url: parts[0].url, parts, tris: stats.tris, verts: stats.verts, bones: stats.bones, textures: stats.textures.length, fileBytes: files.reduce((a, f) => a + f.size, 0), materials, maps: { ...maps, ...(e.maps ?? {}) } }),
+  };
 }
 
 /** Re-renders the cover image with the uploaded textures applied, and refreshes the stats. */

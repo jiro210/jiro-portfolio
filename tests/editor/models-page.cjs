@@ -7,8 +7,9 @@ let fails=0;const ok=(c,n,info='')=>{console.log((c?'PASS ':'FAIL ')+n+(c?'':'  
 const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'vm-')),GLB=path.join(tmp,'rig.glb'),RED=path.join(tmp,'red.png');
 execFileSync('node',[path.join(__dirname,'make-fixture.mjs'),GLB,'rigged']);
 execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=c=0x808080:s=64x64','-frames:v','1',RED]);
+const WAVE=path.join(tmp,'wave.glb');execFileSync('node',[path.join(__dirname,'make-fixture.mjs'),WAVE,'anim']);
 const url='https://x.supabase.co/storage/v1/object/public/media/models/';
-const MODEL={id:'m1',title:'Nhân vật thử',note:'',url:url+'rig.glb',thumb:'/favicon.svg',tris:4,textures:2,bones:4,materials:['skin','hair'],maps:{skin:{diffuse:url+'a.png'},hair:{diffuse:url+'b.png',roughness:url+'c.png'}},createdAt:'2026-12-30'};
+const MODEL={id:'m1',title:'Nhân vật thử',note:'',url:url+'rig.glb',thumb:'/favicon.svg',tris:4,textures:2,bones:4,materials:['skin','hair'],maps:{skin:{diffuse:url+'a.png'},hair:{diffuse:url+'b.png',roughness:url+'c.png'}},createdAt:'2026-12-30',anims:[{id:'a1',name:'Vẫy tay',url:url+'wave.glb',index:0}]};
 (async()=>{
 const b=await chromium.launch({args:['--use-gl=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
 const errs=[];
@@ -17,6 +18,7 @@ async function open(viewport,extra={}){
   const ctx=await b.newContext({viewport,...extra});
   await ctx.route('**/*.supabase.co/**',r=>{const u=r.request().url();
     if(u.includes('/rest/v1/site_settings'))return json(r,/key=eq\.models/.test(u)?[{value:{items:[MODEL]}}]:[]);
+    if(/wave\.glb/.test(u))return r.fulfill({status:200,headers:{'access-control-allow-origin':'*'},contentType:'model/gltf-binary',body:fs.readFileSync(WAVE)});
     if(/\.glb/.test(u))return r.fulfill({status:200,headers:{'access-control-allow-origin':'*'},contentType:'model/gltf-binary',body:fs.readFileSync(GLB)});
     if(/\.png/.test(u))return r.fulfill({status:200,headers:{'access-control-allow-origin':'*'},contentType:'image/png',body:fs.readFileSync(RED)});
     return json(r,[])});
@@ -32,6 +34,14 @@ const colours=async()=>{await p.waitForTimeout(500);const png=(await p.locator('
 const rows=()=>p.$$eval('[data-vm-tree] li',l=>l.map(x=>x.querySelector('.vm-bname').textContent));
 const isOpen=()=>p.evaluate(()=>document.querySelector('[data-vm-bones]').classList.contains('is-open'));
 await shot('vm-start');
+/* danh sách animation */
+await p.locator('[data-vm-anim]').waitFor({timeout:30000});
+const view=async()=>{await p.waitForTimeout(500);return(await p.locator('[data-vm-host]').screenshot()).toString('base64')};
+const still=await view();
+await p.click('[data-vm-anim-open]');ok(await p.locator('[data-vm-clip]').count()===1&&(await p.textContent('[data-vm-clip="a1"]')).includes('Vẫy tay'),'danh sách animation có clip tải riêng');
+await p.click('[data-vm-clip="a1"]');ok(await p.getAttribute('[data-vm-anim-play]','aria-pressed')==='true','chọn trong danh sách là chạy');
+ok(await view()!==still,'model chuyển động theo animation');await shot('vm-anim');
+await p.click('[data-vm-anim-stop]');await p.click('[data-vm-anim-open]');ok(await view()===still,'dừng thì về tư thế gốc');
 /* nút cầu */
 ok(await p.locator('.vm-shade [data-mode]').count()===6,'góc phải có 6 nút cầu chế độ xem');
 const box=await p.locator('.vm-shade').boundingBox(),stage=await p.locator('[data-vm-stage]').boundingBox();

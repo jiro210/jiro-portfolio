@@ -383,3 +383,6 @@ html.is-editing .ed-studio__host canvas, html.is-editing .uvv__canvas { cursor: 
   .ed-studio__stage:has(> .vm-weight:not([hidden])) .vm-rig, .ed-studio__stage .vm-weight__ends { display: none; }
   .ed-studio__side { max-height: 30vh; }
 }
+
+.ed-animrow { display: flex; gap: 4px; align-items: center; margin-bottom: 4px; }
+.ed-animrow .ed-input { flex: 1; min-width: 0; }

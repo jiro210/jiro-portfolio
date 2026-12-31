@@ -10,7 +10,7 @@ import type { Ctx } from './ctx';
 import { el } from './dom';
 import { locale } from '../scripts/layout-apply';
 import { dropZone, hint, section } from './fields';
-import { expandUpload, fetchModels, publishModel, renderCover, saveModels, type ModelEntry } from '../lib/models-store';
+import { expandUpload, fetchModels, publishModel, renderCover, replaceModelFiles, MAX_BYTES, saveModels, type ModelEntry } from '../lib/models-store';
 import { uploadMedia } from '../lib/media';
 import type { ChannelTarget, MatMaps, Slot } from '../scripts/model-viewer';
 import type { Studio } from './model-studio';
@@ -148,6 +148,62 @@ export function modelsPanel(ctx: Ctx, studio: Studio): HTMLElement {
         input));
   };
 
+  /** Tải file mới cho model đang chọn: giữ tên, ảnh bìa, texture theo material và animation. */
+  const reupload = (m: ModelEntry) => dropZone({
+    accept: '.glb,.fbx,.zip', multiple: true, title: t('Re-upload this model', 'Tải lại model này'),
+    sub: t('Keeps name, cover, animations and textures (matched by material name).', 'Giữ tên, ảnh bìa, animation và texture (khớp theo tên material).'),
+    onFiles: async (picked) => {
+      try {
+        ctx.status(t('Reading the model…', 'Đang đọc model…'));
+        const latest = (await fetchModels(true)).find((x) => x.id === m.id) ?? m;
+        const { patch: apply, lost } = await replaceModelFiles(latest, await expandUpload(picked), { onProgress: (w, f) => ctx.status(`${t('Uploading', 'Đang tải')} ${w} · ${Math.round(f * 100)}%`) });
+        await patch(m.id, apply, lost.length
+          ? `${t('Model replaced. No material with this name any more', 'Đã thay model. Không còn material tên')}: ${lost.join(', ')}`
+          : t('Model replaced ✓', 'Đã thay model ✓'));
+      } catch (e) { ctx.status(`${t('Could not replace', 'Không thay được')}: ${(e as Error).message}`, true); }
+    },
+  });
+
+  /** Animation rời: mỗi clip trong file thành một dòng; xương phải trùng tên với model. */
+  const animSection = (m: ModelEntry) => {
+    const add = dropZone({
+      accept: '.glb,.fbx', multiple: true, title: t('Add animation', 'Thêm animation'),
+      sub: t('.glb / .fbx exported from the same rig (same bone names).', '.glb / .fbx xuất từ cùng bộ rig (trùng tên xương).'),
+      onFiles: async (picked) => {
+        try {
+          const added: NonNullable<ModelEntry['anims']> = [];
+          const partial: string[] = [];
+          for (const file of picked) {
+            if (!/\.(glb|fbx)$/i.test(file.name)) throw new Error(`"${file.name}": .glb / .fbx`);
+            if (file.size > MAX_BYTES) throw new Error(`"${file.name}" > 50 MB`);
+            ctx.status(`${t('Checking', 'Đang kiểm tra')} ${file.name}…`);
+            const clips = await studio.readAnimations(file);
+            if (!clips.length) throw new Error(t(`"${file.name}" has no animation.`, `"${file.name}" không có animation.`));
+            if (!clips.some((c) => c.matched)) throw new Error(t(`"${file.name}": no bone name matches this model.`, `"${file.name}": không xương nào trùng tên với model này.`));
+            const url = await uploadMedia(file, 'models', (p) => ctx.status(`${t('Uploading', 'Đang tải')} ${file.name} · ${Math.round(p * 100)}%`));
+            const base = file.name.replace(/\.(glb|fbx)$/i, '');
+            clips.forEach((c, index) => {
+              if (!c.matched) return;
+              const name = clips.length > 1 ? `${base} · ${c.clip.name || index + 1}` : base;
+              if (c.matched < c.total) partial.push(`${name} (${c.matched}/${c.total})`);
+              added.push({ id: `${Date.now().toString(36)}-${added.length}`, name, url, index });
+            });
+          }
+          await patch(m.id, (x) => ({ ...x, anims: [...(x.anims ?? []), ...added] }), partial.length
+            ? `${t('Added, but some bones are missing', 'Đã thêm, nhưng thiếu một số xương')}: ${partial.join(', ')}`
+            : t('Animation added ✓', 'Đã thêm animation ✓'));
+        } catch (e) { ctx.status(`${t('Could not add', 'Không thêm được')}: ${(e as Error).message}`, true); }
+      },
+    });
+    const rows = (m.anims ?? []).map((a) => {
+      const name = el('input', { type: 'text', class: 'ed-input', value: a.name, maxlength: 60, 'aria-label': t('Animation name', 'Tên animation') });
+      name.addEventListener('change', () => { const next = name.value.trim(); if (next) void patch(m.id, (x) => ({ ...x, anims: (x.anims ?? []).map((y) => (y.id === a.id ? { ...y, name: next } : y)) })); });
+      return el('div', { class: 'ed-animrow', 'data-anim': a.id }, name,
+        el('button', { type: 'button', class: 'ed-mini', text: '✕', title: t('Delete', 'Xoá'), onClick: () => { if (confirm(t(`Delete "${a.name}"?`, `Xoá "${a.name}"?`))) void patch(m.id, (x) => ({ ...x, anims: (x.anims ?? []).filter((y) => y.id !== a.id) }), t('Deleted ✓', 'Đã xoá ✓')); } }));
+    });
+    return section(t('Animations', 'Animation'), hint(t('Play them with the list at the bottom right of the 3D view. Visitors get the same list.', 'Chạy bằng danh sách ở góc dưới phải khung 3D. Khách cũng thấy danh sách này.')), ...rows, add);
+  };
+
   function draw() {
     if (!current()) selected = items[0]?.id ?? '';
     library.replaceChildren(...(items.length ? items.map((m, i) => {
@@ -173,7 +229,8 @@ export function modelsPanel(ctx: Ctx, studio: Studio): HTMLElement {
       name.addEventListener('change', commit); note.addEventListener('change', commit);
       const mats = m.materials ?? [];
       detail.append(
-        section(t('Selected model', 'Model đang chọn'), el('label', { class: 'ed-field' }, el('span', { text: t('Name', 'Tên') }), name), el('label', { class: 'ed-field' }, el('span', { text: t('Note', 'Ghi chú') }), note), coverBlock(m)),
+        section(t('Selected model', 'Model đang chọn'), el('label', { class: 'ed-field' }, el('span', { text: t('Name', 'Tên') }), name), el('label', { class: 'ed-field' }, el('span', { text: t('Note', 'Ghi chú') }), note), coverBlock(m), reupload(m)),
+        animSection(m),
         section(t('Textures by material', 'Texture theo material'),
           mats.length ? hint(t('Pick a picture and the 3D view changes at once. It is saved and live for visitors.', 'Chọn ảnh là khung 3D đổi ngay. Ảnh được lưu và khách thấy luôn.')) : hint(t('Material list unknown (older upload). Re-upload this model to attach textures.', 'Chưa có danh sách material (bản tải cũ). Hãy tải lại model để gắn texture.')),
           ...mats.map((mat) => materialBlock(m, mat))));

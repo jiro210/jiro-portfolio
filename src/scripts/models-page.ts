@@ -6,6 +6,7 @@
 import { isCosmicMotionReduced } from './cosmic-motion';
 import { fetchModels, partsOf, type ModelEntry as Entry } from '../lib/models-store';
 import { createViewerOutliner } from './viewer-outliner';
+import { createAnimList } from './viewer-anim';
 import { LOOKS, LOOK_OFF, type Look, type ToneName } from './viewer-post';
 import { quality } from './quality';
 import type { Channel, ModelStats, ModelViewer, PartInfo, UVMesh, ViewMode } from './model-viewer';
@@ -24,7 +25,6 @@ function init(page: HTMLElement) {
   const titleEl = $('[data-vm-title]'), descEl = $('[data-vm-desc]'), toast = $('[data-vm-toast]');
   const checkerBox = $('[data-vm-checker]'), checkerRange = $<HTMLInputElement>('[data-vm-checker-range]'), uvOpen = $<HTMLButtonElement>('[data-vm-uv-open]');
     const channelBox = $('[data-vm-channel]'), channelSel = $<HTMLSelectElement>('[data-vm-channel-select]');
-  const animBtn = document.querySelector<HTMLButtonElement>('[data-tool="anim"]')!;
   const reduce = isCosmicMotionReduced();
 
   // the dialog must sit above the site header's stacking context
@@ -43,6 +43,7 @@ function init(page: HTMLElement) {
   let parts: PartInfo[] = [];
   let curPart: number | null = null;
   // Outliner (meshes + bones) and Weight Mode: the same module the admin editor uses
+  const anims = createAnimList(host.parentElement!, { t, viewer: () => viewer });
   const outliner = createViewerOutliner($('[data-vm-stage]'), {
     t,
     viewer: () => viewer,
@@ -148,9 +149,9 @@ function init(page: HTMLElement) {
 
   function resetUI() {
     errorEl.hidden = true; loading.hidden = false; bar.style.width = '0%'; loadingText.textContent = t('Loading model…', 'Đang tải mô hình…');
-    statsEl.replaceChildren(); texEl.replaceChildren(); uvBox.hidden = true; texEmpty.hidden = true; channelBox.hidden = true; animBtn.hidden = true;
-    outliner.reset(); setBox.hidden = true; openSets(false); curSet = ''; curPart = null; parts = [];
-    setMode('shaded', true); setPressed('wire-overlay', false); setPressed('grid', true); setPressed('rotate', false); setPressed('anim', false);
+    statsEl.replaceChildren(); texEl.replaceChildren(); uvBox.hidden = true; texEmpty.hidden = true; channelBox.hidden = true;
+    outliner.reset(); anims.reset(); setBox.hidden = true; openSets(false); curSet = ''; curPart = null; parts = [];
+    setMode('shaded', true); setPressed('wire-overlay', false); setPressed('grid', true); setPressed('rotate', false);
     checkerBox.hidden = true; $('[data-vm-rt]').hidden = true;
   }
 
@@ -188,8 +189,15 @@ function init(page: HTMLElement) {
       viewer.limitTextures(quality().model.texture);
       uvData = viewer.uvMeshes(); uvCache.clear();
       parts = viewer.parts(); curPart = null; renderStats(stats); outliner.load(); renderSets(stats);
-      animBtn.hidden = !viewer.hasAnimation();
       loading.hidden = true;
+      anims.render();
+      // animation files load after the model is already on screen
+      if (entry?.anims?.length) {
+        const failed = await viewer.syncAnimations(entry.anims);
+        if (my !== token) return;
+        if (failed.length) say(`${t('Could not load animation', 'Không tải được animation')}: ${failed.slice(0, 3).join(', ')}`, true);
+        anims.render(); renderStats(viewer.stats!);
+      }
     } catch (e) {
       if (my !== token) return;
       loading.hidden = true; errorEl.hidden = false;
@@ -359,7 +367,6 @@ function init(page: HTMLElement) {
     else if (tool === 'wire-overlay') { viewer.setWireOverlay(on); b.setAttribute('aria-pressed', String(on)); }
     else if (tool === 'grid') { viewer.setGrid(on); b.setAttribute('aria-pressed', String(on)); }
     else if (tool === 'rotate') { viewer.setAutoRotate(on); b.setAttribute('aria-pressed', String(on)); }
-    else if (tool === 'anim') { const playing = viewer.toggleAnimation(); b.setAttribute('aria-pressed', String(playing)); b.textContent = playing ? '❚❚' : '▶'; }
   }));
 
   void loadEntries();

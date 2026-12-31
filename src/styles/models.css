@@ -356,3 +356,20 @@ html[data-quality="hd"] .vm-panel, html[data-quality="hd"] .vm-panel * { animati
   .vm-bones { width: min(250px, calc(100% - 100px)); }
 }
 html[data-cosmic-motion="off"] { .vm-bones, .vm-bones.is-open, .vm-weight-mode[aria-pressed="true"] { transition: none; animation: none; } }
+
+/* ── animation list (public viewer and admin): bottom right, clear of the outliner on the left ── */
+.vm-anim { position: absolute; z-index: 4; right: 10px; bottom: 34px; display: grid; gap: 6px; justify-items: stretch; width: min(230px, calc(100% - 20px)); color: #e8e4ee; font-size: 12px; }
+.vm-anim[hidden] { display: none; }
+.vm-anim__bar { display: flex; gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: 12px; background: rgb(10 10 14 / 90%); }
+.vm-anim button { border: 1px solid var(--line); border-radius: 8px; color: #e8e4ee; background: none; font: inherit; font-size: 12px; cursor: pointer; }
+.vm-anim__btn { flex: none; width: 32px; height: 32px; }
+.vm-anim__btn[aria-pressed="true"] { color: #04141a; background: #7fe7ff; border-color: #7fe7ff; }
+.vm-anim__name { flex: 1; min-width: 0; height: 32px; padding: 0 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vm-anim__list { display: grid; gap: 3px; max-height: 190px; overflow: auto; padding: 6px; border: 1px solid var(--line); border-radius: 12px; background: rgb(10 10 14 / 94%); scrollbar-width: thin; }
+.vm-anim__list[hidden] { display: none; }
+.vm-anim__list button { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 30px; padding: 0 8px; text-align: left; }
+.vm-anim__list button[aria-pressed="true"] { border-color: #7fe7ff; }
+.vm-anim__list span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vm-anim__list small { flex: none; color: #a9a3b1; font-size: 12px; }
+/* the weight card sits bottom centre: on narrow views the list moves above it */
+@media (max-width: 1100px) { :has(> .vm-weight:not([hidden])) > .vm-anim { bottom: 136px; } }

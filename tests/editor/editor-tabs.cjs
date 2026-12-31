@@ -6,6 +6,7 @@ const [,, shots, base='http://127.0.0.1:4399']=process.argv;
 let fails=0;const ok=(c,n,info='')=>{console.log((c?'PASS ':'FAIL ')+n+(c?'':'  '+info));if(!c)fails++};
 const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'ed-')),GLB=path.join(tmp,'two.glb'),RED=path.join(tmp,'red.png'),CLIP=path.join(tmp,'load.webm');
 execFileSync('node',[path.join(__dirname,'make-fixture.mjs'),GLB]);
+const WAVE=path.join(tmp,'wave.glb');execFileSync('node',[path.join(__dirname,'make-fixture.mjs'),WAVE,'anim']);
 execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=c=red:s=64x64','-frames:v','1',RED]);
 execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=c=0x203040:s=320x180:d=1:r=24','-c:v','libvpx',CLIP]);
 const MODEL={id:'m1',title:'Nhân vật thử',note:'',url:'https://x.supabase.co/storage/v1/object/public/media/models/two.glb',thumb:'/favicon.svg',tris:4,textures:0,bones:0,materials:['skin','hair'],createdAt:'2026-12-29'};
@@ -25,6 +26,7 @@ async function supabase(r){
     return json(r,Object.entries(db).map(([key,value])=>({key,value})));
   }
   if(u.includes('/storage/v1/object/public/')){
+    if(/wave\.glb/.test(u))return file(r,WAVE,'model/gltf-binary');
     if(/\.glb/.test(u))return file(r,GLB,'model/gltf-binary');
     if(/\.webm/.test(u))return file(r,CLIP,'video/webm');
     return file(r,RED,'image/png');
@@ -118,6 +120,27 @@ await ed('[data-vm-bones-tab]').click();await ed('[data-vm-tree] li[data-bone="H
 ok((await ed('[data-vm-weight-name]').textContent())==='Hips','admin: bật Weight Mode rồi chọn bone thì hiện weight');
 ok(await ed('[data-vm-rig]').isVisible(),'admin: mở outliner thì có bộ xương');await shot('models-weight');
 await p.setViewportSize({width:390,height:760});await p.waitForTimeout(800);await shot('models-weight-phone');await p.setViewportSize({width:1280,height:780});
+/* animation rời */
+await ed('[data-vm-weight-mode]').click();await ed('[data-vm-bones-tab]').click();
+const drop=title=>p.locator('.ed-drop',{hasText:title}).locator('input[type=file]');
+const saved=()=>db.models.items[0];
+posts.length=0;await drop('Add animation').setInputFiles(WAVE);
+await p.locator('.ed-animrow').waitFor({timeout:60000});
+ok(saved().anims?.length===1&&saved().anims[0].name==='wave'&&/wave\.glb$/.test(saved().anims[0].url),'thêm animation: lưu vào model',JSON.stringify(saved().anims));
+await ed('[data-vm-anim]').waitFor({timeout:30000});
+const view=async()=>{await p.waitForTimeout(500);return(await p.locator('.ed-studio__host').screenshot()).toString('base64')};
+const still=await view();await ed('[data-vm-anim-play]').click();ok(await view()!==still,'admin: play thì model chuyển động');await shot('models-anim');
+await ed('[data-vm-anim-stop]').click();
+await p.locator('.ed-animrow input').fill('Vẫy tay');await p.locator('.ed-animrow input').blur();
+await p.waitForFunction(()=>document.querySelector('.ed-studio [data-vm-anim-open]')?.textContent.includes('Vẫy tay'),null,{timeout:20000});ok(saved().anims[0].name==='Vẫy tay','đổi tên animation');
+/* tải lại model: giữ tên, animation, texture theo material; material không còn thì báo tên */
+db.models.items[0].maps={skin:{diffuse:MODEL.url.replace('two.glb','red.png')},ghost:{diffuse:MODEL.url.replace('two.glb','red.png')}};
+const oldUrl=saved().url;await drop('Re-upload this model').setInputFiles(GLB);
+await p.waitForFunction(()=>/ghost/.test(document.body.textContent),null,{timeout:90000});
+ok(saved().url!==oldUrl&&saved().id==='m1'&&saved().title===MODEL.title,'tải lại model: file mới, giữ tên',JSON.stringify(saved()).slice(0,300));
+ok(saved().maps.skin?.diffuse&&saved().maps.ghost&&saved().anims.length===1&&db.models.items.length===1,'giữ texture theo material và animation',JSON.stringify(saved().maps));
+await p.locator('.ed-animrow button').click();await p.waitForFunction(()=>!document.querySelector('.ed-animrow'),null,{timeout:20000});
+ok(saved().anims.length===0&&await ed('[data-vm-anim]').isHidden(),'xoá animation');
 fs.writeFileSync(GLB,two);db.models={items:[MODEL]};
 await goto('music');await p.reload();await p.waitForSelector('.ed-side',{timeout:60000});await goto('models');await p.waitForSelector('.ed-studio__part',{timeout:90000});}
 await shot('tab-models');
