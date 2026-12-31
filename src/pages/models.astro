@@ -74,24 +74,8 @@ const t = (en: string, vi: string) => (locale === 'vi' ? vi : en);
             <button type="button" data-tool="wire-overlay" aria-pressed="false" title={t('Wireframe over shading', 'Lưới phủ lên màu')}>⌗</button>
             <button type="button" data-tool="grid" aria-pressed="true" title={t('Floor grid', 'Lưới sàn')}>▦</button>
             <button type="button" data-tool="rotate" aria-pressed="false" title={t('Auto-rotate', 'Tự xoay')}>↻</button>
-            <button type="button" data-tool="rig" aria-pressed="false" title={t('Skeleton (MetaHuman rig)', 'Xương (rig MetaHuman)')}>🦴</button>
             <button type="button" data-tool="fx" aria-pressed="false" title={t('Render: post process, Lit, Lumen-style', 'Render: post process, Lit, Lumen-style')}>✨</button>
             <button type="button" data-tool="anim" aria-pressed="false" title={t('Play animation', 'Chạy animation')} hidden>▶</button>
-          </div>
-          <aside class="vm-bones" data-vm-bones aria-label="Outliner">
-            <header><b>Outliner</b><button type="button" class="vm-ico vm-nondef" data-vm-nondef hidden aria-pressed="false" aria-label={t('Show non-deform bones', 'Hiện bone không deform')} title={t('Show non-deform bones (controls, IK, helpers)', 'Hiện bone không deform (control, IK, phụ trợ)')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/><circle cx="12" cy="12" r="3"/></svg></button><input type="search" data-vm-bones-q placeholder={t('Find…', 'Tìm…')} aria-label={t('Find bone or mesh', 'Tìm bone hoặc mesh')} /></header>
-            <ul class="vm-tree" role="tree" data-vm-tree></ul>
-          </aside>
-          <button type="button" class="vm-bones-tab" data-vm-bones-tab hidden aria-expanded="false" aria-label={t('Outliner: meshes and bones', 'Outliner: mesh và bone')} title={t('Outliner: meshes and bones', 'Outliner: mesh và bone')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h6M8 12h6M12 19h8M4 5v7h4M8 12v7h4"/></svg></button>
-          <div class="vm-pop vm-rig" data-vm-rig hidden>
-            <h4>{t('Skeleton', 'Xương')} <small data-vm-rig-kind></small></h4>
-            <p class="vm-note" data-vm-rig-note></p>
-            <div class="vm-chips" role="group" aria-label={t('Transform', 'Biến đổi')}>
-              <button type="button" class="vm-ico" data-vm-rig-mode="rotate" aria-pressed="true" aria-label={t('Rotate', 'Xoay')} title={t('Rotate', 'Xoay')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5h-5"/></svg></button>
-              <button type="button" class="vm-ico" data-vm-rig-mode="translate" aria-pressed="false" aria-label={t('Move', 'Di chuyển')} title={t('Move', 'Di chuyển')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/></svg></button>
-              <button type="button" class="vm-ico" data-vm-rig-space aria-pressed="false" aria-label={t('Global axes', 'Trục thế giới')} title={t('Global axes', 'Trục thế giới')}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg></button>
-              <button type="button" class="vm-ico" data-vm-rig-reset aria-label={t('Reset pose', 'Về tư thế gốc')} title={t('Reset pose', 'Về tư thế gốc')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>
-            </div>
           </div>
           <div class="vm-pop vm-fx" data-vm-fx hidden>
             <h4>{t('Render', 'Render')} <small>UE5-style</small></h4>
@@ -119,11 +103,6 @@ const t = (en: string, vi: string) => (locale === 'vi' ? vi : en);
             <p class="vm-note">{t('Lumen-style is an approximation (screen-space AO, bounce light, soft shadows), not real-time ray-traced Lumen.', 'Lumen-style chỉ là mô phỏng gần đúng (AO, ánh sáng dội, bóng mềm), không phải Lumen thật của UE5.')}</p>
           </div>
           <p class="vm-rt" data-vm-rt role="status" hidden></p>
-          <div class="vm-weight" data-vm-weight hidden role="status">
-            <b data-vm-weight-name></b><small data-vm-weight-count></small>
-            <button type="button" data-vm-weight-off aria-label={t('Hide weights', 'Tắt xem weight')} title={t('Hide weights', 'Tắt xem weight')}>✕</button>
-            <span class="vm-weight__ramp" aria-hidden="true"></span><span class="vm-weight__ends" aria-hidden="true"><i>0</i><i>0.5</i><i>1</i></span>
-          </div>
           <p class="vm-controls-hint">{t('Drag: orbit · Wheel/pinch: zoom · Right-drag/two fingers: pan', 'Kéo: xoay · Lăn/chụm: zoom · Chuột phải/hai ngón: dịch')}</p>
         </div>
 

@@ -5,9 +5,8 @@
  */
 import { isCosmicMotionReduced } from './cosmic-motion';
 import { fetchModels, partsOf, type ModelEntry as Entry } from '../lib/models-store';
-import type { RigView } from './rig-view';
+import { createViewerOutliner } from './viewer-outliner';
 import { LOOKS, LOOK_OFF, type Look, type ToneName } from './viewer-post';
-import type { Bone } from 'three';
 import { quality } from './quality';
 import type { Channel, ModelStats, ModelViewer, PartInfo, UVMesh, ViewMode } from './model-viewer';
 
@@ -38,142 +37,30 @@ function init(page: HTMLElement) {
   let opener: HTMLElement | null = null;
   let uvClose: (() => void) | null = null;
   let token = 0;
-  let rig: RigView | null = null;
-  const rigBox = $('[data-vm-rig]'), fxBox = $('[data-vm-fx]');
-  const rigKind = $('[data-vm-rig-kind]'), rigNote = $('[data-vm-rig-note]');
+  const fxBox = $('[data-vm-fx]');
   const fx = (k: string) => $<HTMLInputElement>(`[data-vm-fx-${k}]`);
   const fxPreset = $<HTMLSelectElement>('[data-vm-fx-preset]'), fxTone = $<HTMLSelectElement>('[data-vm-fx-tone]');
-  const closePops = (except?: HTMLElement) => { for (const b of [rigBox, fxBox]) if (b !== except) b.hidden = true; setPressed('rig', !rigBox.hidden); setPressed('fx', !fxBox.hidden); };
-
-  // Blender-style outliner: Armature → meshes, then the bones as a parent / child tree. It drops open while the pointer is on it
-  // and rolls back up when the pointer leaves (tap the button on touch screens). Clicking a bone shows its weights on the skin.
-  const boneAside = $('[data-vm-bones]'), boneTree = $('[data-vm-tree]'), boneQ = $<HTMLInputElement>('[data-vm-bones-q]'), boneTab = $<HTMLButtonElement>('[data-vm-bones-tab]'), nonDef = $<HTMLButtonElement>('[data-vm-nondef]');
-  const weightBox = $('[data-vm-weight]'), weightName = $('[data-vm-weight-name]'), weightCount = $('[data-vm-weight-count]');
   let parts: PartInfo[] = [];
   let curPart: number | null = null;
-  const rigOn = () => !!rig?.enabled;
-  function syncNonDef() { const n = rigOn() ? rig!.nonDeformCount() : 0; nonDef.hidden = !n; nonDef.setAttribute('aria-pressed', String(rigOn() && rig!.nonDeformShown())); nonDef.dataset.n = String(n); }
-  nonDef.addEventListener('click', () => { if (!rigOn()) return; rig!.setNonDeformVisible(!rig!.nonDeformShown()); syncNonDef(); renderTree(); });
-  const folded = new Set<string>();
-  const setBones = (open: boolean) => { boneAside.classList.toggle('is-open', open); boneTab.setAttribute('aria-expanded', String(open)); boneTab.classList.toggle('is-open', open); };
+  // Outliner (meshes + bones) and Weight Mode: the same module the admin editor uses
+  const outliner = createViewerOutliner($('[data-vm-stage]'), {
+    t,
+    viewer: () => viewer,
+    onPart: (index) => selectPart(index),
+    selectedPart: () => curPart,
+    relatedPart: (p) => p.materials.includes(curSet),
+    onParts: () => { parts = viewer?.parts() ?? []; },
+  });
 
-  /** Opens while the mouse is over any of `zones`, closes shortly after it leaves them all. Touch and keyboard use the button. */
-  function hoverMenu(button: HTMLElement, zones: HTMLElement[], isOpen: () => boolean, set: (open: boolean) => void, keep: () => boolean = () => false) {
+  /** Opens while the mouse is over `zone`, closes shortly after it leaves. Touch and keyboard use the button. */
+  function hoverMenu(button: HTMLElement, zone: HTMLElement, isOpen: () => boolean, set: (open: boolean) => void) {
     let timer = 0, mouse = false;
-    for (const zone of zones) {
-      zone.addEventListener('pointerenter', (e) => { if (e.pointerType !== 'mouse') return; clearTimeout(timer); set(true); });
-      zone.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'mouse') return; clearTimeout(timer); timer = window.setTimeout(() => { if (!keep()) set(false); }, 280); });
-    }
+    zone.addEventListener('pointerenter', (e) => { if (e.pointerType !== 'mouse') return; clearTimeout(timer); set(true); });
+    zone.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'mouse') return; clearTimeout(timer); timer = window.setTimeout(() => set(false), 280); });
     button.addEventListener('pointerdown', (e) => { mouse = e.pointerType === 'mouse'; });
     button.addEventListener('click', (e) => { clearTimeout(timer); set(mouse && e.detail ? true : !isOpen()); });
   }
-  hoverMenu(boneTab, [boneTab, boneAside], () => boneAside.classList.contains('is-open'), setBones, () => document.activeElement === boneQ && !!boneQ.value);
 
-  const svg = (d: string) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
-  const I = {
-    bone: svg('<path d="M8 16 16 8"/><circle cx="6.5" cy="17.5" r="2.5"/><circle cx="17.5" cy="6.5" r="2.5"/>'),
-    mesh: svg('<path d="M12 4 21 19H3z"/><circle cx="12" cy="4" r="1.6"/><circle cx="21" cy="19" r="1.6"/><circle cx="3" cy="19" r="1.6"/>'),
-    arm: svg('<circle cx="12" cy="5" r="2"/><path d="M12 7v6M7 10l5-1 5 1M9 21l3-8 3 8"/>'),
-    eye: svg('<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
-    eyeOff: svg('<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path d="M3 3l18 18"/>'),
-  };
-  type Row = { kind: 'arm' | 'mesh' | 'bone'; depth: number; label: string; badge?: number; open?: boolean | null; onOpen?: (all: boolean) => void; onClick: () => void; selected?: boolean; dim?: boolean; related?: boolean; eye?: { on: boolean; toggle: () => void }; tag?: string; bone?: string; part?: number };
-  function makeRow(o: Row) {
-    const li = document.createElement('li'); li.className = `vm-row vm-row--${o.kind}`; li.setAttribute('role', 'treeitem'); li.style.setProperty('--d', String(o.depth));
-    if (o.bone) li.dataset.bone = o.bone; if (o.part !== undefined) li.dataset.part = String(o.part);
-    li.setAttribute('aria-selected', String(!!o.selected)); if (o.dim) li.classList.add('is-dim'); if (o.related) li.classList.add('is-set');
-    const caret = document.createElement('button'); caret.type = 'button'; caret.className = 'vm-caret'; caret.tabIndex = -1;
-    if (o.open !== null && o.open !== undefined) { caret.textContent = o.open ? '▾' : '▸'; caret.setAttribute('aria-expanded', String(o.open)); caret.setAttribute('aria-label', o.open ? t('Collapse', 'Đóng') : t('Expand', 'Mở')); caret.title = t('Shift + click: the whole branch', 'Shift + bấm: cả nhánh'); caret.addEventListener('click', (e) => { e.stopPropagation(); o.onOpen?.(e.shiftKey); }); } else caret.disabled = true;
-    const ico = document.createElement('span'); ico.className = 'vm-rico'; ico.innerHTML = I[o.kind];
-    const name = document.createElement('button'); name.type = 'button'; name.className = 'vm-bname'; name.textContent = o.label; name.title = o.label;
-    name.addEventListener('click', o.onClick);
-    li.append(caret, ico, name);
-    if (o.tag) { const tg = document.createElement('span'); tg.className = 'vm-tag'; tg.textContent = o.tag; li.append(tg); }
-    if (o.badge) { const bd = document.createElement('span'); bd.className = 'vm-badge'; bd.innerHTML = `${I.bone}<b>${o.badge}</b>`; li.append(bd); }
-    if (o.eye) { const e = document.createElement('button'); e.type = 'button'; e.className = 'vm-eye'; e.innerHTML = o.eye.on ? I.eye : I.eyeOff; e.setAttribute('aria-pressed', String(o.eye.on)); e.setAttribute('aria-label', `${t('Show / hide', 'Ẩn / hiện')} ${o.label}`); e.addEventListener('click', (ev) => { ev.stopPropagation(); o.eye!.toggle(); }); li.append(e); }
-    return li;
-  }
-  const IK_NAME = /(^|[_.\s-])ik([_.\s-]|$)/i;
-  /** Bones of the model, or of the reference skeleton while it is shown. */
-  const allBones = (): Bone[] => (rigOn() ? rig!.tree().map((x) => x.bone) : viewer?.bones() ?? []);
-  const childBones = (b: Bone, set: Set<object>) => b.children.filter((c) => set.has(c)) as Bone[];
-  const boneRoots = (bones: Bone[], set: Set<object>) => bones.filter((b) => !b.parent || !set.has(b.parent));
-  async function ensureRig() { if (!rigOn()) { await toggleRig(true); } return rigOn(); }
-  async function pick(b: Bone) {
-    if (!(await ensureRig())) return;
-    if (!rig!.isBoneVisible(b)) rig!.setBoneVisible(b, true);
-    rig!.select(b.name);
-  }
-  async function boneEye(b: Bone) { if (!(await ensureRig())) return; rig!.setBoneVisible(b, !rig!.isBoneVisible(b)); syncNonDef(); renderTree(); }
-  function showMeshes(rule: (p: PartInfo) => boolean) {
-    if (!viewer) return;
-    for (const p of parts) if (p.visible !== rule(p)) viewer.setPartVisible(p.index, rule(p));
-    parts = viewer.parts(); renderTree();
-  }
-  function renderTree() {
-    if (!viewer) return;
-    const q = boneQ.value.trim().toLowerCase(), rows: HTMLElement[] = [], sel = rigOn() ? rig!.selectedName() : null;
-    const bones = allBones(), set = new Set<object>(bones);
-    const meshRow = (p: PartInfo, depth: number) => makeRow({ kind: 'mesh', depth, label: p.name, part: p.index, selected: curPart === p.index, related: p.materials.includes(curSet), dim: !p.visible, onClick: () => selectPart(p.index), eye: { on: p.visible, toggle: () => showMeshes((x) => (x.index === p.index ? !p.visible : x.visible)) } });
-    const boneRow = (b: Bone, depth: number, kids: number, open: boolean | null, badge?: number) => makeRow({ kind: 'bone', depth, label: b.name, bone: b.name, selected: sel === b.name, dim: rigOn() && !rig!.isBoneVisible(b), tag: IK_NAME.test(b.name) ? 'IK' : undefined, badge, open: kids ? open : null,
-      onOpen: (all) => { const next = !folded.has(b.uuid); const apply = (x: Bone) => { if (childBones(x, set).length) next ? folded.add(x.uuid) : folded.delete(x.uuid); if (all) childBones(x, set).forEach(apply); }; apply(b); renderTree(); },
-      onClick: () => void pick(b), eye: { on: !rigOn() || rig!.isBoneVisible(b), toggle: () => void boneEye(b) } });
-    if (q) {
-      for (const p of parts) if (p.name.toLowerCase().includes(q)) rows.push(meshRow(p, 0));
-      for (const b of bones) if (b.name.toLowerCase().includes(q)) rows.push(boneRow(b, 0, 0, null));
-    } else if (bones.length) {
-      const toggle = () => { folded.has('arm') ? folded.delete('arm') : folded.add('arm'); renderTree(); };
-      rows.push(makeRow({ kind: 'arm', depth: 0, label: rigOn() && rig!.kind === 'reference' ? t('MetaHuman reference', 'MetaHuman mẫu') : 'Armature', badge: bones.length, open: !folded.has('arm'), onOpen: toggle, onClick: toggle }));
-      if (!folded.has('arm')) {
-        for (const p of parts) rows.push(meshRow(p, 1));
-        const count = (b: Bone): number => childBones(b, set).reduce((n, c) => n + 1 + count(c), 0);
-        const walk = (b: Bone, depth: number) => {
-          const kids = childBones(b, set), open = !folded.has(b.uuid);
-          rows.push(boneRow(b, depth, kids.length, open, kids.length && !open ? count(b) : undefined));
-          if (open) kids.forEach((k) => walk(k, depth + 1));
-        };
-        boneRoots(bones, set).forEach((b) => walk(b, 1));
-      }
-    } else for (const p of parts) rows.push(meshRow(p, 0));
-    const top = boneTree.scrollTop;
-    boneTree.replaceChildren(...rows);
-    boneTree.scrollTop = top;
-  }
-  /** Keeps the chosen row in sight (scrolls only the list: scrollIntoView would also scroll the dialog). */
-  function scrollToRow() {
-    const cur = boneTree.querySelector<HTMLElement>('[aria-selected="true"]'); if (!cur) return;
-    const top = cur.offsetTop, bottom = top + cur.offsetHeight;
-    if (top < boneTree.scrollTop) boneTree.scrollTop = Math.max(0, top - 6); else if (bottom > boneTree.scrollTop + boneTree.clientHeight) boneTree.scrollTop = bottom - boneTree.clientHeight + 6;
-  }
-  function revealBone(name: string | null) {
-    const b = name && rig ? rig.boneByName(name) : null;
-    if (b) { folded.delete('arm'); let o = b.parent; while (o) { folded.delete(o.uuid); o = o.parent; } }
-    renderTree(); if (b) scrollToRow();
-  }
-  function setWeights(bone: Bone | null) {
-    if (!viewer) return;
-    if (bone && rig?.kind === 'reference') bone = null;   // the reference skeleton moves nothing
-    const n = viewer.showWeights(bone);
-    weightBox.hidden = !bone;
-    if (bone) { weightName.textContent = bone.name; weightCount.textContent = n ? t(`${n.toLocaleString('en-US')} vertices`, `${n.toLocaleString('en-US')} đỉnh`) : t('moves no vertex', 'không kéo đỉnh nào'); }
-  }
-  $('[data-vm-weight-off]').addEventListener('click', () => setWeights(null));
-  /** Start like Blender: only the top level of the skeleton is open. */
-  function initOutliner() {
-    parts = viewer?.parts() ?? []; curPart = null; folded.clear(); boneQ.value = '';
-    const bones = allBones(), set = new Set<object>(bones);
-    for (const b of bones) if (b.parent && set.has(b.parent) && childBones(b, set).length) folded.add(b.uuid);
-    syncNonDef(); renderTree(); boneTree.scrollTop = 0; boneTab.hidden = false; setBones(false);
-  }
-  boneQ.addEventListener('input', renderTree);
-
-  const rigModes = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-vm-rig-mode]'));
-  rigModes.forEach((b) => b.addEventListener('click', () => {
-    rig?.setMode(b.dataset.vmRigMode === 'translate' ? 'translate' : 'rotate');
-    rigModes.forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
-  }));
-  const rigSpace = $<HTMLButtonElement>('[data-vm-rig-space]');
-  rigSpace.addEventListener('click', () => { const on = rigSpace.getAttribute('aria-pressed') !== 'true'; rigSpace.setAttribute('aria-pressed', String(on)); rig?.setSpace(on ? 'world' : 'local'); });
   // every pop-up and side section gets a minimise button so it doesn't cover the model
   document.querySelectorAll<HTMLElement>('.vm-pop > h4, .vm-side > section > h3').forEach((h) => {
     const box = h.parentElement as HTMLElement; const b = document.createElement('button');
@@ -181,24 +68,6 @@ function init(page: HTMLElement) {
     b.addEventListener('click', () => { const min = !box.classList.contains('is-min'); box.classList.toggle('is-min', min); b.setAttribute('aria-expanded', String(!min)); b.textContent = min ? '+' : '–'; });
     h.append(b);
   });
-  async function toggleRig(on: boolean) {
-    if (!viewer) return;
-    if (!on) { viewer.rtPaused = false; rig?.disable(); setWeights(null); rigBox.hidden = true; setPressed('rig', false); syncNonDef(); initOutliner(); return; }
-    closePops(rigBox);
-    viewer.rtPaused = true;
-    const { RigView } = await import('./rig-view');
-    rig ??= new RigView(viewer); rig.enable();
-    rigKind.textContent = rig.kind === 'metahuman' ? 'MetaHuman' : rig.kind === 'mixamo' ? 'Mixamo' : rig.kind === 'rigify' ? 'Rigify' : rig.kind === 'autorig' ? 'Auto-Rig Pro' : rig.kind === 'reference' ? t('MetaHuman reference', 'MetaHuman mẫu') : t('Custom rig', 'Rig riêng');
-    rigNote.textContent = rig.kind === 'reference'
-      ? t('This model has no skeleton, so a MetaHuman reference skeleton is shown at its height. It is not bound to the mesh.', 'Mô hình này chưa có xương, nên hiện bộ xương MetaHuman mẫu theo chiều cao. Nó không gắn vào mesh.')
-      : t(`${rig.names().length} bones from this model.`, `${rig.names().length} bone của mô hình này.`);
-    modal.dataset.ik = String(rig.applyPresetIK());   // keep the rig's own IK (MetaHuman / Auto-Rig Pro) when the file has it
-    rig.onSelect = (name) => { setWeights(name ? rig!.boneByName(name) : null); revealBone(name); };
-    if (rig.kind === 'reference') initOutliner(); else { syncNonDef(); renderTree(); }
-    rigBox.hidden = false; setPressed('rig', true);
-  }
-  $('[data-vm-rig-reset]').addEventListener('click', () => rig?.resetPose());
-
   function readLook(): Look {
     if (fxPreset.value === 'pathtrace') return { ...LOOKS.pathtrace, exposure: +fx('exposure').value, tone: fxTone.value as ToneName };
     const on = fxPreset.value !== 'off' || fx('ao').checked || fx('lumen').checked || +fx('bloom').value > 0 || +fx('vignette').value > 0 || +fx('aberration').value > 0 || fxTone.value !== 'aces' || +fx('exposure').value !== 1;
@@ -256,7 +125,7 @@ function init(page: HTMLElement) {
   }
   function closeModal() {
     token++; modal.hidden = true; document.documentElement.classList.remove('vm-open');
-    rig = null; viewer?.dispose(); viewer = null; host.replaceChildren(); stats = null; rigBox.hidden = true; fxBox.hidden = true; uvClose?.(); uvClose = null;
+    outliner.reset(); viewer?.dispose(); viewer = null; host.replaceChildren(); stats = null; fxBox.hidden = true; uvClose?.(); uvClose = null;
     const u = new URL(location.href); if (u.searchParams.has('m')) { u.searchParams.delete('m'); history.replaceState(null, '', u); }
     opener?.focus();
   }
@@ -268,9 +137,7 @@ function init(page: HTMLElement) {
     if ((ev.key === 'g' || ev.key === 'G' || ev.key === 'r' || ev.key === 'R') && !ev.ctrlKey && !ev.metaKey && !ev.altKey && loading.hidden) {
       const tgt = ev.target as HTMLElement; if (tgt.closest('input, textarea, select, [contenteditable]')) return;
       ev.preventDefault();
-      const want = ev.key.toLowerCase() === 'g' ? 'translate' : 'rotate';
-      const go = () => rigModes.find((b) => b.dataset.vmRigMode === want)?.click();
-      if (!rigOn()) { void toggleRig(true).then(go); setPressed('rig', true); } else go();
+      outliner.setTool(ev.key.toLowerCase() === 'g' ? 'translate' : 'rotate');
     }
     if (ev.key === 'Tab') { // keep focus inside the dialog
       const f = [...modal.querySelectorAll<HTMLElement>('button:not([hidden]),select,input:not([hidden])')].filter((x) => !x.closest('[hidden]') && !(x as HTMLButtonElement).disabled);
@@ -282,14 +149,14 @@ function init(page: HTMLElement) {
   function resetUI() {
     errorEl.hidden = true; loading.hidden = false; bar.style.width = '0%'; loadingText.textContent = t('Loading model…', 'Đang tải mô hình…');
     statsEl.replaceChildren(); texEl.replaceChildren(); uvBox.hidden = true; texEmpty.hidden = true; channelBox.hidden = true; animBtn.hidden = true;
-    boneTab.hidden = true; setBones(false); boneTree.replaceChildren(); weightBox.hidden = true; setBox.hidden = true; openSets(false); curSet = ''; curPart = null; parts = [];
+    outliner.reset(); setBox.hidden = true; openSets(false); curSet = ''; curPart = null; parts = [];
     setMode('shaded', true); setPressed('wire-overlay', false); setPressed('grid', true); setPressed('rotate', false); setPressed('anim', false);
     checkerBox.hidden = true; $('[data-vm-rt]').hidden = true;
   }
 
   const paint = () => new Promise<void>((r) => requestAnimationFrame(() => setTimeout(r, 0)));
   async function show(source: (string | File)[], label: { title: string; note: string }, fromEl: HTMLElement | null, entry?: Entry) {
-    rig?.disable(); rig = null; rigBox.hidden = true; fxBox.hidden = true; fxPreset.value = 'off'; pushLook(LOOK_OFF);
+    fxBox.hidden = true; fxPreset.value = 'off'; pushLook(LOOK_OFF);
     resetUI(); titleEl.textContent = label.title; descEl.textContent = label.note;
     openModal(fromEl);
     const my = ++token;
@@ -320,7 +187,7 @@ function init(page: HTMLElement) {
       loadingText.textContent = t('Preparing textures and UV…', 'Đang chuẩn bị texture và UV…'); await paint();
       viewer.limitTextures(quality().model.texture);
       uvData = viewer.uvMeshes(); uvCache.clear();
-      renderStats(stats); initOutliner(); renderSets(stats);
+      parts = viewer.parts(); curPart = null; renderStats(stats); outliner.load(); renderSets(stats);
       animBtn.hidden = !viewer.hasAnimation();
       loading.hidden = true;
     } catch (e) {
@@ -381,7 +248,7 @@ function init(page: HTMLElement) {
   const LOOSE = '\u0000loose';   // textures no material uses
   let curSet = '';
   const openSets = (on: boolean) => { setBox.classList.toggle('is-open', on); setBtn.setAttribute('aria-expanded', String(on)); };
-  hoverMenu(setBtn, [setBox], () => setBox.classList.contains('is-open'), openSets);
+  hoverMenu(setBtn, setBox, () => setBox.classList.contains('is-open'), openSets);
   const texturesOf = (s: ModelStats, name: string) => s.textures.filter((x) => (name === LOOSE ? !x.materials.length : x.materials.includes(name))).sort((p, q) => rank(p) - rank(q));
   const setNames = (s: ModelStats) => [...new Set([...uvData.map((m) => m.material), ...parts.flatMap((p) => p.materials), ...s.textures.flatMap((x) => x.materials)])].concat(s.textures.some((x) => !x.materials.length) ? [LOOSE] : []);
   const labelOf = (name: string) => (name === LOOSE ? t('Other textures', 'Texture khác') : name);
@@ -415,18 +282,18 @@ function init(page: HTMLElement) {
     paintUVList();
     void setUvBg((curSet === LOOSE ? list[0] : list.find((x) => x.slots.includes('map')) ?? list[0])?.source ?? null);
   }
-  function selectSet(name: string) { curSet = name; curPart = null; paintSet(); renderTree(); }
+  function selectSet(name: string) { curSet = name; curPart = null; paintSet(); outliner.render(); }
   let flash = 0;
   /** Choosing a mesh (in the outliner, on the model or in the UV list) opens its texture set and UV. */
   function selectPart(index: number) {
     const p = parts[index]; if (!p) return;
-    curPart = index; curSet = p.materials[0]; paintSet(); renderTree(); scrollToRow();
+    curPart = index; curSet = p.materials[0]; paintSet(); outliner.render(); outliner.scrollToSelected();
     viewer?.highlightPart(index); clearTimeout(flash); flash = window.setTimeout(() => viewer?.highlightPart(null), 1200);
   }
   function renderSets(s: ModelStats) {
     const names = setNames(s);
     curSet = names.find((n) => texturesOf(s, n).some((x) => x.slots.includes('map'))) ?? names[0] ?? '';
-    curPart = null; paintSet(); renderTree();
+    curPart = null; paintSet(); outliner.render();
   }
   // click (not drag) on the model picks that mesh; while the skeleton is on, a click on a joint picks the joint instead
   let down: { x: number; y: number } | null = null;
@@ -434,7 +301,7 @@ function init(page: HTMLElement) {
   host.addEventListener('pointerup', (e) => {
     const was = down; down = null;
     if (!was || !viewer || !stats || Math.hypot(e.clientX - was.x, e.clientY - was.y) > 5) return;
-    if (rigOn() && rig!.jointAt(e.clientX, e.clientY, e.pointerType === 'touch')) return;
+    if (outliner.blocksModelPick(e.clientX, e.clientY, e.pointerType === 'touch')) return;
     const hit = viewer.pickPart(e.clientX, e.clientY); if (hit !== null) selectPart(hit);
   });
 
@@ -478,7 +345,7 @@ function init(page: HTMLElement) {
   function setMode(m: ViewMode, silent = false) {
     modal.querySelectorAll<HTMLElement>('[data-mode]').forEach((b) => { const on = b.dataset.mode === m; b.setAttribute('aria-pressed', String(on)); if (on) $('[data-vm-modes-label]').textContent = b.dataset.label ?? ''; });
     channelBox.hidden = m !== 'texture'; checkerBox.hidden = m !== 'uv';
-    if (!silent) { setWeights(null); viewer?.setMode(m); }
+    if (!silent) viewer?.setMode(m);
   }
   const wide = matchMedia('(min-width: 901px)');   // PC has room to keep every shading mode on screen
   if (!wide.matches) fxPreset.querySelector('option[value="pathtrace"]')?.remove();   // ray tracing is for PCs
@@ -487,8 +354,7 @@ function init(page: HTMLElement) {
   if (!quality().model.fx && !wide.matches) $('[data-tool="fx"]').hidden = true;   // HD on phones: no post-processing; a PC keeps the Render panel
   modal.querySelectorAll<HTMLElement>('[data-tool]').forEach((b) => b.addEventListener('click', () => {
     if (!viewer) return; const tool = b.dataset.tool, on = b.getAttribute('aria-pressed') !== 'true';
-    if (tool === 'rig') { void toggleRig(on); return; }
-    if (tool === 'fx') { closePops(fxBox); fxBox.hidden = !on; setPressed('fx', on); return; }
+    if (tool === 'fx') { fxBox.hidden = !on; setPressed('fx', on); return; }
     if (tool === 'zoom-in') viewer.zoom(0.8); else if (tool === 'zoom-out') viewer.zoom(1.25); else if (tool === 'reset') viewer.resetView();
     else if (tool === 'wire-overlay') { viewer.setWireOverlay(on); b.setAttribute('aria-pressed', String(on)); }
     else if (tool === 'grid') { viewer.setGrid(on); b.setAttribute('aria-pressed', String(on)); }

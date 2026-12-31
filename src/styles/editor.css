@@ -306,6 +306,7 @@ html.ed-stage-open .ed-toggle { z-index: 10002; }
 
 .ed-studio { display: grid; grid-template-columns: minmax(0, 1fr) 250px; grid-template-rows: minmax(0, 1fr); gap: 10px; height: 100%; }
 .ed-studio__view { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; border: 1px solid #2c2540; border-radius: 14px; overflow: hidden; background: radial-gradient(ellipse at 50% 35%, #2a2733, #0b0a10 72%); }
+.ed-studio__stage { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: clip; }
 .ed-studio__host { position: relative; flex: 1; min-height: 0; touch-action: none; }
 .ed-studio__host canvas { position: absolute; inset: 0; }
 html.is-editing .ed-studio__host canvas, html.is-editing .uvv__canvas { cursor: grab; }
@@ -325,6 +326,7 @@ html.is-editing .ed-studio__host canvas, html.is-editing .uvv__canvas { cursor: 
 .ed-studio__name { display: grid; min-width: 0; padding: 3px 4px; font: inherit; color: #e8e2f0; text-align: left; background: none; border: 0; cursor: pointer; }
 .ed-studio__name span, .ed-studio__name small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ed-studio__name small { color: #85799c; font-size: 12px; }
+.ed-studio__part [data-part-eye] svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; vertical-align: middle; }
 .ed-studio__uv { display: block; width: 100%; height: auto; aspect-ratio: 1; margin-bottom: 8px; border: 1px solid #332a4a; border-radius: 8px; background: #0c0912; }
 .ed-studio__side .ed-btn { width: 100%; }
 .is-editing .uvv { z-index: 10010; }
@@ -369,6 +371,15 @@ html.is-editing .ed-studio__host canvas, html.is-editing .uvv__canvas { cursor: 
 @media (max-width: 899px) {
   .ed-stage { inset: 48px 0 46vh 0; padding: 8px; }
   html.ed-collapsed .ed-stage { inset: 48px 0 0 0; padding-right: 8px; }
-  .ed-studio { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(220px, 1fr) minmax(0, auto); overflow: auto; }
+  .ed-studio { grid-template-columns: minmax(0, 1fr); grid-template-rows: max(330px, 100%) auto; overflow: auto; }
+  /* a phone has little height here: one-line toolbar, and the outliner drops its extras while weights are shown */
+  .ed-studio__bar { flex-wrap: nowrap; overflow-x: auto; padding: 6px; scrollbar-width: none; }
+  .ed-studio__bar > * { flex: none; }
+  .ed-studio__info { display: none; }
+  .ed-studio__stage .vm-bones { max-height: calc(100% - 66px); }
+  .ed-studio__stage .vm-rig .vm-note { display: none; }
+  .ed-studio__stage > .vm-weight { bottom: 8px; }
+  .ed-studio__stage:has(> .vm-weight:not([hidden])) > .vm-bones { max-height: calc(100% - 144px); }
+  .ed-studio__stage:has(> .vm-weight:not([hidden])) .vm-rig, .ed-studio__stage .vm-weight__ends { display: none; }
   .ed-studio__side { max-height: 30vh; }
 }

@@ -38,12 +38,15 @@ const box=await p.locator('.vm-shade').boundingBox(),stage=await p.locator('[dat
 ok(box.x+box.width>stage.x+stage.width-30&&box.y<stage.y+40,'nằm ở góc trên bên phải',JSON.stringify(box));
 await p.click('.vm-shade [data-mode="wire"]');ok(await p.getAttribute('[data-mode="wire"]','aria-pressed')==='true'&&/Wireframe|Lưới/.test(await p.textContent('[data-vm-modes-label]')),'bấm là chuyển ngay');
 await p.click('.vm-shade [data-mode="shaded"]');
-/* outliner rê chuột */
+/* outliner: bấm mới mở, bấm lại mới đóng */
 ok(!(await isOpen()),'outliner đóng sẵn');
-await p.hover('[data-vm-bones-tab]');await p.waitForTimeout(400);ok(await isOpen(),'đưa chuột tới thì xổ ra');
-await p.mouse.move(150,300,{steps:8});await p.waitForTimeout(500);ok(await isOpen(),'chuột ở trong danh sách thì vẫn mở');
-await p.mouse.move(700,400,{steps:8});await p.waitForTimeout(700);ok(!(await isOpen()),'đưa chuột ra thì kéo đóng lại');
-await p.hover('[data-vm-bones-tab]');await p.waitForTimeout(400);
+await p.hover('[data-vm-bones-tab]');await p.waitForTimeout(400);ok(!(await isOpen()),'rê chuột không tự mở');
+await p.click('[data-vm-bones-tab]');await p.waitForTimeout(500);ok(await isOpen(),'bấm thì xổ ra');
+await p.mouse.move(700,400,{steps:8});await p.waitForTimeout(700);ok(await isOpen(),'đưa chuột ra vẫn mở');
+ok(await p.locator('[data-tool="rig"]').count()===0,'không còn nút xem xương riêng');
+const overlap=()=>p.evaluate(()=>{const o=document.querySelector('[data-vm-bones]').getBoundingClientRect();return[...document.querySelectorAll('.vm-tools button,.vm-modes button,[data-vm-bones-tab],[data-vm-weight-mode]')].filter(b=>{const r=b.getBoundingClientRect();return r.width&&r.left<o.right&&r.right>o.left&&r.top<o.bottom&&r.bottom>o.top}).length});
+ok(await overlap()===0,'danh sách không che nút nào');
+ok(await p.evaluate(()=>[...document.querySelectorAll('[data-vm-tree] li')].every(li=>li.firstElementChild.classList.contains('vm-eye'))),'mọi dòng có mắt ở bên trái');
 let list=await rows();ok(JSON.stringify(list)===JSON.stringify(['Armature','Body','Hair','Hips','Spine','Leg_L']),'cây: Armature, mesh, rồi bone gốc và con trực tiếp',JSON.stringify(list));
 await p.locator('[data-vm-tree] li[data-bone="Spine"] .vm-caret').click();
 list=await rows();ok(list.indexOf('Head')===list.indexOf('Spine')+1,'mở nhánh thì thấy bone con',JSON.stringify(list));
@@ -54,16 +57,22 @@ ok(await p.locator('[data-vm-rig-collect]').count()===0&&!(await p.textContent('
 await p.locator('[data-vm-tree] li[data-part] .vm-eye').nth(1).click();
 ok(await p.locator('[data-vm-tree] li[data-part="1"].is-dim').count()===1,'tắt được mesh trong outliner');
 await p.locator('[data-vm-tree] li[data-part="1"] .vm-eye').click();
-/* weight */
+/* weight mode */
 const before=await colours();
-await p.locator('[data-vm-tree] li[data-bone="Head"] .vm-bname').click();
+await p.locator('[data-vm-tree] li[data-bone="Head"] .vm-bname').click();await p.waitForTimeout(300);
+ok(await p.locator('[data-vm-weight]').isHidden(),'chưa bật Weight Mode thì chọn bone không tô weight');
+await p.click('[data-vm-weight-mode]');
 await p.waitForSelector('[data-vm-weight]:not([hidden])',{timeout:30000});
 const head=await colours();
-ok((await p.textContent('[data-vm-weight-name]'))==='Head'&&/2 (vertices|đỉnh)/.test(await p.textContent('[data-vm-weight-count]')),'bấm bone hiện weight của bone đó',await p.textContent('[data-vm-weight-count]'));
+ok((await p.textContent('[data-vm-weight-name]'))==='Head'&&/2 (vertices|đỉnh)/.test(await p.textContent('[data-vm-weight-count]')),'bật Weight Mode thì hiện weight của bone đang chọn',await p.textContent('[data-vm-weight-count]'));
 ok(head.red>before.red+500&&head.blue>before.blue+500,'mesh tô đỏ chỗ bone kéo, xanh chỗ không',JSON.stringify({before,head}));
 await shot('vm-weight-head');
 await p.locator('[data-vm-tree] li[data-bone="Leg_L"] .vm-bname').click();await p.waitForTimeout(300);
 const leg=await colours();ok((await p.textContent('[data-vm-weight-name]'))==='Leg_L'&&leg.red<head.red/3&&leg.blue>head.blue,'đổi bone thì weight đổi theo',JSON.stringify(leg));
+{const hb=await p.locator('[data-vm-host]').boundingBox(),was=await p.textContent('[data-vm-set-name]');for(const fx of[.62,.66,.7]){await p.mouse.click(hb.x+hb.width*fx,hb.y+hb.height*.3);await p.waitForTimeout(200)}
+ok(await p.textContent('[data-vm-set-name]')===was,'đang Weight Mode thì bấm model không chọn mesh')}
+/* bấm vào thân bone (không phải khớp) cũng chọn được */
+await p.locator('[data-vm-tree] li[data-bone="Head"] .vm-bname').click();await p.waitForTimeout(300);
 await p.click('[data-vm-weight-off]');const off=await colours();ok(off.blue<head.blue/5,'tắt xem weight thì về như cũ',JSON.stringify(off));
 await shot('vm-outliner');
 /* texture set ⇄ UV */
@@ -75,26 +84,19 @@ await p.hover('[data-vm-set] button');await p.waitForTimeout(450);ok(await p.loc
 await p.click('[data-set="hair"]');await p.waitForTimeout(400);
 ok(await setName()==='hair'&&await cards()===2&&await uvN()==='1','chọn set thì map và UV đổi theo',`${await setName()} ${await cards()} ${await uvN()}`);
 ok((await p.$eval('[data-vm-uv-mesh]',s=>[...s.options].map(o=>o.textContent))).includes('Hair'),'danh sách UV chỉ có mesh của set đang mở');
-await p.hover('[data-vm-bones-tab]');await p.waitForTimeout(400);await p.locator('[data-vm-tree] li[data-part="0"] .vm-bname').click();await p.waitForTimeout(300);
+await p.locator('[data-vm-tree] li[data-part="0"] .vm-bname').click();await p.waitForTimeout(300);
 ok(await setName()==='skin'&&await cards()===1&&await p.inputValue('[data-vm-uv-mesh]')==='0','chọn mesh ở outliner thì set và UV nhảy theo',await setName());
 await p.mouse.move(800,500,{steps:5});await p.waitForTimeout(600);
 await shot('vm-set');
 /* bấm lên model cũng chọn mesh */
+await p.click('[data-vm-bones-tab]');await p.waitForTimeout(400);ok(!(await isOpen()),'bấm lại thì đóng');
 const h=await p.locator('[data-vm-host]').boundingBox();let hit=false;
 for(const fx of[.62,.58,.66,.7,.54]){await p.mouse.click(h.x+h.width*fx,h.y+h.height*.5);await p.waitForTimeout(200);if(await setName()==='hair'){hit=true;break}}
 ok(hit,'bấm lên model thì set đổi theo phần đó',await setName());
 await p.click('[data-vm-uv-open]');ok(await p.waitForSelector('.uvv',{timeout:20000}).then(()=>true,()=>false),'UV toàn màn hình mở được');await p.click('.uvv [data-z="x"]');
-/* bật / tắt xương */
-/* bone bị ẩn ở giữa chuỗi thì vẫn còn đường nối nét đứt tới ông của nó */
-await p.hover('[data-vm-bones-tab]');await p.waitForTimeout(400);
-if(!(await p.locator('[data-vm-tree] li[data-bone="Head"]').count()))await p.locator('[data-vm-tree] li[data-bone="Spine"] .vm-caret').click();
-const shotHost=()=>p.locator('[data-vm-host]').screenshot();
-await p.locator('[data-vm-tree] li[data-bone="Spine"] .vm-eye').click();await p.waitForTimeout(600);
-ok(await p.locator('[data-vm-tree] li[data-bone="Spine"].is-dim').count()===1,'ẩn được bone ở giữa chuỗi');await shot('vm-rig-gap');
-await p.locator('[data-vm-tree] li[data-bone="Spine"] .vm-eye').click();await p.mouse.move(800,500,{steps:5});await p.waitForTimeout(600);
-ok(await p.getAttribute('[data-tool="rig"]','aria-pressed')==='true','bấm bone thì bộ xương tự bật');await shot('vm-rig');
-await p.click('[data-tool="rig"]');await p.waitForTimeout(200);ok(await p.locator('[data-vm-bones-tab]').isVisible()&&await p.locator('[data-vm-weight]').isHidden(),'tắt xương thì outliner vẫn dùng được');
-await p.click('[data-tool="rig"]');await p.waitForSelector('[data-vm-rig]:not([hidden])');ok(true,'bật lại được');
+/* đóng outliner thì xương tắt, mở lại thì có */
+ok(await p.locator('[data-vm-rig]').isHidden(),'đóng outliner thì bộ xương tắt');
+await p.click('[data-vm-bones-tab]');await p.waitForSelector('[data-vm-rig]:not([hidden])');ok(true,'mở lại thì bộ xương bật');await shot('vm-rig');
 await p.click('.vm-top [data-vm-close]');await ctx.close();
 /* điện thoại */
 ({ctx,p}=await open({width:390,height:780},{isMobile:true,hasTouch:true}));

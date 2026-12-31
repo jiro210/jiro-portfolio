@@ -6,6 +6,7 @@ import '../styles/models.css';   // dùng lại giao diện cửa sổ UV toàn 
 import { partsOf, type ModelEntry } from '../lib/models-store';
 import type { Channel, MatMaps, ModelStats, ModelViewer, PartInfo, UVMesh, ViewMode } from '../scripts/model-viewer';
 import { el } from './dom';
+import { createViewerOutliner, ICONS } from '../scripts/viewer-outliner';
 
 export type Studio = {
   el: HTMLElement;
@@ -74,13 +75,13 @@ export function createModelStudio(vi: boolean): Studio {
     if (!viewer) return;
     for (const p of parts) if (p.visible !== rule(p)) viewer.setPartVisible(p.index, rule(p));
     parts = viewer.parts();
-    paintParts(); paintUVList(); paintUV();
+    paintParts(); paintUVList(); paintUV(); outliner.render();
   }
   function pick(index: number | null) {
     picked = index;
     viewer?.highlightPart(index);
     uvSelect.value = index === null || ![...uvSelect.options].some((o) => o.value === String(index)) ? '' : String(index);
-    paintParts(); paintUV();
+    paintParts(); paintUV(); outliner.render(); outliner.scrollToSelected();
     partList.querySelector<HTMLElement>('.is-on')?.scrollIntoView({ block: 'nearest' });
   }
   function paintParts() {
@@ -90,7 +91,7 @@ export function createModelStudio(vi: boolean): Studio {
     for (const p of parts) {
       if (files.length > 1 && p.file !== file) { file = p.file; rows.push(el('small', { class: 'ed-studio__file', text: files[file]?.name ?? `File ${file + 1}` })); }
       rows.push(el('div', { class: `ed-studio__part${p.index === picked ? ' is-on' : ''}${p.visible ? '' : ' is-off'}`, 'data-part': p.index },
-        el('button', { type: 'button', class: 'ed-mini', 'data-part-eye': true, 'aria-pressed': String(p.visible), 'aria-label': `${p.visible ? t('Hide', 'Ẩn') : t('Show', 'Hiện')} ${p.name}`, text: p.visible ? '●' : '○', onclick: () => setVisible((q) => (q.index === p.index ? !p.visible : q.visible)) }),
+        Object.assign(el('button', { type: 'button', class: 'ed-mini', 'data-part-eye': true, 'aria-pressed': String(p.visible), 'aria-label': `${p.visible ? t('Hide', 'Ẩn') : t('Show', 'Hiện')} ${p.name}`, onclick: () => setVisible((q) => (q.index === p.index ? !p.visible : q.visible)) }), { innerHTML: p.visible ? ICONS.eye : ICONS.eyeOff }),
         el('button', { type: 'button', class: 'ed-studio__name', 'aria-pressed': String(p.index === picked), onclick: () => pick(p.index === picked ? null : p.index) },
           el('span', { text: p.name }), el('small', { text: `${p.materials.join(', ')} · ${p.tris.toLocaleString('en-US')} tris` })),
         el('button', { type: 'button', class: 'ed-mini', 'data-part-solo': true, text: t('Only', 'Chỉ'), title: t('Show only this part', 'Chỉ hiện phần này'), onclick: () => setVisible((q) => q.index === p.index) })));
@@ -136,13 +137,22 @@ export function createModelStudio(vi: boolean): Studio {
     el('section', {}, el('header', {}, el('b', { text: t('Parts (mesh)', 'Phần (mesh)') }), showAll), partList),
     el('section', {}, el('header', {}, el('b', { text: 'UV map' })), uvCanvas, uvSelect,
       el('label', { class: 'ed-check' }, uvBgBox, el('span', { text: t('Texture under the UV lines', 'Lót texture dưới đường UV') })), uvOpen));
+  // outliner + Weight Mode sit over the 3D view (beside the canvas host, so their clicks never pick a mesh)
+  const viewStage = el('div', { class: 'ed-studio__stage' }, host);
+  const outliner = createViewerOutliner(viewStage, {
+    t,
+    viewer: () => viewer,
+    onPart: (index) => pick(index === picked ? null : index),
+    selectedPart: () => picked,
+    onParts: () => { parts = viewer?.parts() ?? []; paintParts(); paintUVList(); paintUV(); },
+  });
   const root = el('div', { class: 'ed-studio' },
-    el('div', { class: 'ed-studio__view' }, host, bar, note, info), side);
+    el('div', { class: 'ed-studio__view' }, viewStage, bar, note, info), side);
 
   // bấm (không kéo) lên mô hình = chọn phần đó
   let down: { x: number; y: number } | null = null;
   host.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY }; });
-  host.addEventListener('pointerup', (e) => { if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 4) pick(viewer?.pickPart(e.clientX, e.clientY) ?? null); down = null; });
+  host.addEventListener('pointerup', (e) => { if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 4 && !outliner.blocksModelPick(e.clientX, e.clientY, e.pointerType === 'touch')) pick(viewer?.pickPart(e.clientX, e.clientY) ?? null); down = null; });
 
   function refresh(next: ModelStats) {
     if (!viewer) return;
@@ -163,8 +173,9 @@ export function createModelStudio(vi: boolean): Studio {
     if (key === loadedKey && next === mapsKey) return;
     try {
       let result: ModelStats | null = null;
+      const reloaded = key !== loadedKey;
       if (key !== loadedKey) {
-        closeUV?.(); picked = null; loadedKey = ''; mapsKey = '{}';
+        closeUV?.(); outliner.reset(); picked = null; loadedKey = ''; mapsKey = '{}';
         parts = []; uvAll = []; stats = null; info.textContent = ''; paintParts(); paintUVList(); paintUV();
         say(t('Loading the model…', 'Đang tải mô hình…'));
         [lib, uvLib] = await Promise.all([import('../scripts/model-viewer'), import('../scripts/uv-viewer')]);
@@ -187,7 +198,7 @@ export function createModelStudio(vi: boolean): Studio {
         mapsKey = next;
         if (picked !== null) viewer.highlightPart(picked);
       }
-      if (result) refresh(result);
+      if (result) { refresh(result); if (reloaded) outliner.load(); else outliner.render(); }
       const failed = viewer?.failedMaps ?? [];
       say(failed.length ? `${t('Could not load', 'Không tải được')}: ${failed.slice(0, 3).join(', ')}` : '');
     } catch (e) {
@@ -213,6 +224,6 @@ export function createModelStudio(vi: boolean): Studio {
       const hit = parts.find((p) => p.materials.includes(name) && p.visible);
       if (hit && !(picked !== null && parts[picked]?.materials.includes(name))) pick(hit.index);
     },
-    destroy() { gone = true; closeUV?.(); viewer?.dispose(); viewer = null; root.remove(); },
+    destroy() { gone = true; closeUV?.(); outliner.reset(); viewer?.dispose(); viewer = null; root.remove(); },
   };
 }

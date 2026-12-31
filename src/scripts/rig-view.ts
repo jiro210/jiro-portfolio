@@ -185,7 +185,7 @@ export class RigView {
     this.fill = this.lines = this.points = this.ring = this.links = null;
     this.refRoot?.removeFromParent(); this.refRoot = null;
     this.resetPose(); this.clearConstraints(); for (const { o } of this.handles.values()) o.removeFromParent(); this.handles.clear();
-    this.bones = []; this.rest.clear();
+    this.bones = []; this.rest.clear(); this.presetDone = false;
     this.v.controls.enabled = true; this.v.invalidate();
   }
 
@@ -373,6 +373,27 @@ export class RigView {
       o.getWorldPosition(wp); wp.project(this.v.camera); if (wp.z > 1) continue;
       const d = Math.hypot((wp.x * .5 + .5) * rect.width + rect.left - clientX, (-wp.y * .5 + .5) * rect.height + rect.top - clientY);
       if (d < bestD) { bestD = d; best = o; }
+    }
+    return best ?? this.boneBodyAt(clientX, clientY, rect, limit * .7);
+  }
+
+  /** The bone whose drawn shape (head → child, or the stub of a leaf) passes under this screen point. */
+  private boneBodyAt(clientX: number, clientY: number, rect: DOMRect, limit: number): THREE.Bone | null {
+    const a = new THREE.Vector3(), b = new THREE.Vector3();
+    const toScreen = (v: THREE.Vector3) => { v.project(this.v.camera); return { x: (v.x * .5 + .5) * rect.width + rect.left, y: (-v.y * .5 + .5) * rect.height + rect.top, z: v.z }; };
+    let best: THREE.Bone | null = null, bestD = limit;
+    for (const bone of this.bones) {
+      if (!this.visible(bone)) continue;
+      const tails = bone.children.filter((c): c is THREE.Bone => (c as THREE.Bone).isBone && this.visible(c as THREE.Bone)).map((c) => c.getWorldPosition(new THREE.Vector3()));
+      const parent = bone.parent as THREE.Bone | null;
+      if (!tails.length && parent?.isBone) { const head = bone.getWorldPosition(new THREE.Vector3()); tails.push(head.clone().sub(parent.getWorldPosition(b)).multiplyScalar(.5).add(head)); }
+      for (const tail of tails) {
+        const p = toScreen(bone.getWorldPosition(a)), q = toScreen(tail);
+        if (p.z > 1 || q.z > 1) continue;
+        const dx = q.x - p.x, dy = q.y - p.y, k = THREE.MathUtils.clamp(((clientX - p.x) * dx + (clientY - p.y) * dy) / (dx * dx + dy * dy || 1), 0, 1);
+        const d = Math.hypot(p.x + dx * k - clientX, p.y + dy * k - clientY);
+        if (d < bestD) { bestD = d; best = bone; }
+      }
     }
     return best;
   }

@@ -160,10 +160,8 @@ html.vm-open.has-cursor .vm-uv-open{cursor:zoom-in}
   .vm-pop{right:10px;left:10px;bottom:30px;max-height:40%}
   .vm-body:has(.vm-pop:not([hidden])){grid-template-rows:minmax(340px,78%) minmax(0,1fr)}
 }
-.vm-rig .vm-note{display:none}
 .vm-pop>h4{flex:0 0 100%}
 .vm-pop>.vm-chips{flex:1 1 auto}
-.vm-rig>label{flex:0 1 220px}
 .vm-pop{padding:8px 12px}
 .vm-bg__row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .vm-bg input[type=color]{width:42px;height:32px;padding:0;border:1px solid var(--line);border-radius:8px;background:none;cursor:pointer}
@@ -186,17 +184,7 @@ html.vm-open.has-cursor .vm-uv-open{cursor:zoom-in}
 .vm-conlist li span{flex:1;min-width:0;overflow-wrap:anywhere}
 .vm-pop input[type=number]{min-height:34px;border:1px solid var(--line);border-radius:8px;color:#fff;background:#15141a;font-size:13px;padding:0 8px}
 
-/* ── bone panel: slides out from the left like Blender's outliner; collections fold; tool buttons are icons ── */
-.vm-bones { position: absolute; z-index: 4; left: 0; top: 0; bottom: 0; width: min(270px, 74%); display: flex; flex-direction: column; gap: 6px; padding: 10px 8px 10px 10px; color: #e8e4ee; background: rgb(10 10 14 / 90%); border-right: 1px solid var(--line); backdrop-filter: blur(12px); transform: translateX(-102%); transition: transform .35s cubic-bezier(.2, .8, .2, 1); visibility: hidden; }
-.vm-bones.is-open { transform: none; visibility: visible; }
-.vm-bones:not(.is-open) { transition: transform .35s cubic-bezier(.2, .8, .2, 1), visibility 0s .35s; }
-.vm-bones header { display: flex; align-items: center; gap: 8px; }
-.vm-bones header b { font-size: 12px; letter-spacing: .14em; text-transform: uppercase; }
-.vm-bones header input { flex: 1; min-width: 0; min-height: 32px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; color: #fff; background: #15141a; font-size: 13px; }
-.vm-bones h5 { margin: 4px 0 2px; font-size: 12px; letter-spacing: .14em; color: #ffb36b; }
-.vm-bones section { padding-bottom: 6px; border-bottom: 1px solid var(--line); }
 .vm-tree { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; }
-.vm-bones > .vm-tree { flex: 1; min-height: 0; overflow: auto; align-content: start; }
 .vm-tree li { display: flex; align-items: center; padding-left: calc(var(--d, 0) * 13px); border-radius: 6px; }
 .vm-tree li:hover { background: rgb(255 255 255 / 6%); }
 .vm-tree li[aria-selected="true"] { background: rgb(127 231 255 / 20%); box-shadow: inset 2px 0 0 #7fe7ff; }
@@ -204,10 +192,6 @@ html.vm-open.has-cursor .vm-uv-open{cursor:zoom-in}
 .vm-caret { width: 22px; height: 28px; flex: none; border: 0; color: #a9a3b1; background: none; font-size: 12px; cursor: pointer; }
 .vm-caret:disabled { cursor: default; opacity: 0; }
 .vm-bname { flex: 1; min-width: 0; min-height: 28px; padding: 0 6px 0 2px; border: 0; color: #e8e4ee; background: none; font-size: 13px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
-.vm-bones-tab { position: absolute; z-index: 5; left: 10px; top: 14px; width: 38px; height: 38px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 10px; color: #e8e4ee; background: rgb(10 10 14 / 82%); cursor: pointer; transition: left .35s cubic-bezier(.2, .8, .2, 1); }
-.vm-bones-tab[hidden] { display: none; }
-.vm-bones-tab svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.vm-bones-tab.is-open { left: calc(min(270px, 74%) + 8px); color: #04141a; background: #7fe7ff; border-color: #7fe7ff; }
 .vm-fold { flex: 1 1 100%; border: 1px solid var(--line); border-radius: 10px; padding: 0 10px; }
 .vm-fold > summary { min-height: 34px; display: flex; align-items: center; gap: 6px; font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: #cfc9d6; cursor: pointer; list-style: none; }
 .vm-fold > summary::-webkit-details-marker { display: none; }
@@ -219,17 +203,14 @@ html.vm-open.has-cursor .vm-uv-open{cursor:zoom-in}
 .vm-ico svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .vm-ico:hover { border-color: var(--accent, #7fe7ff); color: #fff; }
 .vm-ico[aria-pressed="true"] { color: #04141a; background: #7fe7ff; border-color: #7fe7ff; }
-@media (max-width: 900px) { .vm-bones { width: min(250px, 72%); bottom: 34px; } .vm-bones-tab.is-open { left: calc(min(250px, 72%) + 8px); } }
-html[data-cosmic-motion="off"] { .vm-bones, .vm-bones-tab { transition: none; } }
 /* ── smoothness: while the viewer is open nothing behind it should be painted or blurred ── */
 html.vm-open .site-header, html.vm-open .scene-rail, html.vm-open .page-dots, html.vm-open .chat__bubbles,
 html.vm-open .character-stage, html.vm-open canvas:not(.vm-modal *, .uvv *) { visibility: hidden; }   /* the full-screen UV window sits outside the dialog */
 html.vm-open .vm-backdrop { backdrop-filter: none; background: rgb(5 5 8 / 94%); }
-html.vm-open .vm-shade, html.vm-open .vm-channel, html.vm-open .vm-tools button, html.vm-open .vm-pop, html.vm-open .vm-bones, html.vm-open .vm-bones-tab { backdrop-filter: none; }
+html.vm-open .vm-shade, html.vm-open .vm-channel, html.vm-open .vm-tools button, html.vm-open .vm-pop, html.vm-open .vm-bones { backdrop-filter: none; }
 html[data-quality="hd"] .vm-panel, html[data-quality="hd"] .vm-panel * { animation: none !important; transition-duration: 0s !important; }
 
 /* ── outliner rows (Armature → collection folders → bones) ── */
-.vm-bones > .vm-tree { position: relative; overscroll-behavior: contain; }
 .vm-stage, .vm-panel { overflow: clip; }
 .vm-row { gap: 2px; }
 .vm-row--arm .vm-bname, .vm-row--col .vm-bname { font-weight: 600; }
@@ -246,7 +227,6 @@ html[data-quality="hd"] .vm-panel, html[data-quality="hd"] .vm-panel * { animati
 .vm-row--col .vm-badge { margin-left: auto; }
 .vm-row--col.is-dim .vm-bname, .vm-row.is-dim .vm-rico { opacity: .5; }
 
-/* Non-deform bones toggle (header of the bone list) */
 .vm-nondef { width: 32px; height: 32px; flex: none; }
 .vm-nondef[hidden] { display: none; }
 .vm-nondef[aria-pressed="true"] { color: #08121a; background: var(--ux-accent, #7de8ff); }
@@ -294,27 +274,10 @@ html[data-quality="hd"] .vm-panel, html[data-quality="hd"] .vm-panel * { animati
 .vm-channel { top: 70px; left: auto; right: 64px; }
 .vm-rt { top: 122px; }
 
-/* ── outliner: drops open under its button while the pointer is on it ── */
-.vm-bones { top: 58px; left: 10px; bottom: auto; width: min(290px, calc(100% - 76px)); max-height: calc(100% - 100px); border: 1px solid var(--line); border-radius: 12px; transform-origin: top left; transform: translateY(-8px) scaleY(.6); opacity: 0; transition: transform .28s cubic-bezier(.2, .8, .2, 1), opacity .2s, visibility 0s .28s; }
-.vm-bones:not(.is-open) { transition: transform .28s cubic-bezier(.2, .8, .2, 1), opacity .2s, visibility 0s .28s; }
-.vm-bones.is-open { transform: none; opacity: 1; visibility: visible; transition: transform .28s cubic-bezier(.2, .8, .2, 1), opacity .2s; }
-.vm-bones > .vm-tree { flex: 0 1 auto; }
-.vm-bones-tab, .vm-bones-tab.is-open { left: 10px; top: 14px; transition: background .2s; }
 .vm-tree li { background-image: repeating-linear-gradient(90deg, transparent 0 10px, rgb(255 255 255 / 14%) 10px 11px, transparent 11px 13px); background-repeat: no-repeat; background-size: calc(var(--d, 0) * 13px) 100%; }
 .vm-row--mesh .vm-rico { color: #ffb36b; }
 .vm-row.is-set .vm-bname { color: #ffd9a8; }
-html[data-cosmic-motion="off"] { .vm-bones, .vm-bones.is-open { transition: none; } }
 
-/* ── weight legend ── */
-.vm-weight { position: absolute; z-index: 3; left: 50%; top: 12px; display: grid; grid-template-columns: 1fr auto auto; gap: 3px 10px; align-items: center; width: min(300px, calc(100% - 24px)); padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; color: #e8e4ee; background: rgb(10 10 14 / 88%); font-size: 12px; transform: translateX(-50%); }
-.vm-weight[hidden] { display: none; }
-.vm-weight b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
-.vm-weight small { color: #a9a3b1; font-size: 12px; }
-.vm-weight button { width: 26px; height: 26px; border: 1px solid var(--line); border-radius: 8px; color: #e8e4ee; background: none; cursor: pointer; }
-.vm-weight__ramp { grid-column: 1 / -1; height: 8px; border-radius: 4px; background: linear-gradient(90deg, #00f, #0ff, #0f0, #ff0, #f00); }
-.vm-weight__ends { grid-column: 1 / -1; display: flex; justify-content: space-between; }
-.vm-weight__ends i { color: #a9a3b1; font-style: normal; }
-@media (max-width: 1100px) { .vm-weight { top: auto; bottom: 34px; } .vm-stage:has(.vm-pop:not([hidden])) .vm-weight { bottom: auto; top: 62px; left: 10px; width: min(260px, calc(100% - 84px)); transform: none; } .vm-stage:has(.vm-weight:not([hidden])) .vm-controls-hint { display: none; } }
 
 /* ── texture set dropdown ── */
 .vm-dd { margin-bottom: 8px; }
@@ -337,8 +300,55 @@ html[data-cosmic-motion="off"] { .vm-bones, .vm-bones.is-open { transition: none
 @media (max-width: 900px) {
   .vm-shade { top: 10px; right: 8px; }
   .vm-modes button { width: 32px; height: 32px; }
-  .vm-bones { max-height: calc(100% - 72px); }
   .vm-tools { top: 70px; right: 8px; grid-template-columns: repeat(2, 36px); gap: 5px; }
   .vm-tools button { width: 36px; height: 36px; font-size: 15px; }
   .vm-channel { top: 64px; right: 92px; }
 }
+
+/* ── outliner + Weight Mode (public viewer and admin Models tab) ── */
+.vm-olbar { position: absolute; z-index: 5; left: 10px; top: 12px; display: flex; gap: 8px; }
+.vm-olbar[hidden] { display: none; }
+.vm-bones-tab, .vm-weight-mode { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 38px; height: 38px; padding: 0; border: 1px solid var(--line); border-radius: 10px; color: #e8e4ee; background: rgb(10 10 14 / 82%); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; transition: background .2s, color .2s, box-shadow .2s; }
+.vm-weight-mode { padding: 0 10px; }
+.vm-weight-mode[hidden] { display: none; }
+.vm-bones-tab svg, .vm-weight-mode svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.vm-bones-tab.is-open { color: #04141a; background: #7fe7ff; border-color: #7fe7ff; }
+.vm-weight-mode[aria-pressed="true"] { color: #1c1002; background: #ffb36b; border-color: #ffb36b; box-shadow: 0 0 0 3px rgb(255 179 107 / 30%), 0 0 18px #ffb36b; animation: vm-glow 1.6s ease-in-out infinite; }
+@keyframes vm-glow { 50% { box-shadow: 0 0 0 5px rgb(255 179 107 / 16%), 0 0 26px #ffb36b; } }
+/* an orange frame around the whole view while Weight Mode is on */
+.is-weight-mode::after { content: ''; position: absolute; inset: 0; z-index: 2; border: 2px solid #ffb36b; border-radius: inherit; box-shadow: inset 0 0 28px rgb(255 179 107 / 28%); pointer-events: none; }
+
+/* the list slides out to the right and stays until the button is pressed again */
+.vm-bones { position: absolute; z-index: 4; left: 10px; top: 58px; display: flex; flex-direction: column; gap: 6px; width: min(290px, calc(100% - 76px)); max-height: calc(100% - 104px); padding: 10px 8px; border: 1px solid var(--line); border-radius: 12px; color: #e8e4ee; background: rgb(10 10 14 / 92%); transform-origin: left center; transform: translateX(-24px) scaleX(.6); opacity: 0; visibility: hidden; transition: transform .28s cubic-bezier(.2, .8, .2, 1), opacity .2s, visibility 0s .28s; }
+.vm-bones.is-open { transform: none; opacity: 1; visibility: visible; transition: transform .28s cubic-bezier(.2, .8, .2, 1), opacity .2s; }
+.vm-bones header { display: flex; align-items: center; gap: 8px; }
+.vm-bones header b { font-size: 12px; letter-spacing: .14em; text-transform: uppercase; }
+.vm-bones header input { flex: 1; min-width: 0; min-height: 32px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; color: #fff; background: #15141a; font-size: 13px; }
+.vm-bones > .vm-tree { position: relative; flex: 0 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; align-content: start; }
+.vm-rig { display: grid; gap: 6px; padding-top: 8px; border-top: 1px solid var(--line); }
+.vm-rig[hidden] { display: none; }
+.vm-rig .vm-chips { display: flex; gap: 6px; }
+.vm-rig .vm-note { margin: 0; font-size: 12px; line-height: 1.45; color: #a9a3b1; }
+/* eyes form one column at the left edge; the tree indents to the right of it */
+.vm-tree li.vm-row { padding-left: 0; background-position: 28px 0; }
+.vm-row .vm-eye { margin-right: calc(var(--d, 0) * 13px); }
+
+.vm-weight { position: absolute; z-index: 3; left: 50%; bottom: 34px; display: grid; grid-template-columns: 1fr auto auto; gap: 3px 10px; align-items: center; width: min(300px, calc(100% - 24px)); padding: 8px 10px; border: 1px solid #ffb36b; border-radius: 12px; color: #e8e4ee; background: rgb(10 10 14 / 92%); font-size: 12px; transform: translateX(-50%); }
+.vm-weight[hidden] { display: none; }
+.vm-weight b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.vm-weight small { color: #a9a3b1; font-size: 12px; }
+.vm-weight button { width: 26px; height: 26px; border: 1px solid var(--line); border-radius: 8px; color: #e8e4ee; background: none; cursor: pointer; }
+.vm-weight__ramp { grid-column: 1 / -1; height: 8px; border-radius: 4px; background: linear-gradient(90deg, #00f, #0ff, #0f0, #ff0, #f00); }
+.vm-weight__ends { grid-column: 1 / -1; display: flex; justify-content: space-between; }
+.vm-weight__ends i { color: #a9a3b1; font-style: normal; }
+/* the list makes room for the weight card and the Render panel instead of running under them */
+:has(> .vm-weight:not([hidden])) > .vm-bones { max-height: calc(100% - 196px); }
+:has(> .vm-weight:not([hidden])) > .vm-controls-hint { display: none; }
+.vm-stage:has(> .vm-fx:not([hidden])) > .vm-bones { max-height: calc(64% - 110px); }
+.vm-stage:has(> .vm-fx:not([hidden])) > .vm-weight { bottom: auto; top: 58px; left: auto; right: 64px; transform: none; }
+@media (max-width: 900px) {
+  .vm-weight-mode { padding: 0; }
+  .vm-weight-mode span { display: none; }
+  .vm-bones { width: min(250px, calc(100% - 100px)); }
+}
+html[data-cosmic-motion="off"] { .vm-bones, .vm-bones.is-open, .vm-weight-mode[aria-pressed="true"] { transition: none; animation: none; } }

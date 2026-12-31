@@ -102,6 +102,24 @@ for(const mode of['uv','wire','clay','normals','texture','shaded'])await p.click
 ok(await p.locator('.ed-studio__channel').isHidden(),'đổi chế độ xem được');
 await p.locator('.ed-studio__side .ed-btn').click();ok(await p.locator('.uvv').isVisible(),'mở được UV toàn màn hình');await shot('models-uv');
 await p.click('.uvv [data-z="x"]');ok(await p.locator('.uvv').count()===0,'đóng được UV toàn màn hình');
+/* outliner + Weight Mode trong admin (trang /models bên dưới có bản riêng đang ẩn, nên tìm trong .ed-studio) */
+const ed=sel=>p.locator('.ed-studio '+sel);
+await ed('[data-vm-bones-tab]').click();await p.waitForTimeout(500);
+ok(await ed('[data-vm-tree] li[data-part]').count()===2,'admin có outliner liệt kê mesh');
+await ed('[data-vm-tree] li[data-part="0"] .vm-eye').click();ok(await p.locator('.ed-studio__part.is-off').count()===1,'ẩn ở outliner thì bảng phần cập nhật');
+await ed('[data-vm-tree] li[data-part="0"] .vm-eye').click();await shot('models-outliner');await ed('[data-vm-bones-tab]').click();
+ok(await ed('[data-vm-weight-mode]').isHidden(),'model không rig thì không có nút Weight Mode');
+/* model có xương */
+{const two=fs.readFileSync(GLB);execFileSync('node',[path.join(__dirname,'make-fixture.mjs'),GLB,'rigged']);
+db.models={items:[{...MODEL,url:MODEL.url.replace('two','rig'),bones:4}]};
+await goto('music');await p.reload();await p.waitForSelector('.ed-side',{timeout:60000});await goto('models');await p.waitForSelector('.ed-studio__part',{timeout:90000});
+await ed('[data-vm-weight-mode]').click();await ed('.vm-weight').waitFor();
+await ed('[data-vm-bones-tab]').click();await ed('[data-vm-tree] li[data-bone="Hips"] .vm-bname').click();await p.waitForTimeout(600);
+ok((await ed('[data-vm-weight-name]').textContent())==='Hips','admin: bật Weight Mode rồi chọn bone thì hiện weight');
+ok(await ed('[data-vm-rig]').isVisible(),'admin: mở outliner thì có bộ xương');await shot('models-weight');
+await p.setViewportSize({width:390,height:760});await p.waitForTimeout(800);await shot('models-weight-phone');await p.setViewportSize({width:1280,height:780});
+fs.writeFileSync(GLB,two);db.models={items:[MODEL]};
+await goto('music');await p.reload();await p.waitForSelector('.ed-side',{timeout:60000});await goto('models');await p.waitForSelector('.ed-studio__part',{timeout:90000});}
 await shot('tab-models');
 await goto('gallery');ok(await p.locator('.ed-studio').count()===0&&await p.locator('.ed-stage').isHidden(),'rời tab Models thì khung 3D đóng');
 
