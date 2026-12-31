@@ -67,7 +67,7 @@ export async function mountHero3D() {
   let on = saved ? saved === '1' : !small;
 
   type Step = { to?: number; speed?: number; wait?: number; pose?: 'lean' | 'clip' };
-  let loaded = false, loading = false, full = !on, x = 0.7, age = 0, scrollAt = 0, queue: Step[] = [];
+  let loaded = false, loading = false, full = !on, x = 0.7, age = 0, queue: Step[] = [];
   let react = (_cx: number, _cy: number) => {};
   const rand = (a: number, b: number) => a + Math.random() * (b - a);
   const nearOff = () => (x < 0.5 ? -0.2 : 1.2);
@@ -77,14 +77,14 @@ export async function mountHero3D() {
   const leave = () => { const off = nearOff(); return [go(off), stay(2, 6), go(spotX()), stay(3, 7)]; };
   /** What she feels like doing next. */
   const plan = (): Step[] => {
-    const r = Math.random(), off = nearOff(), edge = off < 0 ? 0.04 : 0.96;
-    if (small) return [stay(5, 12), go(spotX(), 0.5)];
-    if (r < 0.28) return [go(spotX()), stay(3, 8)];
-    if (r < 0.42) return [go(rand(0.55, 0.7)), stay(0.5, 2), go(rand(0.8, 0.94)), stay(0.5, 1.5), go(rand(0.6, 0.75)), stay(2, 4)];
-    if (r < 0.56) return leave();
-    if (r < 0.72) return [go(off), stay(1.5, 4), go(edge, 0.4), stay(1.5, 3), go(off, 0.9), stay(1, 3), go(spotX()), stay(2, 5)];
-    if (r < 0.86) return [go(off < 0 ? 0.07 : 0.93), stay(6, 11, 'lean')];
-    return [stay(5, 10, 'clip')];
+    const r = Math.random();
+    if (small) return [stay(6, 14), go(spotX(), 0.45)];
+    if (r < 0.34) return [go(spotX()), stay(4, 9)];
+    if (r < 0.52) return [go(rand(0.55, 0.68), rand(0.5, 0.8)), stay(1, 2.5), go(rand(0.78, 0.92), rand(0.45, 0.9)), stay(2, 5)];
+    if (r < 0.62) return [go(Math.min(0.92, Math.max(0.08, x + rand(-0.12, 0.12))), 0.4), stay(3, 7)];
+    if (r < 0.72) return [go(x < 0.5 ? 0.07 : 0.93), stay(6, 11, 'lean')];
+    if (r < 0.95) return [stay(6, 12, 'clip')];
+    return leave(); // rarely: steps out of view for a moment
   };
 
   const load = async () => {
@@ -124,23 +124,39 @@ export async function mountHero3D() {
     let head: THREE.Object3D | undefined, lookX = 0, lookY = 0, mx = 0, my = 0;
     model.traverse((o) => { if (!head && (o as THREE.Bone).isBone && /head/i.test(o.name) && !/top|end/i.test(o.name)) head = o; });
     const base = new THREE.Quaternion(), set = new THREE.Quaternion(), off = new THREE.Quaternion(), eu = new THREE.Euler();
-    let kind = '', t = 0, dur = 0, v = 0, yaw = 0, headSet = false, pick: THREE.AnimationClip | undefined, last = performance.now();
+    let kind = '', t = 0, dur = 0, v = 0, yaw = 0, m = 0, ow = 0, nextAct = 4, greeted = -99, seen = 0;
+    let pick: THREE.AnimationClip | undefined, over: THREE.AnimationAction | undefined, last = performance.now();
+    const loop = (c?: THREE.AnimationClip) => { if (!c) return; const a = mixer.clipAction(c); a.play(); return a; };
+    const idleA = loop(idle), walkA = walk === idle ? undefined : loop(walk);
+    const bone = (re: RegExp) => { let f: THREE.Object3D | undefined; model.traverse((o) => { if (!f && (o as THREE.Bone).isBone && re.test(o.name) && !/top|end/i.test(o.name)) f = o; }); return f; };
+    const spine = bone(/spine/i), neck = bone(/neck/i);
+    /** Adds a rotation on top of the clip without piling up when the mixer skips an unchanged bone. */
+    const memo = new Map<THREE.Object3D, { base: THREE.Quaternion; set: THREE.Quaternion }>();
+    const add = (o: THREE.Object3D | undefined, rx: number, ry: number, rz = 0) => {
+      if (!o) return;
+      let q = memo.get(o);
+      if (!q) memo.set(o, (q = { base: o.quaternion.clone(), set: new THREE.Quaternion(9, 9, 9, 9) }));
+      if (o.quaternion.equals(q.set)) o.quaternion.copy(q.base); else q.base.copy(o.quaternion);
+      o.quaternion.multiply(off.setFromEuler(eu.set(rx, ry, rz))); q.set.copy(o.quaternion);
+    };
+    const start = (name: string, d: number) => { kind = name; t = 0; dur = d; pick = undefined; };
     /** Screen-space hit box around her: forgiving, and independent of the skinned mesh bounds. */
     const hitAt = (cx: number, cy: number) => {
       const tall = innerHeight * (full ? SIZE : 1);
       return Math.abs(cx - x * innerWidth) < tall * 0.17 && (!full || (cy > innerHeight * (FLOOR - SIZE) && cy < innerHeight * FLOOR));
     };
     react = (cx, cy) => {
-      if (kind || !hitAt(cx, cy)) return;
-      const moves = ['hop', 'spin', 'nod', 'back'];
+      if ((kind && t < dur * 0.7) || !hitAt(cx, cy)) return;
+      const moves = [['hop', 1.1], ['spin', 1.6], ['nod', 1.3], ['back', 1.4], ['bow', 1.8], ['tilt', 1.8]] as const;
+      const [name, d] = moves[Math.floor(Math.random() * moves.length)];
+      start(name, d);
       pick = taps[Math.floor(Math.random() * taps.length)];
-      kind = pick ? 'clip' : moves[Math.floor(Math.random() * moves.length)];
-      t = 0; dur = pick ? pick.duration : 1.4;
+      if (pick) { kind = 'clip'; dur = pick.duration; }
     };
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) start('bow', 1.8); });
     renderer.setAnimationLoop((now) => {
       const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now;
-      const home = SCENES.includes(scene3());
-      const shown = home && (on || queue.length > 0);
+      const shown = SCENES.includes(scene3()) && (on || queue.length > 0);
       canvas.style.opacity = shown ? '1' : '0';
       if (!shown || document.hidden) return;
       const w = innerWidth, h = innerHeight;
@@ -151,43 +167,65 @@ export async function mountHero3D() {
       const span = full ? HERO3D.height / SIZE : bust.y1 - bust.y0;
       const cy = full ? span * (FLOOR - 0.5) : (bust.y0 + bust.y1) / 2;
       camera.position.set(0, cy, span / 2 / Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)); camera.lookAt(0, cy, 0);
-      const width = span * camera.aspect, still = isCosmicMotionReduced();
+      const width = span * camera.aspect, still = isCosmicMotionReduced(), sec = now / 1000;
       age += dt;
-      // scrolling is only noticed a few seconds later, and not every time
-      if (scrollAt && now > scrollAt && full && on) { scrollAt = 0; if (!still && Math.random() < 0.6) queue = leave(); }
       if (!full && on && age > BUST_SECONDS && !queue.length) queue = [go(1.4, 0.8)];
       if (full && on && !queue.length) queue = still ? [stay(60, 60)] : plan();
 
+      // the viewer: pointer close to her makes her stop, turn and say hello
+      const near = full && x > 0 && x < 1 && Math.abs((mx + 1) / 2 - x) < 0.13 && sec - seen < 3;
+      if (near && !kind && sec - greeted > 14) { greeted = sec; start(Math.random() < 0.5 ? 'bow' : 'tilt', 1.8); }
+
       const step = queue[0];
-      let face = 0, moving = false;
-      if (kind) { if ((t += dt) >= dur) kind = ''; }
-      else if (step?.to !== undefined) {
+      let face = 0, want = 0;
+      if (kind && (t += dt) >= dur) { kind = ''; nextAct = rand(2, 6); }
+      if (step?.to !== undefined) {
         const gap = step.to - x, dist = Math.abs(gap) * width;
-        // eases into and out of each walk
-        v += (Math.min(step.speed!, 0.25 + dist * 1.6) - v) * Math.min(1, dt * 3);
-        if (still || dist <= v * dt) {
+        if (dist < 0.02 || still) {
           x = step.to; v = 0; queue.shift();
           if (!full) { full = true; x = Math.random() < 0.7 ? 1.2 : -0.2; queue = [go(spotX()), stay(3, 6)]; }
-        } else { x += Math.sign(gap) * (v * dt) / width; face = Math.sign(gap) * Math.PI / 2; moving = true; }
-      } else if (step) { if ((step.wait! -= dt) <= 0) queue.shift(); }
-
-      const rest = step?.pose === 'clip' && extras.length ? extras[Math.floor(step.wait!) % extras.length] : idle;
-      play(kind === 'clip' ? pick : moving ? walk ?? idle : !full && notice && age < notice.duration ? notice : rest);
-      if (current && walk) current.timeScale = moving ? Math.max(0.6, v / 1.1) : 1;
-      const p = kind ? t / dur : 0, arc = Math.sin(p * Math.PI);
-      yaw += (face + HERO3D.faceOffset - yaw) * Math.min(1, dt * 5);
-      body.rotation.y = yaw + (kind === 'spin' ? p * Math.PI * 2 : 0);
-      body.rotation.z += ((!moving && step?.pose === 'lean' ? (x < 0.5 ? 0.09 : -0.09) : 0) - body.rotation.z) * Math.min(1, dt * 3);
-      body.position.set((x - 0.5) * width, kind === 'hop' ? arc * 0.18 : 0, kind === 'back' ? -arc * 0.6 : 0);
-      mixer.update(dt);
-      if (head && !moving) {
-        const L = HERO3D.lookAt, f = 1 - Math.exp(-L.speed * dt);
-        lookX += (mx * L.yaw - lookX) * f; lookY += (my * L.pitch - lookY) * f;
-        if (headSet && head.quaternion.equals(set)) head.quaternion.copy(base); else base.copy(head.quaternion);
-        head.quaternion.multiply(off.setFromEuler(eu.set(lookY + (kind === 'nod' ? Math.sin(p * Math.PI * 4) * 0.35 : 0), lookX, 0))); set.copy(head.quaternion); headSet = true;
+        } else if (!kind && !near) {
+          face = Math.sign(gap) * Math.PI / 2;
+          // turns first, then speeds up; slows down ahead of the stop; pace drifts a little
+          const turned = Math.max(0, 1 - Math.abs(face + HERO3D.faceOffset - yaw) / 1.2);
+          want = Math.min(step.speed! * (1 + 0.12 * Math.sin(sec * 0.9)), Math.sqrt(1.2 * dist)) * turned;
+        }
+      } else if (step) {
+        if ((step.wait! -= dt) <= 0) queue.shift();
+        if (!kind && full && !still && (nextAct -= dt) <= 0) {
+          const acts = [['look', 4], ['tilt', 2.2], ['think', 3.5], ['stretch', 3], ['sway', 4], ['glance', 3]] as const;
+          const [name, d] = acts[Math.floor(Math.random() * acts.length)];
+          start(name, d);
+        }
       }
+      v += Math.max(-1.6 * dt, Math.min(0.9 * dt, want - v));
+      if (v > 0.001 && step?.to !== undefined) x += Math.sign(step.to - x) * Math.min(v * dt / width, Math.abs(step.to - x));
+
+      // idle, walk and special clips are blended by weight, never cut
+      const special = kind === 'clip' ? pick : !full && notice && age < notice.duration ? notice : step?.pose === 'clip' && extras.length ? extras[Math.floor(age / 12) % extras.length] : undefined;
+      if (special && over?.getClip() !== special) { over?.stop(); over = loop(special); }
+      const k5 = Math.min(1, dt * 5);
+      m += (Math.min(1, v / 0.45) - m) * Math.min(1, dt * 8);
+      ow += ((special ? 1 : 0) - ow) * k5;
+      walkA?.setEffectiveWeight(m); over?.setEffectiveWeight((1 - m) * ow); idleA?.setEffectiveWeight((1 - m) * (1 - (over ? ow : 0)));
+      if (walkA) walkA.timeScale = Math.max(0.55, v / 1.1);
+
+      const p = kind ? t / dur : 0, arc = Math.sin(p * Math.PI), e = arc * arc;
+      yaw += (face + HERO3D.faceOffset + (kind === 'glance' ? e * 0.7 : 0) - yaw) * k5;
+      body.rotation.y = yaw + (kind === 'spin' ? (p * p * (3 - 2 * p)) * Math.PI * 2 : 0);
+      body.rotation.z += ((!want && step?.pose === 'lean' ? (x < 0.5 ? 0.09 : -0.09) : 0) - body.rotation.z) * Math.min(1, dt * 2);
+      body.position.set((x - 0.5) * width + (kind === 'sway' ? Math.sin(p * Math.PI * 2) * 0.05 : 0), kind === 'hop' ? e * 0.18 : 0, kind === 'back' ? -e * 0.6 : 0);
+      mixer.update(dt);
+      // watches the pointer now and then, or whenever it is close
+      const L = HERO3D.lookAt, f = 1 - Math.exp(-L.speed * dt), watch = !want && (near || sec % 9 < 3.5);
+      lookX += ((watch ? mx * L.yaw : 0) - lookX) * f; lookY += ((watch ? my * L.pitch : 0) - lookY) * f;
+      add(spine, (kind === 'bow' ? e * 0.35 : 0) - (kind === 'stretch' ? e * 0.22 : 0), lookX * 0.2 + (kind === 'look' ? Math.sin(p * Math.PI * 2) * 0.2 : 0), kind === 'sway' ? Math.sin(p * Math.PI * 2) * 0.06 : 0);
+      add(neck, kind === 'think' ? e * 0.18 : 0, lookX * 0.3);
+      add(head, lookY + (kind === 'nod' ? Math.sin(p * Math.PI * 4) * arc * 0.3 : 0) + (kind === 'think' ? e * 0.22 : 0) - (kind === 'stretch' ? e * 0.25 : 0),
+        lookX * 0.5 + (kind === 'look' ? Math.sin(p * Math.PI * 2) * 0.6 : 0), kind === 'tilt' ? e * 0.25 : 0);
       renderer.render(scene, camera);
     });
+    addEventListener('pointermove', () => { seen = performance.now() / 1000; });
     addEventListener('pointermove', (e) => { mx = (e.clientX / innerWidth) * 2 - 1; my = (e.clientY / innerHeight) * 2 - 1; root.classList.toggle('hero3d-hover', on && hitAt(e.clientX, e.clientY)); });
     loaded = true;
     if (!full && scrollY > 40) full = true;
@@ -206,7 +244,6 @@ export async function mountHero3D() {
     try { localStorage.setItem(KEY, on ? '1' : '0'); } catch { /* private mode */ }
     apply();
   });
-  addEventListener('scroll', () => { if (!scrollAt) scrollAt = performance.now() + rand(2500, 7000); }, { passive: true });
   addEventListener('pointerdown', (e) => {
     if (on && e.button === 0 && !(e.target as Element).closest('a, button, input, textarea, select, summary, [role="button"], dialog, .wc__stage')) react(e.clientX, e.clientY);
   });
