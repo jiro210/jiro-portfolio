@@ -159,6 +159,7 @@ export async function mountHero3D(): Promise<boolean> {
   const frame = (now: number) => {
     raf = requestAnimationFrame(frame);
     const dt = Math.min(0.05, (now - t0) / 1000); t0 = now;
+    if (document.documentElement.classList.contains('ed-stage-open')) return;   // hidden under the editor's 3D stage
     const inHero = document.documentElement.dataset.scene === 'hero';
     shown += ((inHero ? 1 : 0) - shown) * Math.min(1, dt * 7);
     canvas.style.opacity = shown < 0.01 ? '0' : shown.toFixed(3);

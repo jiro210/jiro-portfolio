@@ -133,9 +133,11 @@ export class ModelViewer {
   onRayTrace: ((samples: number | null, total: number, error?: string) => void) | null = null;
 
   private shadowsOk = true;
+  private maxTexture = 4096;
   /** `opts` comes from the page's HD / Full quality: HD = fewer pixels, no antialias, no shadows (the editor passes nothing and gets the full viewer). */
-  constructor(private host: HTMLElement, opts: { dpr?: number; antialias?: boolean; shadows?: boolean } = {}) {
-    const lite = opts.dpr !== undefined;
+  constructor(private host: HTMLElement, opts: { dpr?: number; antialias?: boolean; shadows?: boolean; lite?: boolean; maxTexture?: number } = {}) {
+    const lite = opts.lite ?? opts.dpr !== undefined;
+    this.maxTexture = opts.maxTexture ?? 4096;
     this.shadowsOk = opts.shadows ?? true;
     this.renderer = new THREE.WebGLRenderer({ antialias: opts.antialias ?? true, alpha: true, preserveDrawingBuffer: !lite, powerPreference: lite ? 'default' : 'high-performance' });
     this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, opts.dpr ?? 2));
@@ -387,10 +389,12 @@ export class ModelViewer {
 
   async applyMaps(maps: Record<string, MatMaps>): Promise<ModelStats> {
     this.failedMaps = [];
-    const limit = Math.min(this.renderer.capabilities.maxTextureSize, matchMedia('(max-width: 900px)').matches ? 2048 : 4096);
+    const limit = Math.min(this.renderer.capabilities.maxTextureSize, matchMedia('(max-width: 900px)').matches ? 2048 : this.maxTexture);
     // kept between calls, so the editor's live preview only downloads the picture that actually changed
     const fetchTex = (url: string) => { let p = this.texCache.get(url); if (!p) { p = loadTexture(url, limit); this.texCache.set(url, p); p.catch(() => this.texCache.delete(url)); } return p; };
     const built = new Map<string, THREE.Material>();
+    /** a local preview file and its uploaded link are the same picture, so both give the same key */
+    const keyOf = (spec: MatMaps) => JSON.stringify(spec, (_k, v) => (typeof v === 'string' ? this.aliases.get(v) ?? v : v));
     const before = new Set<THREE.Material>(this.meshes.flatMap((m) => ([] as THREE.Material[]).concat(m.userData.orig)));
     for (const mesh of this.meshes) {
       // always start from the material that came in the file: removing a slot must really remove it
@@ -398,9 +402,19 @@ export class ModelViewer {
       const out: THREE.Material[] = [];
       for (const mat of list) {
         const spec = maps[mat.name];
-        if (!spec || !Object.keys(spec).length) { out.push(mat); continue; }
+        if (!spec || !Object.keys(spec).length) { this.matCache.delete(mat.name); out.push(mat); continue; }
         let nm = built.get(mat.name);
-        if (!nm) { nm = await this.buildMaterial(mat as THREE.MeshStandardMaterial, spec, fetchTex, !!mesh.userData.fbx); built.set(mat.name, nm); }
+        if (!nm) {
+          // a material whose textures did not change is kept: splitting ORM / specular again is slow and freezes the page
+          const key = keyOf(spec), hit = this.matCache.get(mat.name);
+          if (hit?.key === key) nm = hit.material;
+          else {
+            const failed = this.failedMaps.length;
+            nm = await this.buildMaterial(mat as THREE.MeshStandardMaterial, spec, fetchTex, !!mesh.userData.fbx);
+            if (this.failedMaps.length === failed) this.matCache.set(mat.name, { key, material: nm }); else this.matCache.delete(mat.name);
+          }
+          built.set(mat.name, nm);
+        }
         out.push(nm);
       }
       mesh.userData.orig = Array.isArray(orig) ? out : out[0];
@@ -416,7 +430,9 @@ export class ModelViewer {
 
   private texCache = new Map<string, Promise<THREE.CanvasTexture>>();
   /** The picture already loaded for `from` (a local file) also serves `url` (the same file once uploaded). */
-  aliasTexture(url: string, from: string) { const p = this.texCache.get(from); if (p) this.texCache.set(url, p); }
+  aliasTexture(url: string, from: string) { const p = this.texCache.get(from); if (p) { this.texCache.set(url, p); this.aliases.set(url, from); } }
+  private aliases = new Map<string, string>();
+  private matCache = new Map<string, { key: string; material: THREE.Material }>();
 
   /** Frees materials built by an earlier applyMaps (and their textures) that no mesh uses any more. */
   private release(before: Set<THREE.Material>) {
@@ -551,7 +567,7 @@ export class ModelViewer {
       for (const per of this.texDerived.values()) for (const m of per.values()) freeMat(m);
     }
     for (const o of this.overlays) o.removeFromParent();
-    this.hl?.removeFromParent(); this.hl = null; this.hlIndex = null; this.texCache.clear();
+    this.hl?.removeFromParent(); this.hl = null; this.hlIndex = null; this.texCache.clear(); this.matCache.clear(); this.aliases.clear();
     this.weightBone = null; for (const g of this.weightGeo.values()) g.dispose(); this.weightGeo.clear();
     this.overlays = []; this.meshes = []; this.mixer = null; this.action = null; this.clips = []; this.derived.clear(); this.texDerived.clear();
     if (this.grid) { this.scene.remove(this.grid); this.grid.geometry.dispose(); this.grid = null; }

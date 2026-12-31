@@ -135,13 +135,22 @@ export async function mountAmbientScene(root: HTMLElement): Promise<() => void> 
       raf = window.requestAnimationFrame(render);
     };
 
+    // the editor's 3D stage hides the whole page: nothing drawn under it can be seen
+    const covered = () => document.documentElement.classList.contains('ed-stage-open');
+    let wasCovered = covered();
+    const coverWatch = new MutationObserver(() => {
+      if (covered() === wasCovered) return;
+      wasCovered = !wasCovered;
+      if (!wasCovered && inView && !document.hidden) { cancelLoop(); raf = window.requestAnimationFrame(render); }
+    });
+    coverWatch.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
     let smoothX = 0;
     let smoothY = 0;
     let smoothScroll = 0;
     let previousTime = 0;
     const gapNow = () => (lowPower || hdMode ? (idleFor() > 6000 ? 96 : 66) : perfLevel() >= 2 ? 56 : idleFor() > 8000 ? 40 : 32) * (document.hasFocus() ? 1 : 3);
     render = (now: number) => {
-      if (!renderer || document.hidden || !root.isConnected || !inView) return;   // off screen: stop drawing until it is seen again
+      if (!renderer || document.hidden || !root.isConnected || !inView || covered()) return;   // off screen: stop drawing until it is seen again
       if (now - previousTime < gapNow() - 4) {
         raf = window.requestAnimationFrame(render);
         return;
@@ -198,6 +207,7 @@ export async function mountAmbientScene(root: HTMLElement): Promise<() => void> 
       disposed = true;
       stopPerf();
       cancelLoop();
+      coverWatch.disconnect();
       window.removeEventListener('pointermove', onPointer);
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', resize);

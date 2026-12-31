@@ -71,6 +71,8 @@ export class RigView {
   private lines: THREE.LineSegments | null = null;
   private fill: THREE.Mesh | null = null;
   private points: THREE.Points | null = null;
+  /** Dashed parent → child lines across bones that are hidden (Blender's relationship lines). */
+  private links: THREE.LineSegments | null = null;
   private ring: THREE.Points | null = null;
   private tc: TransformControls | null = null;
   private selected: THREE.Object3D | null = null;
@@ -157,13 +159,14 @@ export class RigView {
     this.ring = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0], 3)).setAttribute('color', new THREE.Float32BufferAttribute([1, 1, 1], 3)), mat(17));
     for (const o of [this.fill, this.lines, this.points, this.ring]) { o.frustumCulled = false; o.renderOrder = o === this.fill ? 997 : 999; this.v.scene.add(o); }
     this.ring.visible = false;
+    this.links = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineDashedMaterial({ color: '#d8d4e0', dashSize: extent * .012, gapSize: extent * .008, depthTest: false, transparent: true, opacity: .7 }));
+    this.links.frustumCulled = false; this.links.renderOrder = 998; this.v.scene.add(this.links);
 
     this.tc = new TransformControls(this.v.camera, this.v.renderer.domElement);
     this.tc.setMode(this.mode); this.tc.setSpace('local'); this.tc.setSize(.9);
     this.tc.addEventListener('dragging-changed', (e) => { this.v.controls.enabled = !(e as unknown as { value: boolean }).value; });
     this.tc.addEventListener('change', () => this.v.invalidate());
     this.v.scene.add(this.tc.getHelper());
-    void extent;
 
     const dom = this.v.renderer.domElement;
     dom.addEventListener('pointerdown', this.onDown); dom.addEventListener('pointerup', this.onUp);
@@ -178,8 +181,8 @@ export class RigView {
     dom.removeEventListener('pointerdown', this.onDown); dom.removeEventListener('pointerup', this.onUp);
     const i = this.v.beforeRender.indexOf(this.tick); if (i >= 0) this.v.beforeRender.splice(i, 1);
     this.tc?.getHelper().removeFromParent(); this.tc?.dispose(); this.tc = null;
-    for (const o of [this.fill, this.lines, this.points, this.ring]) { o?.removeFromParent(); o?.geometry.dispose(); }
-    this.fill = this.lines = this.points = this.ring = null;
+    for (const o of [this.fill, this.lines, this.points, this.ring, this.links]) { o?.removeFromParent(); o?.geometry.dispose(); (o?.material as THREE.Material | undefined)?.dispose(); }
+    this.fill = this.lines = this.points = this.ring = this.links = null;
     this.refRoot?.removeFromParent(); this.refRoot = null;
     this.resetPose(); this.clearConstraints(); for (const { o } of this.handles.values()) o.removeFromParent(); this.handles.clear();
     this.bones = []; this.rest.clear();
@@ -294,12 +297,21 @@ export class RigView {
   }
 
   private visible(b: THREE.Bone) { return !this.hiddenBones.has(b); }
+  /** Nearest parent bone that is shown (null for a root, or when the whole chain above is hidden). */
+  private visibleAncestor(b: THREE.Bone): THREE.Bone | null {
+    for (let p = b.parent as THREE.Bone | null; p?.isBone; p = p.parent as THREE.Bone | null) if (this.visible(p)) return p;
+    return null;
+  }
+  /** Parent → child pairs currently drawn as dashed lines. */
+  hiddenGapLinks(): [string, string][] {
+    return this.bones.filter((b) => this.visible(b)).flatMap((b) => { const a = this.visibleAncestor(b); return a && a !== b.parent ? [[a.name, b.name] as [string, string]] : []; });
+  }
 
   /** Rebuilds the bone buffers from the current pose (cheap: a couple of hundred bones). */
   private refresh() {
-    if (!this.lines || !this.points || !this.fill) return;
+    if (!this.lines || !this.points || !this.fill || !this.links) return;
     this.v.scene.updateMatrixWorld(true);
-    const jp: number[] = [], jc: number[] = [], tp: number[] = [], tc: number[] = [], lp: number[] = [], lc: number[] = [];
+    const jp: number[] = [], jc: number[] = [], tp: number[] = [], tc: number[] = [], lp: number[] = [], lc: number[] = [], dp: number[] = [];
     const head = new THREE.Vector3(), tail = new THREE.Vector3(), dir = new THREE.Vector3(), side = new THREE.Vector3(), up = new THREE.Vector3(), color = new THREE.Color();
     const ring = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
     const bone = (a: THREE.Vector3, b: THREE.Vector3, c: THREE.Color) => {
@@ -321,6 +333,8 @@ export class RigView {
       if (!this.visible(b)) continue;
       color.set(GROUP_COLOR[groupOf(b.name)]);
       b.getWorldPosition(head); jp.push(head.x, head.y, head.z); jc.push(color.r, color.g, color.b);
+      const up1 = this.visibleAncestor(b);
+      if (up1 && up1 !== b.parent) { up1.getWorldPosition(tail); dp.push(tail.x, tail.y, tail.z, head.x, head.y, head.z); }
       const kids = b.children.filter((k): k is THREE.Bone => (k as THREE.Bone).isBone && this.visible(k as THREE.Bone));
       for (const k of kids) { k.getWorldPosition(tail); bone(head, tail, color); }
       if (!kids.length && b.parent && (b.parent as THREE.Bone).isBone) { // leaf: short stub continuing the parent's direction
@@ -330,6 +344,7 @@ export class RigView {
     const set = (g: THREE.BufferGeometry, pos: number[], cols: number[]) => {
       g.dispose(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
     };
+    this.links.geometry.dispose(); this.links.geometry.setAttribute('position', new THREE.Float32BufferAttribute(dp, 3)); this.links.computeLineDistances();
     set(this.points.geometry, jp, jc); set(this.lines.geometry, lp, lc); set(this.fill.geometry, tp, tc);
     for (const { o } of this.handles.values()) { o.getWorldPosition(head); jp.push(head.x, head.y, head.z); jc.push(1, .55, .2); }
     set(this.points.geometry, jp, jc);

@@ -85,6 +85,13 @@ for(const fx of[.62,.58,.66,.7,.54]){await p.mouse.click(h.x+h.width*fx,h.y+h.he
 ok(hit,'bấm lên model thì set đổi theo phần đó',await setName());
 await p.click('[data-vm-uv-open]');ok(await p.waitForSelector('.uvv',{timeout:20000}).then(()=>true,()=>false),'UV toàn màn hình mở được');await p.click('.uvv [data-z="x"]');
 /* bật / tắt xương */
+/* bone bị ẩn ở giữa chuỗi thì vẫn còn đường nối nét đứt tới ông của nó */
+await p.hover('[data-vm-bones-tab]');await p.waitForTimeout(400);
+if(!(await p.locator('[data-vm-tree] li[data-bone="Head"]').count()))await p.locator('[data-vm-tree] li[data-bone="Spine"] .vm-caret').click();
+const shotHost=()=>p.locator('[data-vm-host]').screenshot();
+await p.locator('[data-vm-tree] li[data-bone="Spine"] .vm-eye').click();await p.waitForTimeout(600);
+ok(await p.locator('[data-vm-tree] li[data-bone="Spine"].is-dim').count()===1,'ẩn được bone ở giữa chuỗi');await shot('vm-rig-gap');
+await p.locator('[data-vm-tree] li[data-bone="Spine"] .vm-eye').click();await p.mouse.move(800,500,{steps:5});await p.waitForTimeout(600);
 ok(await p.getAttribute('[data-tool="rig"]','aria-pressed')==='true','bấm bone thì bộ xương tự bật');await shot('vm-rig');
 await p.click('[data-tool="rig"]');await p.waitForTimeout(200);ok(await p.locator('[data-vm-bones-tab]').isVisible()&&await p.locator('[data-vm-weight]').isHidden(),'tắt xương thì outliner vẫn dùng được');
 await p.click('[data-tool="rig"]');await p.waitForSelector('[data-vm-rig]:not([hidden])');ok(true,'bật lại được');

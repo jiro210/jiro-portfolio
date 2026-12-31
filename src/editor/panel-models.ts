@@ -46,13 +46,16 @@ export function modelsPanel(ctx: Ctx, studio: Studio): HTMLElement {
   /** Saves run one after another, each starting from the latest list, so quick uploads never overwrite each other. */
   const persist = (change: (list: ModelEntry[]) => ModelEntry[], ok = t('Saved ✓ — live for visitors', 'Đã lưu ✓ — khách thấy ngay')) =>
     (saving = saving.then(async () => {
-      const next = change(items);
-      try { await saveModels(next); items = next; ctx.status(ok); }
+      try {
+        // start from what is stored now: the list kept here may be older than a change made in another window
+        const next = change(await fetchModels(true));
+        await saveModels(next); items = next; ctx.status(ok);
+      }
       catch (e) { ctx.status(`${t('Could not save', 'Không lưu được')}: ${(e as Error).message}`, true); }
       draw();
     }));
   const patch = (id: string, fn: (e: ModelEntry) => ModelEntry, ok?: string) => persist((list) => list.map((x) => (x.id === id ? fn(x) : x)), ok);
-  const move = (i: number, d: number) => void persist((list) => { const n = [...list]; [n[i], n[i + d]] = [n[i + d], n[i]]; return n; });
+  const move = (id: string, d: number) => void persist((list) => { const n = [...list], i = n.findIndex((x) => x.id === id); if (i >= 0 && n[i + d]) [n[i], n[i + d]] = [n[i + d], n[i]]; return n; });
   const setMaps = (id: string, mat: string, change: Change) =>
     patch(id, (e) => ({ ...e, maps: { ...(e.maps ?? {}), [mat]: change(e.maps?.[mat] ?? {}) } }), t('Texture saved ✓', 'Đã lưu texture ✓'));
 
@@ -155,8 +158,8 @@ export function modelsPanel(ctx: Ctx, studio: Studio): HTMLElement {
           el('img', { src: m.thumb, alt: '', width: 48, height: 60 }),
           el('span', { class: 'ed-modelrow__fields' }, el('b', { text: m.title }), el('small', { text: `${m.tris.toLocaleString('en-US')} tris · ${m.textures} ${t('textures', 'texture')}${m.bones ? ` · ${m.bones} bones` : ''}${partsInfo}` }))),
         el('div', { class: 'ed-modelrow__btns' },
-          el('button', { type: 'button', class: 'ed-mini', text: '↑', disabled: i === 0, title: t('Move up', 'Lên'), onClick: () => move(i, -1) }),
-          el('button', { type: 'button', class: 'ed-mini', text: '↓', disabled: i === items.length - 1, title: t('Move down', 'Xuống'), onClick: () => move(i, 1) }),
+          el('button', { type: 'button', class: 'ed-mini', text: '↑', disabled: i === 0, title: t('Move up', 'Lên'), onClick: () => move(m.id, -1) }),
+          el('button', { type: 'button', class: 'ed-mini', text: '↓', disabled: i === items.length - 1, title: t('Move down', 'Xuống'), onClick: () => move(m.id, 1) }),
           el('a', { class: 'ed-mini', href: `${vi ? '/vi' : ''}/models/?m=${encodeURIComponent(m.id)}`, target: '_blank', rel: 'noopener', text: '↗', title: t('Open', 'Mở') }),
           el('button', { type: 'button', class: 'ed-mini', text: '✕', title: t('Remove from gallery (file stays in storage)', 'Gỡ khỏi gallery (file vẫn còn trong kho)'), onClick: () => { if (confirm(t(`Remove "${m.title}"?`, `Gỡ "${m.title}"?`))) void persist((list) => list.filter((x) => x.id !== m.id), t('Removed ✓', 'Đã gỡ ✓')); } }))));
     }) : [hint(fetched ? t('No characters yet. Add a model below.', 'Chưa có nhân vật nào. Thêm model ở dưới.') : t('Loading…', 'Đang tải…'))]));
@@ -196,6 +199,7 @@ export function modelsPanel(ctx: Ctx, studio: Studio): HTMLElement {
     detail,
   );
   draw();
-  void fetchModels(true).then((x) => { items = x; fetched = true; draw(); }).catch((e) => ctx.status(`${t('Could not load', 'Không tải được')}: ${(e as Error).message}`, true));
+  // the sidebar is rebuilt often: ask the server only once per editor session
+  if (!fetched) void fetchModels(true).then((x) => { items = x; fetched = true; draw(); }).catch((e) => ctx.status(`${t('Could not load', 'Không tải được')}: ${(e as Error).message}`, true));
   return root;
 }

@@ -169,7 +169,8 @@ export function createModelStudio(vi: boolean): Studio {
         say(t('Loading the model…', 'Đang tải mô hình…'));
         [lib, uvLib] = await Promise.all([import('../scripts/model-viewer'), import('../scripts/uv-viewer')]);
         if (gone) return;
-        viewer ??= new lib.ModelViewer(host);
+        // lighter than the public page: the editor redraws while pictures are being swapped
+        viewer ??= new lib.ModelViewer(host, { dpr: 1.5, lite: false, maxTexture: 2048 });
         result = await viewer.load(partsOf(job.entry), (f) => say(`${t('Loading the model', 'Đang tải mô hình')} ${Math.round(f * 100)}%`));
         if (gone) return;
         loadedKey = key;
