@@ -951,9 +951,15 @@ html[data-cosmic-motion="off"] { .bd__img { transition: none; } }
 
 /* Works: visitors never see empty sample frames. The owner still sees them while editing. */
 .wc__soon { display: none; max-width: 520px; margin: 28px 0 0; color: #c9c4cf; font-size: 16px; line-height: 1.6; }
-html:not(.is-editing) .wc[data-works-sample] .wc__stage,
-html:not(.is-editing) .wc[data-works-sample] .wc__controls { display: none; }
-html:not(.is-editing) .wc[data-works-sample] .wc__soon { display: block; }
+html:not(.is-editing) .wc[data-works-sample]:not([data-wc-loading]) .wc__stage,
+html:not(.is-editing) .wc[data-works-sample]:not([data-wc-loading]) .wc__controls { display: none; }
+html:not(.is-editing) .wc[data-works-sample]:not([data-wc-loading]) .wc__soon { display: block; }
+/* loading frames */
+.wc[data-wc-loading] .wc__caption, .wc[data-wc-loading] .wc__media > * { visibility: hidden; }
+.wc[data-wc-loading] .wc__card { pointer-events: none; }
+.wc[data-wc-loading] .wc__media, .vm-skel i { background: linear-gradient(100deg, #15121f 35%, #262036 50%, #15121f 65%) 0 0 / 250% 100%; animation: skeleton 1.4s linear infinite; }
+@keyframes skeleton { to { background-position: -250% 0; } }
+@media (prefers-reduced-motion: reduce) { .wc[data-wc-loading] .wc__media, .vm-skel i { animation: none; } }
 
 /* Contact: keep the form clear of the floating chat buttons. */
 @media (min-width: 900px) { .contact-form { margin-right: 72px; } }

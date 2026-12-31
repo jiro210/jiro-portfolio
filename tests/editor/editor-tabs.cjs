@@ -13,7 +13,7 @@ execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=c=0x203040:s=320x18
 const MODEL={id:'m1',title:'Nhân vật thử',note:'',url:'https://x.supabase.co/storage/v1/object/public/media/models/two.glb',thumb:'/favicon.svg',tris:4,textures:0,bones:0,materials:['skin','hair'],createdAt:'2026-12-29'};
 (async()=>{
 const b=await chromium.launch({args:['--use-gl=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
-const errs=[],db={models:{items:[MODEL]}},posts=[];let slowUpload=0,glbDelay=0,slowModel=0;
+const errs=[],db={models:{items:[MODEL]}},posts=[];const uploads=[];let slowUpload=0,glbDelay=0,slowModel=0;
 const json=(r,body,status=200)=>r.fulfill({status,contentType:'application/json',headers:{'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'*'},body:JSON.stringify(body)});
 const file=(r,p,type)=>r.fulfill({status:200,headers:{'access-control-allow-origin':'*'},contentType:type,body:fs.readFileSync(p)});
 async function supabase(r){
@@ -26,6 +26,7 @@ async function supabase(r){
     if(key)return json(r,db[key]?[{value:db[key]}]:[]);
     return json(r,Object.entries(db).map(([key,value])=>({key,value})));
   }
+  if(u.includes('/storage/v1/object/public/')&&/big.*\.png/.test(u))return file(r,BIG,'image/png');
   if(u.includes('/storage/v1/object/public/')){
     if(/wave\.glb/.test(u))return file(r,WAVE,'model/gltf-binary');
     if(/\.glb/.test(u)&&slowModel)await new Promise(x=>setTimeout(x,slowModel));
@@ -33,7 +34,8 @@ async function supabase(r){
     if(/\.webm/.test(u))return file(r,CLIP,'video/webm');
     return file(r,/half\.png/.test(u)?HALF:RED,'image/png');
   }
-  if(u.includes('/storage/v1/object/')){if(slowUpload)await new Promise(x=>setTimeout(x,slowUpload));return json(r,{Key:'ok'})}
+  if(u.includes('/storage/v1/object/')&&m==='POST')uploads.push({url:u,type:q.headers()['content-type'],size:q.postDataBuffer()?.length??0});
+  if(u.includes('/storage/v1/object/')&&!u.includes('/public/')){if(slowUpload)await new Promise(x=>setTimeout(x,slowUpload));return json(r,{Key:'ok'})}
   return json(r,[]);
 }
 async function context(viewport,admin=true,userAgent){
@@ -226,6 +228,29 @@ for(const t of['story','models']){
   await p.goto(base+(t==='models'?'/models/?edit=1&tab=models':'/?edit=1&tab=story'));await p.waitForSelector(t==='models'?'.ed-studio__part':'.story-tabs button',{timeout:90000});await p.waitForTimeout(800);await shot('dien-thoai-'+t);
   ok(await p.evaluate(()=>document.querySelector('.ed-stage').scrollWidth<=innerWidth+1&&document.querySelector('.ed-side').scrollWidth<=document.querySelector('.ed-side').clientWidth+1),`điện thoại: tab ${t} không tràn ngang`);
 }
+/* nén ảnh: tải mới và ảnh cũ */
+const BIG=path.join(tmp,'big.png');execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','testsrc2=s=3000x3000','-vf','noise=alls=20','-frames:v','1','-pix_fmt','rgb24',BIG]);
+{const root='https://x.supabase.co/storage/v1/object/public/media/models/';
+db.models={items:[{...MODEL,thumb:root+'big-thumb.png',maps:{skin:{diffuse:root+'big-d.png',normal:root+'big-n.png'},hair:{packed:{url:root+'big-orm.png',r:'ao',g:'roughness',b:'metallic'}}}}]};
+const{ctx:c2,p:p2}=await context({width:1280,height:780});await p2.goto(base+'/?edit=1');await p2.waitForSelector('.ed-side',{timeout:60000});await p2.click('.ed-tab[data-tab="models"]');await p2.waitForSelector('[data-compress]:not([disabled])',{timeout:60000});
+posts.length=0;uploads.length=0;await p2.click('[data-compress]');await p2.waitForSelector('[data-restore]',{timeout:120000});
+const e=posts.at(-1).value.items[0],urls=[e.thumb,e.maps.skin.diffuse,e.maps.skin.normal,e.maps.hair.packed.url];
+ok(urls.every(u=>/\.webp$/.test(u))&&uploads.length===4&&uploads.every(u=>u.type==='image/webp'&&u.size<fs.statSync(BIG).size/2),'nén texture cũ thành WebP nhỏ hơn',JSON.stringify(uploads.map(u=>[u.type,u.size])));
+ok(Object.keys(e.originals??{}).length===4&&e.originals[e.thumb]===root+'big-thumb.png'&&e.maps.hair.packed.g==='roughness','giữ đường dẫn ảnh gốc');
+await p2.click('[data-restore]');await p2.waitForSelector('[data-restore]',{state:'detached',timeout:30000});
+const back=posts.at(-1).value.items[0];ok(back.thumb===root+'big-thumb.png'&&back.maps.skin.normal===root+'big-n.png'&&back.maps.hair.packed.url===root+'big-orm.png'&&!back.originals,'dùng lại được ảnh gốc');
+uploads.length=0;await p2.locator('input[data-slot="diffuse"]').first().setInputFiles(BIG);
+for(let k=0;k<100&&!uploads.length;k++)await p2.waitForTimeout(300);
+ok(uploads[0]?.type==='image/webp'&&uploads[0].size<fs.statSync(BIG).size/2,'ảnh tải mới được nén',JSON.stringify(uploads[0]));
+await p2.waitForTimeout(1000);await c2.close();}
+/* khung chờ thay cho câu "sắp có" */
+{let release;const gate=new Promise(x=>release=x);const c3=await b.newContext({viewport:{width:1280,height:780}});
+await c3.route('**/*.supabase.co/**',async r=>{await gate;await json(r,[])});const p3=await c3.newPage();
+const html=await (await p3.request.get(base+'/')).text();ok(!/>\s*Selected works are being finished/.test(html),'HTML tĩnh không còn câu "đang hoàn thiện"');
+await p3.goto(base+'/',{waitUntil:'domcontentloaded'});await p3.waitForTimeout(800);
+ok(await p3.locator('[data-wc-loading]').count()===1&&await p3.locator('.wc__soon').isHidden(),'đang tải thì hiện khung chờ');
+release();await p3.waitForSelector('[data-wc-loading]',{state:'detached',timeout:30000});
+ok((await p3.textContent('.wc__soon')).length>20,'không có tác phẩm thì mới hiện câu "sắp có"');await c3.close();}
 const bad=errs.filter(e=>!/403|404|Failed to load resource|Content Security Policy|Transition was aborted/.test(e));
 ok(!bad.length,'không lỗi trang',bad.slice(0,4).join(' | '));
 console.log(fails?`${fails} FAIL`:'ALL PASS');await b.close();process.exit(fails?1:0)})().catch(e=>{console.error(e);process.exit(2)});

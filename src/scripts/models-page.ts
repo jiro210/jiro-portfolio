@@ -94,8 +94,10 @@ function init(page: HTMLElement) {
 
   /* ───── data ───── */
   async function loadEntries() {
-    try { entries = await fetchModels(); } catch { entries = []; }
+    let failed = false;
+    try { entries = await fetchModels(); } catch { entries = []; failed = true; }
     renderGrid();
+    if (failed) empty.textContent = empty.dataset.error ?? '';
     const wanted = new URLSearchParams(location.search).get('m');
     const hit = entries.find((e) => e.id === wanted);
     if (hit) openEntry(hit, grid.querySelector<HTMLElement>(`[data-id="${CSS.escape(hit.id)}"]`));
@@ -103,6 +105,8 @@ function init(page: HTMLElement) {
 
   function renderGrid() {
     grid.replaceChildren();
+    grid.removeAttribute('aria-busy');
+    empty.textContent = empty.dataset.text ?? '';
     empty.hidden = entries.length > 0;
     for (const e of entries) {
       const card = document.createElement('button'); card.type = 'button'; card.className = 'vm-card'; card.dataset.id = e.id;

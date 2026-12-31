@@ -62,6 +62,12 @@ if (document.querySelector('[data-stage-scroll]')) initStageScroll();
 initPricingDetail();
 const runtime = startLayoutRuntime();
 const hydrated = apply(runtime).finally(() => {
+  // data has arrived (or failed): the loading frames give way to real works, or to the "coming soon" note
+  document.querySelectorAll('[data-wc-loading]').forEach((root) => {
+    const soon = root.querySelector<HTMLElement>('.wc__soon');
+    if (soon) soon.textContent = soon.dataset.text ?? '';
+    root.removeAttribute('data-wc-loading');
+  });
   requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.remove('layout-pending')));
 });
 addEventListener('portfolio:chapter', () => {

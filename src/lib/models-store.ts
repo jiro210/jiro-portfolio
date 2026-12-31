@@ -15,7 +15,16 @@ export type ModelEntry = {
   maps?: Record<string, MatMaps>;
   /** Animation files uploaded separately from the model. */
   anims?: AnimRef[];
+  /** Compressed picture URL → the original it replaced (kept in storage so it can be put back). */
+  originals?: Record<string, string>;
 };
+
+/** The same entry with its cover and every texture URL passed through `swap`. */
+export function mapPictures(e: ModelEntry, swap: (url: string, key: string) => string): ModelEntry {
+  const maps = e.maps && Object.fromEntries(Object.entries(e.maps).map(([mat, m]) => [mat, Object.fromEntries(Object.entries(m).map(([slot, v]) => [slot,
+    typeof v === 'string' ? swap(v, slot) : slot === 'packed' && (v as { url?: string }).url ? { ...(v as object), url: swap((v as { url: string }).url, slot) } : v]))])) as ModelEntry['maps'];
+  return { ...e, thumb: e.thumb ? swap(e.thumb, 'thumb') : e.thumb, ...(maps ? { maps } : {}) };
+}
 
 export const MODEL_EXT = /\.(glb|fbx)$/i;
 export const MAX_BYTES = 50 * 1048576;

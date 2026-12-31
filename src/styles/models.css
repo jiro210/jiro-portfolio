@@ -376,3 +376,6 @@ html[data-cosmic-motion="off"] .vm-shaders { animation: none; }
 .vm-anim__bar[hidden] { display: none; }
 .vm-anim__wait { margin: 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: rgb(10 10 14 / 90%); text-align: center; }
 .vm-anim__wait[hidden] { display: none; }
+
+.vm-skel { display: block; pointer-events: none; }
+.vm-skel i { display: block; width: 100%; aspect-ratio: 4 / 5; border-radius: inherit; }

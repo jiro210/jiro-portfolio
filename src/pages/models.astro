@@ -16,10 +16,12 @@ const t = (en: string, vi: string) => (locale === 'vi' ? vi : en);
       <p>{t('Open a character to orbit it, inspect the wireframe, texture maps, UV layout and polycount.', 'Mở một nhân vật để xoay, xem lưới wireframe, map texture, UV và số tris.')}</p>
     </div>
 
-    <div class="vm-grid" data-vm-grid aria-live="polite"></div>
-    <p class="vm-empty" data-vm-empty hidden>
-      {t('Characters will be published here soon, each one open to orbit, wireframe and texture maps.', 'Các nhân vật sẽ sớm được đăng ở đây, xoay được và xem được wireframe, texture.')}
-    </p>
+    <div class="vm-grid" data-vm-grid aria-live="polite" aria-busy="true">
+      {[0, 1, 2].map(() => <span class="vm-card vm-skel" aria-hidden="true"><i /></span>)}
+    </div>
+    <p class="vm-empty" data-vm-empty hidden
+      data-text={t('Characters will be published here soon, each one open to orbit, wireframe and texture maps.', 'Các nhân vật sẽ sớm được đăng ở đây, xoay được và xem được wireframe, texture.')}
+      data-error={t('Could not load the characters. Please reload the page.', 'Chưa tải được danh sách nhân vật. Bạn tải lại trang nhé.')}></p>
   </section>
   <div class="frame chapter-exit"><a class="button" data-next-page href={localizedPath('/gallery', locale)}>{t('Next: Gallery', 'Sang Thư viện ảnh')} <span aria-hidden="true">→</span></a></div>
 

@@ -12,8 +12,9 @@ import { locale } from '../scripts/layout-apply';
 import { dropZone, hint, section } from './fields';
 import { rampField } from './color-ramp-field';
 import type { Ramp } from '../scripts/color-ramp';
-import { expandUpload, fetchModels, publishModel, renderCover, replaceModelFiles, MAX_BYTES, saveModels, type ModelEntry } from '../lib/models-store';
+import { expandUpload, fetchModels, mapPictures, publishModel, renderCover, replaceModelFiles, MAX_BYTES, saveModels, type ModelEntry } from '../lib/models-store';
 import { uploadMedia } from '../lib/media';
+import { compressImage } from '../lib/compress-image';
 import type { ChannelTarget, MatMaps, Slot } from '../scripts/model-viewer';
 import type { Studio } from './model-studio';
 
@@ -77,7 +78,8 @@ export function modelsPanel(ctx: Ctx, studio: Studio): HTMLElement {
       const shown = preview();
       try {
         ctx.status(`${t('Uploading', 'Đang tải')} ${label}…`);
-        const uploaded = await uploadMedia(f, 'models', (p) => ctx.status(`${t('Uploading', 'Đang tải')} ${label} · ${Math.round(p * 100)}%`));
+        const file = await shrink(f, { quality: /normal|packed/i.test(key) ? 0.95 : 0.92 });
+        const uploaded = await uploadMedia(file, 'models', (p) => ctx.status(`${t('Uploading', 'Đang tải')} ${label} · ${Math.round(p * 100)}%`));
         await shown;
         studio.alias(uploaded, local);
         pending.splice(pending.indexOf(item), 1);
@@ -157,11 +159,62 @@ export function modelsPanel(ctx: Ctx, studio: Studio): HTMLElement {
     return box;
   };
 
+  /* ───── compress pictures uploaded before compression existed ───── */
+  const mb = (n: number) => `${(n / 1048576).toFixed(1)} MB`;
+  let compressing = false;
+  async function compressOld() {
+    if (compressing) return;
+    compressing = true; draw();
+    try {
+      const list = await fetchModels(true);
+      const todo = new Map<string, string>();
+      for (const m of list) mapPictures(m, (url, key) => { if (!/\.webp(\?|$)/i.test(url) && /^https:/.test(url)) todo.set(url, key); return url; });
+      const done = new Map<string, string>();
+      let before = 0, after = 0, kept = 0, failed = 0, n = 0;
+      for (const [url, key] of todo) {
+        ctx.status(`${t('Compressing', 'Đang nén')} ${++n}/${todo.size}…`);
+        try {
+          const res = await fetch(url);
+          if (!res.ok) throw new Error(String(res.status));
+          const source = await res.blob();
+          const small = await compressImage(source, { maxSize: key === 'thumb' ? 1024 : 2048, quality: /normal|packed/i.test(key) ? 0.95 : 0.92 });
+          if (!small) { kept++; continue; }
+          const name = url.split('/').pop()!.replace(/^[a-z0-9]{8}-/, '').replace(/\.\w+(\?.*)?$/, '');
+          done.set(url, await uploadMedia(new File([small], `${name}.webp`, { type: 'image/webp' }), 'models'));
+          before += source.size; after += small.size;
+        } catch { failed++; }
+      }
+      if (done.size) await persist((all) => all.map((x) => {
+        const originals = { ...(x.originals ?? {}) };
+        const next = mapPictures(x, (url) => { const to = done.get(url); if (to) originals[to] = url; return to ?? url; });
+        return Object.keys(originals).length ? { ...next, originals } : next;
+      }));
+      ctx.status(`${t('Compressed', 'Đã nén')} ${done.size} ${t('pictures', 'ảnh')}${done.size ? `: ${mb(before)} → ${mb(after)}` : ''}`
+        + (kept ? ` · ${t('kept as is', 'giữ nguyên')} ${kept}` : '') + (failed ? ` · ${t('failed', 'lỗi')} ${failed}` : ''), failed > 0);
+    } catch (e) { ctx.status(`${t('Could not compress', 'Không nén được')}: ${(e as Error).message}`, true); }
+    finally { compressing = false; draw(); }
+  }
+  const restoreOld = () => void persist((all) => all.map((x) => {
+    if (!x.originals) return x;
+    const { originals, ...rest } = x;
+    return mapPictures(rest, (url) => originals[url] ?? url);
+  }), t('Original pictures are back ✓', 'Đã dùng lại ảnh gốc ✓'));
+  const compressRow = () => el('div', { class: 'ed-compress' },
+    el('button', { type: 'button', class: 'ed-btn', 'data-compress': true, disabled: compressing || !items.length, text: t('Compress old textures', 'Nén texture cũ'), onClick: () => void compressOld() }),
+    items.some((m) => m.originals) && el('button', { type: 'button', class: 'ed-btn', 'data-restore': true, disabled: compressing, text: t('Use the original pictures', 'Dùng lại ảnh gốc'), onClick: restoreOld }),
+    hint(t('New uploads are compressed automatically (WebP, up to 2048 px). Originals of old pictures stay in storage.', 'Ảnh tải lên mới được nén sẵn (WebP, tối đa 2048 px). Ảnh gốc của ảnh cũ vẫn nằm trong kho.')));
+  const compressSlot = el('div', {});
+
+  const shrink = async (f: File, opts: { maxSize?: number; quality?: number }) => {
+    const small = await compressImage(f, opts);
+    return small ? new File([small], f.name.replace(/\.\w+$/, '') + '.webp', { type: 'image/webp' }) : f;
+  };
+
   const coverBlock = (m: ModelEntry) => {
     const input = el('input', { type: 'file', accept: 'image/*', hidden: true });
     input.addEventListener('change', async () => {
       const f = input.files?.[0]; input.value = ''; if (!f) return;
-      try { ctx.status(t('Uploading cover…', 'Đang tải ảnh bìa…')); const url = await uploadMedia(f, 'models', (p) => ctx.status(`${t('Uploading cover', 'Đang tải ảnh bìa')} · ${Math.round(p * 100)}%`)); await patch(m.id, (x) => ({ ...x, thumb: url }), t('Cover updated ✓', 'Đã đổi ảnh bìa ✓')); }
+      try { ctx.status(t('Uploading cover…', 'Đang tải ảnh bìa…')); const url = await uploadMedia(await shrink(f, { maxSize: 1024 }), 'models', (p) => ctx.status(`${t('Uploading cover', 'Đang tải ảnh bìa')} · ${Math.round(p * 100)}%`)); await patch(m.id, (x) => ({ ...x, thumb: url }), t('Cover updated ✓', 'Đã đổi ảnh bìa ✓')); }
       catch (e) { ctx.status(`${t('Could not upload', 'Không tải được')}: ${(e as Error).message}`, true); }
     });
     return el('div', { class: 'ed-cover' },
@@ -249,6 +302,7 @@ export function modelsPanel(ctx: Ctx, studio: Studio): HTMLElement {
           el('button', { type: 'button', class: 'ed-mini', text: '✕', title: t('Remove from gallery (file stays in storage)', 'Gỡ khỏi gallery (file vẫn còn trong kho)'), onClick: () => { if (confirm(t(`Remove "${m.title}"?`, `Gỡ "${m.title}"?`))) void persist((list) => list.filter((x) => x.id !== m.id), t('Removed ✓', 'Đã gỡ ✓')); } }))));
     }) : [hint(fetched ? t('No characters yet. Add a model below.', 'Chưa có nhân vật nào. Thêm model ở dưới.') : t('Loading…', 'Đang tải…'))]));
 
+    compressSlot.replaceChildren(compressRow());
     const m = current();
     detail.replaceChildren();
     if (m) {
@@ -281,7 +335,7 @@ export function modelsPanel(ctx: Ctx, studio: Studio): HTMLElement {
     },
   });
   root.append(
-    section(t('Library', 'Thư viện model'), hint(t('Characters shown on the 3D Models page. Changes here save immediately.', 'Các nhân vật hiện ở trang Mô hình 3D. Thay đổi ở đây được lưu ngay.')), library, drop),
+    section(t('Library', 'Thư viện model'), hint(t('Characters shown on the 3D Models page. Changes here save immediately.', 'Các nhân vật hiện ở trang Mô hình 3D. Thay đổi ở đây được lưu ngay.')), library, drop, compressSlot),
     detail,
   );
   draw();
