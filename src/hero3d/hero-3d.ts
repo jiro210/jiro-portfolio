@@ -27,8 +27,9 @@ function lockSections() {
     const tops = els.map((el) => el.getBoundingClientRect().top + scrollY);
     let i = 0; tops.forEach((t, n) => { if (t <= scrollY + 100) i = n; });
     const r = els[i].getBoundingClientRect(), down = e.deltaY > 0;
-    if (down ? r.bottom > innerHeight + 8 : r.top < -8) return;
-    const to = down ? tops[i + 1] : i === 1 ? 0 : tops[i - 1];
+    if (r.height > innerHeight + 8 && (down ? r.bottom > innerHeight + 8 : r.top < -8)) return;
+    const prev = r.top < -8 ? i : i - 1;
+    const to = down ? tops[i + 1] : prev <= 0 ? 0 : tops[prev];
     if (to === undefined) return;
     e.preventDefault(); until = now + 900; scrollTo({ top: to, behavior: 'smooth' });
   }, { passive: false });
@@ -49,9 +50,9 @@ export async function mountHero3D() {
 
   const button = document.createElement('button');
   button.type = 'button'; button.className = 'motion-toggle'; button.textContent = '3D Hero';
-  document.querySelector('[data-cosmic-motion]')?.after(button);
+  document.querySelector('button[data-cosmic-motion]')?.after(button);
   const style = document.createElement('style');
-  style.textContent = 'html[data-companion] .char-layer{display:none}';
+  style.textContent = 'html[data-companion] .char-layer{display:none}html[data-companion] .character-stage{z-index:-1}';
   document.head.append(style);
 
   let saved: string | null = null;
@@ -93,7 +94,7 @@ export async function mountHero3D() {
     const play = (c?: THREE.AnimationClip) => {
       if (!c) return; const a = mixer.clipAction(c);
       if (a === current) return;
-      a.reset().fadeIn(0.3).play(); current?.fadeOut(0.3); current = a;
+      a.reset().play(); if (current) { a.fadeIn(0.3); current.fadeOut(0.3); } current = a;
     };
     let tapLeft = 0, bump = 0, head: THREE.Object3D | undefined, lookX = 0, lookY = 0, mx = 0, my = 0;
     model.traverse((o) => { if (!head && (o as THREE.Bone).isBone && /head/i.test(o.name) && !/top|end/i.test(o.name)) head = o; });
@@ -129,7 +130,7 @@ export async function mountHero3D() {
       const nearest = () => (x < 0.5 ? -margin : 1 + margin);
       const enter = () => {
         full = true; home = scene3(); edge = Math.random() < 0.5 ? -0.7 / (HERO3D.height / SIZE * camera.aspect) : 1 + 0.7 / (HERO3D.height / SIZE * camera.aspect);
-        x = edge; spot = small ? 0.75 : edge < 0.5 ? 0.14 : 0.86; target = spot; phase = 'enter';
+        x = edge; spot = small ? 0.75 : home === 'services' && edge < 0.5 ? 0.14 : 0.86; target = spot; phase = 'enter';
       };
       age += dt;
       if (phase === 'bust' && (age > BUST_SECONDS || scrollY > 40)) { phase = 'exit'; target = Math.random() < 0.5 ? -margin : 1 + margin; }
