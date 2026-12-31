@@ -2,196 +2,185 @@ import * as THREE from 'three';
 import { makeLoader } from '../world/character';
 import { studioEnvironment } from '../scripts/studio-env';
 import { quality } from '../scripts/quality';
+import { isCosmicMotionReduced } from '../scripts/cosmic-motion';
 import { HERO3D } from './config';
 
-type Region = 'head' | 'chest' | 'belly' | 'arm' | 'leg';
-const REGION_WORDS: Record<Region, string[]> = { head: ['head'], chest: ['chest', 'body'], belly: ['belly', 'waist', 'hip'], arm: ['arm', 'hand'], leg: ['leg', 'foot', 'feet'] };
-const smooth = (t: number) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
-const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+const SECTIONS = ['hero', 'selected-work', 'services'];
+const SCENES = ['hero', 'works', 'services'];
+const KEY = 'jiro-hero3d';
+const BUST_SECONDS = 6, FLOOR = 0.92, WALK_SPEED = 1.2;
+const small = matchMedia('(max-width: 760px)').matches;
+const SIZE = small ? 0.65 : 0.8;
+const root = document.documentElement;
+const scene3 = () => root.dataset.scene ?? 'hero';
 
-/** Mounts the 3D hero when a character file exists. Returns false (and touches nothing) when there is none. */
-export async function mountHero3D(): Promise<boolean> {
+/** One wheel gesture = one milestone. A section taller than the screen scrolls freely inside first. */
+function lockSections() {
+  let until = 0;
+  addEventListener('wheel', (e) => {
+    if (e.ctrlKey || isCosmicMotionReduced() || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+    if ((e.target as Element).closest?.('dialog, textarea, [data-edit-ui], .ed-ui')) return;
+    const els = SECTIONS.map((id) => document.getElementById(id)).filter(Boolean) as HTMLElement[];
+    if (!els.length) return;
+    const now = performance.now();
+    if (now < until) { e.preventDefault(); until = Math.max(until, now + 180); return; }
+    const tops = els.map((el) => el.getBoundingClientRect().top + scrollY);
+    let i = 0; tops.forEach((t, n) => { if (t <= scrollY + 100) i = n; });
+    const r = els[i].getBoundingClientRect(), down = e.deltaY > 0;
+    if (down ? r.bottom > innerHeight + 8 : r.top < -8) return;
+    const to = down ? tops[i + 1] : i === 1 ? 0 : tops[i - 1];
+    if (to === undefined) return;
+    e.preventDefault(); until = now + 900; scrollTo({ top: to, behavior: 'smooth' });
+  }, { passive: false });
+}
+
+async function exists(url: string) { try { return (await fetch(url, { method: 'HEAD' })).ok; } catch { return false; } }
+
+export async function mountHero3D() {
   const canvas = document.querySelector<HTMLCanvasElement>('[data-hero3d-canvas]');
-  const hero = document.getElementById('hero');
-  if (!canvas || !hero || new URLSearchParams(location.search).has('edit') || new URLSearchParams(location.search).get('hero3d') === 'off') return false;
-  if (!('WebGLRenderingContext' in window)) return false;
+  const params = new URLSearchParams(location.search);
+  if (!canvas || params.has('edit') || params.get('hero3d') === 'off') return;
+  lockSections();
+  // the Story 3D character is a stand-in for testing: never on the live site
+  const live = ['jiro.id.vn', 'www.jiro.id.vn', 'jiro-portfolio.vercel.app'].includes(location.hostname);
+  let src = '';
+  for (const s of live ? ['/hero/hero.glb'] : ['/hero/hero.glb', '/world/story-mc.glb']) if (await exists(s)) { src = s; break; }
+  if (!src) return;
 
-  let gltf: Awaited<ReturnType<ReturnType<typeof makeLoader>['loadAsync']>> | undefined;
-  const loader = makeLoader();
-  for (const src of HERO3D.sources) {
-    try { gltf = await loader.loadAsync(src); break; } catch { /* try the next one */ }
-  }
-  if (!gltf) return false;
+  const button = document.createElement('button');
+  button.type = 'button'; button.className = 'motion-toggle'; button.textContent = '3D Hero';
+  document.querySelector('[data-cosmic-motion]')?.after(button);
+  const style = document.createElement('style');
+  style.textContent = 'html[data-companion] .char-layer{display:none}';
+  document.head.append(style);
 
-  const q = quality();
-  const small = matchMedia('(max-width: 760px)').matches;
-  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: q.model.antialias, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, q.model.dpr));
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
-  const scene = new THREE.Scene();
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const envTex = studioEnvironment();
-  scene.environment = pmrem.fromEquirectangular(envTex).texture; envTex.dispose(); scene.environmentIntensity = 0.55;
-  const camera = new THREE.PerspectiveCamera(HERO3D.frame.fov, 1, 0.05, 40);
+  let saved: string | null = null;
+  try { saved = localStorage.getItem(KEY); } catch { /* private mode */ }
+  let on = saved ? saved === '1' : !small;
 
-  scene.add(new THREE.HemisphereLight(0xb9b6ff, 0x20161c, 0.55));
-  const key = new THREE.DirectionalLight(0xffe6cf, 2.4); key.position.set(2.2, 3.2, 3.4); scene.add(key);
-  const rim = new THREE.DirectionalLight(0x8a7bff, 2.2); rim.position.set(-3, 2.2, -2.5); scene.add(rim);
-  const under = new THREE.PointLight(0xff9d7a, 1.4, 6, 2); under.position.set(0.6, 0.3, 1.4); scene.add(under);
+  type Phase = 'loading' | 'bust' | 'exit' | 'off' | 'enter' | 'idle';
+  let phase: Phase = 'off', loaded = false, loading = false, full = false;
+  let x = 0.7, target = 0.7, spot = 0.86, edge = 1.3, home = 'hero', age = 0, lastScroll = 0, react = (_cx: number, _cy: number) => {};
 
-  // ───────── the character
-  const model = gltf.scene;
-  const box = new THREE.Box3().setFromObject(model);
-  const k = HERO3D.height / Math.max(0.01, box.max.y - box.min.y);
-  model.scale.multiplyScalar(k); model.position.y -= box.min.y * k;
-  const holder = new THREE.Group(); holder.rotation.y = HERO3D.faceOffset; holder.add(model);
-  const root = new THREE.Group(); root.add(holder); scene.add(root);
-  const meshes: THREE.Mesh[] = [];
-  model.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.frustumCulled = false; meshes.push(o as THREE.Mesh); } });
-  // a soft contact shadow on the floor
-  const sh = document.createElement('canvas'); sh.width = sh.height = 128;
-  const g = sh.getContext('2d')!; const rg = g.createRadialGradient(64, 64, 4, 64, 64, 62); rg.addColorStop(0, 'rgba(0,0,0,.65)'); rg.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = rg; g.fillRect(0, 0, 128, 128);
-  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.5), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sh), transparent: true, depthWrite: false }));
-  shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.005; root.add(shadow);
+  const load = async () => {
+    if (loading) return; loading = true;
+    const gltf = await makeLoader().loadAsync(src);
+    const q = quality();
+    const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: q.model.antialias });
+    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, small ? 1.5 : q.model.dpr));
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    const scene = new THREE.Scene();
+    const env = studioEnvironment();
+    scene.environment = new THREE.PMREMGenerator(renderer).fromEquirectangular(env).texture; env.dispose();
+    scene.environmentIntensity = 0.55;
+    const key = new THREE.DirectionalLight(0xffe6cf, 2.4); key.position.set(2.2, 3.2, 3.4);
+    const rim = new THREE.DirectionalLight(0x8a7bff, 2.2); rim.position.set(-3, 2.2, -2.5);
+    scene.add(key, rim, new THREE.HemisphereLight(0xb9b6ff, 0x20161c, 0.55));
+    const camera = new THREE.PerspectiveCamera(HERO3D.frame.fov, 1, 0.05, 60);
 
-  // ───────── motions: a random mix of the idle clips; reactions on click
-  const mixer = new THREE.AnimationMixer(model);
-  const has = (n: string, words: string[]) => words.some((w) => n.toLowerCase().includes(w));
-  const clips = gltf.animations;
-  let idles = clips.filter((c) => has(c.name, HERO3D.idleWords) && !has(c.name, HERO3D.reactWords));
-  const reacts = clips.filter((c) => has(c.name, HERO3D.reactWords));
-  if (!idles.length) idles = clips.filter((c) => !reacts.includes(c)).slice(0, 4);
-  if (!idles.length && clips.length) idles = [clips[0]];
-  const act = new Map<THREE.AnimationClip, THREE.AnimationAction>();
-  const action = (c: THREE.AnimationClip) => { let a = act.get(c); if (!a) { a = mixer.clipAction(c); act.set(c, a); } return a; };
-  let cur: THREE.AnimationAction | undefined, curClip: THREE.AnimationClip | undefined, playLeft = 0, reacting = false, lastReact: THREE.AnimationClip | undefined;
-  const crossTo = (c: THREE.AnimationClip, fade: number, once = false) => {
-    const next = action(c);
-    next.reset(); next.enabled = true; next.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat, once ? 1 : Infinity); next.clampWhenFinished = false;
-    next.setEffectiveWeight(1).fadeIn(fade).play();
-    if (cur && cur !== next) cur.fadeOut(fade);
-    cur = next; curClip = c;
+    const model = gltf.scene, box = new THREE.Box3().setFromObject(model);
+    const k = HERO3D.height / Math.max(0.01, box.max.y - box.min.y);
+    model.scale.multiplyScalar(k); model.position.y -= box.min.y * k;
+    model.traverse((o) => { o.frustumCulled = false; });
+    const body = new THREE.Group(); body.add(model); scene.add(body);
+
+    const mixer = new THREE.AnimationMixer(model), clips = gltf.animations;
+    const walk = clips.find((c) => /walk/i.test(c.name));
+    const idle = clips.find((c) => /idle|breath|stand/i.test(c.name)) ?? clips[0];
+    const notice = clips.find((c) => /notice/i.test(c.name));
+    const taps = clips.filter((c) => /tap|react|touch/i.test(c.name));
+    let current: THREE.AnimationAction | undefined;
+    const play = (c?: THREE.AnimationClip) => {
+      if (!c) return; const a = mixer.clipAction(c);
+      if (a === current) return;
+      a.reset().fadeIn(0.3).play(); current?.fadeOut(0.3); current = a;
+    };
+    let tapLeft = 0, bump = 0, head: THREE.Object3D | undefined, lookX = 0, lookY = 0, mx = 0, my = 0;
+    model.traverse((o) => { if (!head && (o as THREE.Bone).isBone && /head/i.test(o.name) && !/top|end/i.test(o.name)) head = o; });
+    const base = new THREE.Quaternion(), set = new THREE.Quaternion(), off = new THREE.Quaternion(), eu = new THREE.Euler();
+    const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+    react = (cx, cy) => {
+      ndc.set((cx / innerWidth) * 2 - 1, 1 - (cy / innerHeight) * 2); ray.setFromCamera(ndc, camera);
+      const hit = ray.intersectObject(model, true)[0];
+      if (!hit) return;
+      const h = hit.point.y / HERO3D.height;
+      const part = h > 0.84 ? 'head' : h > 0.62 ? 'chest' : h > 0.45 ? 'belly' : 'leg';
+      const pool = taps.filter((c) => c.name.toLowerCase().includes(part));
+      const c = (pool.length ? pool : taps)[Math.floor(Math.random() * (pool.length || taps.length))];
+      if (c) { mixer.clipAction(c).setLoop(THREE.LoopOnce, 1); play(c); tapLeft = c.duration; } else bump = 1;
+    };
+
+    let last = performance.now(), yaw = 0, headSet = false;
+    renderer.setAnimationLoop((now) => {
+      const dt = Math.min(0.05, (now - last) / 1000); last = now;
+      const visible = on || phase === 'exit';
+      canvas.style.opacity = visible && phase !== 'off' && SCENES.includes(scene3()) ? '1' : '0';
+      if (!canvas.isConnected || document.hidden || !SCENES.includes(scene3())) return;
+      const w = innerWidth, h = innerHeight;
+      if (canvas.width !== Math.floor(w * renderer.getPixelRatio()) || canvas.height !== Math.floor(h * renderer.getPixelRatio())) {
+        renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+      }
+      // framing: close-up first, afterwards always full body at SIZE of the screen with the feet on the floor line
+      const bust = HERO3D.frame.top;
+      const span = full ? HERO3D.height / SIZE : bust.y1 - bust.y0;
+      const cy = full ? span * (FLOOR - 0.5) : (bust.y0 + bust.y1) / 2;
+      camera.position.set(0, cy, span / 2 / Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)); camera.lookAt(0, cy, 0);
+      const width = span * camera.aspect, margin = 0.7 / width;
+      const nearest = () => (x < 0.5 ? -margin : 1 + margin);
+      const enter = () => {
+        full = true; home = scene3(); edge = Math.random() < 0.5 ? -0.7 / (HERO3D.height / SIZE * camera.aspect) : 1 + 0.7 / (HERO3D.height / SIZE * camera.aspect);
+        x = edge; spot = small ? 0.75 : edge < 0.5 ? 0.14 : 0.86; target = spot; phase = 'enter';
+      };
+      age += dt;
+      if (phase === 'bust' && (age > BUST_SECONDS || scrollY > 40)) { phase = 'exit'; target = Math.random() < 0.5 ? -margin : 1 + margin; }
+      if (phase === 'idle' && (scene3() !== home || !on)) { phase = 'exit'; target = nearest(); }
+      else if (phase === 'enter' && (scene3() !== home || !on)) { phase = 'exit'; target = edge; }
+      else if (phase === 'exit' && full && on && scene3() === home) { phase = 'enter'; target = spot; }
+      else if (phase === 'off' && on && now - lastScroll > 250) enter();
+
+      const walking = phase === 'exit' || phase === 'enter';
+      let face = 0;
+      if (walking) {
+        const step = (WALK_SPEED * dt) / width, gap = target - x;
+        face = Math.sign(gap) * Math.PI / 2;
+        if (isCosmicMotionReduced() || Math.abs(gap) <= step) { x = target; phase = phase === 'exit' ? 'off' : 'idle'; if (phase === 'off') full = true; }
+        else x += Math.sign(gap) * step;
+        tapLeft = 0; play(walk ?? idle);
+      } else if ((tapLeft -= dt) <= 0) play(phase === 'bust' && notice && age < notice.duration ? notice : idle);
+      yaw += (face + HERO3D.faceOffset - yaw) * Math.min(1, dt * 8);
+      body.rotation.y = yaw; body.position.x = (x - 0.5) * width;
+      bump = Math.max(0, bump - dt * 2.4); body.scale.y = 1 - Math.sin(bump * Math.PI) * 0.02;
+      mixer.update(dt);
+      if (head && !walking) {
+        const L = HERO3D.lookAt, f = 1 - Math.exp(-L.speed * dt);
+        lookX += (mx * L.yaw - lookX) * f; lookY += (my * L.pitch - lookY) * f;
+        if (headSet && head.quaternion.equals(set)) head.quaternion.copy(base); else base.copy(head.quaternion);
+        head.quaternion.multiply(off.setFromEuler(eu.set(lookY, lookX, 0))); set.copy(head.quaternion); headSet = true;
+      }
+      renderer.render(scene, camera);
+    });
+    addEventListener('pointermove', (e) => { mx = (e.clientX / innerWidth) * 2 - 1; my = (e.clientY / innerHeight) * 2 - 1; });
+    loaded = true;
+    // the close-up only plays when 3D is already on at page load, at the top of the page
+    if (phase === 'off' && on && !full && scrollY < 40) { phase = 'bust'; x = small ? 0.5 : 0.7; age = 0; }
   };
-  const nextIdle = () => {
-    if (!idles.length) return;
-    const pool = idles.length > 1 ? idles.filter((c) => c !== curClip) : idles;
-    const c = pool[Math.floor(Math.random() * pool.length)];
-    crossTo(c, HERO3D.idle.fade);
-    playLeft = Math.max(HERO3D.idle.minPlay, c.duration * Math.ceil(HERO3D.idle.minPlay / Math.max(0.5, c.duration)));
-  };
-  mixer.addEventListener('finished', () => { if (reacting) { reacting = false; nextIdle(); } });
-  nextIdle();
 
-  // procedural fallback when the file has no reaction clip: a little squash-and-bounce
-  let bump = 0;
-  const react = (region: Region) => {
-    const words = REGION_WORDS[region];
-    const specific = reacts.filter((c) => words.some((w) => c.name.toLowerCase().includes(w)));
-    const pool = specific.length ? specific : reacts.filter((c) => !Object.values(REGION_WORDS).flat().some((w) => c.name.toLowerCase().includes(w)));
-    const list = pool.length ? pool : reacts;
-    if (!list.length) { bump = 1; return; }
-    const c = list.length > 1 ? list.filter((x) => x !== lastReact)[Math.floor(Math.random() * (list.length - 1))] ?? list[0] : list[0];
-    lastReact = c; reacting = true; crossTo(c, 0.22, true);
+  const apply = () => {
+    button.setAttribute('aria-pressed', String(on));
+    root.toggleAttribute('data-companion', on);
+    if (on && !loaded) void load().catch(() => { root.removeAttribute('data-companion'); button.remove(); });
   };
-
-  // the head follows the mouse a little
-  let head: THREE.Object3D | undefined;
-  model.traverse((o) => { if (!head && /head/i.test(o.name) && !/headtop|end|nub/i.test(o.name) && (o as THREE.Bone).isBone) head = o; });
-  const headSet = new THREE.Quaternion(), headBase = new THREE.Quaternion(), headOff = new THREE.Quaternion(), euler = new THREE.Euler();
-  let headHas = false;
-  let lookX = 0, lookY = 0, mx = 0, my = 0;
-
-  // ───────── framing: from the chest up, then scrolling down shows the whole body
-  let progress = 0, shown = 0, w = 1, h = 1;
-  const heroPx = () => Math.max(1, innerHeight * HERO3D.scrollScreens);
-  const resize = () => {
-    w = canvas.clientWidth || innerWidth; h = canvas.clientHeight || innerHeight;
-    renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
-  };
-  addEventListener('resize', resize); resize();
-  const place = (p: number) => {
-    const e = smooth(p), F = HERO3D.frame;
-    const y0 = lerp(F.top.y0, F.full.y0, e), y1 = lerp(F.top.y1, F.full.y1, e), yaw = lerp(F.top.yaw, F.full.yaw, e);
-    const vis = y1 - y0, fov = THREE.MathUtils.degToRad(camera.fov);
-    // fit the height, and never let it get wider than the screen allows
-    let dist = vis / 2 / Math.tan(fov / 2);
-    const cy = (y0 + y1) / 2;
-    camera.position.set(Math.sin(yaw) * dist, cy, Math.cos(yaw) * dist); camera.lookAt(0, cy, 0);
-    const sx = small ? 0 : HERO3D.shiftX;
-    camera.setViewOffset(w, h, -sx * w, 0, w, h);
-  };
-
-  // ───────── clicking the character (Honkai-style): where you touch decides which motion plays
-  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
-  const regionAt = (cx: number, cy: number): Region | null => {
-    const r = canvas.getBoundingClientRect();
-    ndc.set(((cx - r.left) / r.width) * 2 - 1, -(((cy - r.top) / r.height) * 2 - 1));
-    ray.setFromCamera(ndc, camera);
-    const hit = ray.intersectObjects(meshes, false)[0];
-    if (!hit) return null;
-    const p = root.worldToLocal(hit.point.clone()), t = p.y / HERO3D.height;
-    if (t > 0.84) return 'head';
-    if (Math.abs(p.x) > 0.2 && t > 0.42 && t < 0.84) return 'arm';
-    if (t > 0.62) return 'chest';
-    if (t > 0.45) return 'belly';
-    return 'leg';
-  };
-  const active = () => document.documentElement.dataset.scene === 'hero' && shown > 0.5 && !document.querySelector('dialog[open]');
-  const interactive = 'a, button, input, textarea, select, summary, [role="button"], dialog, .nav-tools, header';
+  button.addEventListener('click', () => {
+    on = !on; full = true; if (phase === 'bust') phase = 'off';
+    try { localStorage.setItem(KEY, on ? '1' : '0'); } catch { /* private mode */ }
+    apply();
+  });
+  addEventListener('scroll', () => { lastScroll = performance.now(); }, { passive: true });
   addEventListener('pointerdown', (e) => {
-    if (!active() || e.button !== 0 || (e.target as Element)?.closest?.(interactive)) return;
-    const reg = regionAt(e.clientX, e.clientY);
-    if (reg) { react(reg); api.last = reg; }
+    if (on && phase === 'idle' && e.button === 0 && !(e.target as Element).closest('a, button, input, textarea, select, summary, [role="button"], dialog, header, h1, h2, p, .wc')) react(e.clientX, e.clientY);
   });
-  let hoverT = 0;
-  addEventListener('pointermove', (e) => {
-    mx = (e.clientX / innerWidth) * 2 - 1; my = (e.clientY / innerHeight) * 2 - 1;
-    const now = performance.now(); if (now - hoverT < 90 || !active()) return; hoverT = now;
-    const over = !(e.target as Element)?.closest?.(interactive) && !!regionAt(e.clientX, e.clientY);
-    document.documentElement.classList.toggle('hero3d-hover', over);
-  });
-
-  // ───────── loop: only draws while the hero is the page on screen
-  const api = { last: '' as string, clips: clips.map((c) => c.name), get progress() { return progress; }, get shown() { return shown; }, get region() { return regionAt; }, react, get playing() { return curClip?.name ?? ''; }, camera, root };
-  (window as unknown as { __hero3d: typeof api }).__hero3d = api;
-  let t0 = performance.now(), raf = 0, running = false;
-  const frame = (now: number) => {
-    raf = requestAnimationFrame(frame);
-    const dt = Math.min(0.05, (now - t0) / 1000); t0 = now;
-    if (document.documentElement.classList.contains('ed-stage-open')) return;   // hidden under the editor's 3D stage
-    const inHero = document.documentElement.dataset.scene === 'hero';
-    shown += ((inHero ? 1 : 0) - shown) * Math.min(1, dt * 7);
-    canvas.style.opacity = shown < 0.01 ? '0' : shown.toFixed(3);
-    if (shown < 0.01) return;
-    const target = Math.min(1, Math.max(0, scrollY / heroPx()));
-    progress += (target - progress) * Math.min(1, dt * 6);
-    // idle mix
-    if (!reacting) { playLeft -= dt; if (playLeft <= 0 && idles.length > 1) nextIdle(); }
-    mixer.update(dt);
-    // squash-and-bounce fallback
-    bump = Math.max(0, bump - dt * 2.4);
-    const sq = Math.sin((1 - bump) * Math.PI * 2.4) * bump * 0.025;
-    root.scale.set(1 + sq, 1 - sq * 1.2, 1 + sq);
-    // the head follows the mouse
-    if (head) {
-      const L = HERO3D.lookAt, f = 1 - Math.exp(-L.speed * dt);
-      lookX += (mx * L.yaw - lookX) * f; lookY += (my * L.pitch - lookY) * f;
-      // the mixer rewrites animated bones every frame; a bone it does not animate still holds our last offset, so go back to its own pose first
-      if (headHas && head.quaternion.equals(headSet)) head.quaternion.copy(headBase); else headBase.copy(head.quaternion);
-      euler.set(lookY, lookX, 0); headOff.setFromEuler(euler);
-      head.quaternion.multiply(headOff); headSet.copy(head.quaternion); headHas = true;
-    }
-    place(progress);
-    renderer.render(scene, camera);
-  };
-  const start = () => { if (!running) { running = true; t0 = performance.now(); raf = requestAnimationFrame(frame); } };
-  const stop = () => { running = false; cancelAnimationFrame(raf); };
-  document.addEventListener('visibilitychange', () => (document.hidden ? stop() : start()));
-  document.documentElement.dataset.hero3d = 'on';
-  document.documentElement.style.setProperty('--hero3d-screens', String(HERO3D.scrollScreens));
-  start();
-  return true;
+  full = !on;
+  apply();
 }
 
 void mountHero3D();
