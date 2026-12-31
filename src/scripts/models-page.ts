@@ -194,6 +194,7 @@ function init(page: HTMLElement) {
       anims.render();
       // animation files load after the model is already on screen
       if (entry?.anims?.length) {
+        anims.loading();
         const failed = await viewer.syncAnimations(entry.anims);
         if (my !== token) return;
         if (failed.length) say(`${t('Could not load animation', 'Không tải được animation')}: ${failed.slice(0, 3).join(', ')}`, true);

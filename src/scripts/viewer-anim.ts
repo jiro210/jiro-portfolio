@@ -17,7 +17,9 @@ export function createAnimList(stage: HTMLElement, { t, viewer }: Hooks) {
   const stop = make('button', { type: 'button', class: 'vm-anim__btn', 'data-vm-anim-stop': '', 'aria-label': t('Stop, back to rest pose', 'Dừng, về tư thế gốc'), title: t('Stop', 'Dừng') }, '■');
   const bar = make('div', { class: 'vm-anim__bar' });
   bar.append(play, open, stop);
-  box.append(list, bar);
+  const wait = make('p', { class: 'vm-anim__wait', role: 'status' }, t('Loading animations…', 'Đang tải animation…'));
+  wait.hidden = true;
+  box.append(list, wait, bar);
   box.hidden = true; list.hidden = true;
   stage.append(box);
 
@@ -25,6 +27,7 @@ export function createAnimList(stage: HTMLElement, { t, viewer }: Hooks) {
   function render() {
     const v = viewer(), clips = v?.animationList() ?? [];
     box.hidden = !clips.length;
+    wait.hidden = true; bar.hidden = false;
     if (!clips.length) { toggleList(false); list.replaceChildren(); return; }
     const current = clips.find((c) => c.id === v!.currentAnimation) ?? clips[0];
     const playing = v!.playing && current.id === v!.currentAnimation;
@@ -44,5 +47,7 @@ export function createAnimList(stage: HTMLElement, { t, viewer }: Hooks) {
   stop.addEventListener('click', () => { viewer()?.stopAnimation(); render(); });
   open.addEventListener('click', () => toggleList(list.hidden));
 
-  return { render, reset() { box.hidden = true; toggleList(false); list.replaceChildren(); } };
+  /** Shown while separately uploaded animation files download. */
+  const loading = () => { box.hidden = false; bar.hidden = true; toggleList(false); wait.hidden = false; };
+  return { render, loading, reset() { box.hidden = true; toggleList(false); list.replaceChildren(); } };
 }

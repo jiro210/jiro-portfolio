@@ -402,3 +402,11 @@ html.is-editing .ed-studio__host canvas, html.is-editing .uvv__canvas { cursor: 
 .ed-studio__rt { position: absolute; right: 12px; bottom: 34px; margin: 0; color: #7fe7ff; font-size: 12px; font-variant-numeric: tabular-nums; pointer-events: none; }
 .ed-studio__rt:empty { display: none; }
 .ed-studio__rt { bottom: auto; top: 96px; }
+
+.ed-studio__loading { position: absolute; inset: 0; z-index: 6; display: grid; place-content: center; justify-items: center; gap: 12px; color: #e6dcff; background: #100c18; font-size: 13px; }
+.ed-studio__loading[hidden] { display: none; }
+.ed-studio__loading p { margin: 0; font-variant-numeric: tabular-nums; }
+.ed-studio__spin { width: 34px; height: 34px; border: 3px solid #332a4a; border-top-color: #7fe7ff; border-radius: 50%; animation: ed-spin .8s linear infinite; }
+.ed-studio__progress { width: 200px; height: 4px; overflow: hidden; border-radius: 4px; background: #332a4a; }
+.ed-studio__progress i { display: block; height: 100%; background: #7fe7ff; transition: width .15s; }
+@keyframes ed-spin { to { transform: rotate(360deg); } }

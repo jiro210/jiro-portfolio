@@ -373,3 +373,6 @@ html[data-cosmic-motion="off"] .vm-shaders { animation: none; }
 .vm-fx input[type=range] { width: 100%; }
 .vm-fx .vm-check { display: flex; align-items: center; gap: 8px; }
 .vm-fx .vm-note { margin: 0; font-size: 12px; line-height: 1.45; color: #a9a3b1; }
+.vm-anim__bar[hidden] { display: none; }
+.vm-anim__wait { margin: 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: rgb(10 10 14 / 90%); text-align: center; }
+.vm-anim__wait[hidden] { display: none; }

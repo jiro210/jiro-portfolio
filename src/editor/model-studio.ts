@@ -51,6 +51,14 @@ export function createModelStudio(vi: boolean): Studio {
   const info = el('p', { class: 'ed-studio__info' });
   const rtLine = el('p', { class: 'ed-studio__rt', role: 'status' });
   const say = (text: string) => { note.textContent = text; note.hidden = !text; };
+  /* a model being downloaded and built covers the view, so it never looks frozen or shows the previous model */
+  const loadText = el('p', {});
+  const loadBar = el('i', {});
+  const loading = el('div', { class: 'ed-studio__loading', role: 'status', hidden: true }, el('b', { class: 'ed-studio__spin', 'aria-hidden': 'true' }), loadText, el('span', { class: 'ed-studio__progress' }, loadBar));
+  const busy = (text: string | null, fraction = 0) => {
+    loading.hidden = text === null;
+    if (text !== null) { loadText.textContent = text; loadBar.style.width = `${Math.round(fraction * 100)}%`; }
+  };
 
   /* ── thanh chế độ xem ── */
   const MODES: [ViewMode, string][] = [['shaded', t('Lit', 'Đủ sáng')], ['texture', 'Texture'], ['uv', t('UV check', 'Kiểm UV')], ['wire', t('Wireframe', 'Lưới')], ['clay', t('Clay', 'Đất sét')], ['normals', 'Normals']];
@@ -152,7 +160,7 @@ export function createModelStudio(vi: boolean): Studio {
     el('section', {}, el('header', {}, el('b', { text: 'UV map' })), uvCanvas, uvSelect,
       el('label', { class: 'ed-check' }, uvBgBox, el('span', { text: t('Texture under the UV lines', 'Lót texture dưới đường UV') })), uvOpen));
   // outliner + Weight Mode sit over the 3D view (beside the canvas host, so their clicks never pick a mesh)
-  const viewStage = el('div', { class: 'ed-studio__stage' }, host);
+  const viewStage = el('div', { class: 'ed-studio__stage' }, host, loading);
   const outliner = createViewerOutliner(viewStage, {
     t,
     viewer: () => viewer,
@@ -199,12 +207,13 @@ export function createModelStudio(vi: boolean): Studio {
       if (key !== loadedKey) {
         closeUV?.(); outliner.reset(); anims.reset(); picked = null; loadedKey = ''; mapsKey = '{}'; animKey = '';
         parts = []; uvAll = []; stats = null; info.textContent = ''; paintParts(); paintUVList(); paintUV();
-        say(t('Loading the model…', 'Đang tải mô hình…'));
+        say('');
+        busy(t('Loading the model…', 'Đang tải mô hình…'));
         [lib, uvLib] = await Promise.all([import('../scripts/model-viewer'), import('../scripts/uv-viewer')]);
         if (gone) return;
         // lighter than the public page: the editor redraws while pictures are being swapped
         viewer ??= new lib.ModelViewer(host, { dpr: 1.5, lite: false, maxTexture: 2048 });
-        result = await viewer.load(partsOf(job.entry), (f) => say(`${t('Loading the model', 'Đang tải mô hình')} ${Math.round(f * 100)}%`));
+        result = await viewer.load(partsOf(job.entry), (f) => busy(f >= 1 ? t('Building the 3D view…', 'Đang dựng khung nhìn 3D…') : `${t('Downloading model', 'Đang tải mô hình')} ${Math.round(f * 100)}%`, f));
         if (gone) return;
         loadedKey = key;
         viewer.setChannel(channel.value as Channel);
@@ -217,7 +226,8 @@ export function createModelStudio(vi: boolean): Studio {
       if (next !== mapsKey && viewer) {
         // dragging a Color Ramp re-applies many times: no message flashing over the model for that
         const plain = JSON.stringify(job.maps, (k, v) => (k === 'ramp' ? undefined : v));
-        if (reloaded || plain !== plainKey) say(t('Applying textures…', 'Đang áp texture…'));
+        if (reloaded) busy(t('Applying textures…', 'Đang áp texture…'), 1);
+        else if (plain !== plainKey) say(t('Applying textures…', 'Đang áp texture…'));
         plainKey = plain;
         result = await viewer.applyMaps(job.maps);
         if (gone) return;
@@ -225,8 +235,10 @@ export function createModelStudio(vi: boolean): Studio {
         if (picked !== null) viewer.highlightPart(picked);
       }
       if (result) { refresh(result); if (reloaded) outliner.load(); else outliner.render(); }
+      busy(null);
       const failed = [...(viewer?.failedMaps ?? [])];
       if (viewer && nextAnims !== animKey) {
+        if (job.entry.anims?.length) anims.loading();
         failed.push(...await viewer.syncAnimations(job.entry.anims ?? []));
         if (gone) return;
         animKey = nextAnims;
@@ -234,6 +246,7 @@ export function createModelStudio(vi: boolean): Studio {
       anims.render();
       say(failed.length ? `${t('Could not load', 'Không tải được')}: ${failed.slice(0, 3).join(', ')}` : '');
     } catch (e) {
+      busy(null);
       say(`${t('Could not open this model', 'Không mở được mô hình')}: ${(e as Error).message}`);
     }
   }

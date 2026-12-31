@@ -13,7 +13,7 @@ execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=c=0x203040:s=320x18
 const MODEL={id:'m1',title:'Nhân vật thử',note:'',url:'https://x.supabase.co/storage/v1/object/public/media/models/two.glb',thumb:'/favicon.svg',tris:4,textures:0,bones:0,materials:['skin','hair'],createdAt:'2026-12-29'};
 (async()=>{
 const b=await chromium.launch({args:['--use-gl=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
-const errs=[],db={models:{items:[MODEL]}},posts=[];let slowUpload=0,glbDelay=0;
+const errs=[],db={models:{items:[MODEL]}},posts=[];let slowUpload=0,glbDelay=0,slowModel=0;
 const json=(r,body,status=200)=>r.fulfill({status,contentType:'application/json',headers:{'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'*'},body:JSON.stringify(body)});
 const file=(r,p,type)=>r.fulfill({status:200,headers:{'access-control-allow-origin':'*'},contentType:type,body:fs.readFileSync(p)});
 async function supabase(r){
@@ -28,6 +28,7 @@ async function supabase(r){
   }
   if(u.includes('/storage/v1/object/public/')){
     if(/wave\.glb/.test(u))return file(r,WAVE,'model/gltf-binary');
+    if(/\.glb/.test(u)&&slowModel)await new Promise(x=>setTimeout(x,slowModel));
     if(/\.glb/.test(u))return file(r,GLB,'model/gltf-binary');
     if(/\.webm/.test(u))return file(r,CLIP,'video/webm');
     return file(r,/half\.png/.test(u)?HALF:RED,'image/png');
@@ -141,7 +142,9 @@ ok(await ed('[data-vm-weight-mode]').isHidden(),'model không rig thì không c�
 /* model có xương */
 {const two=fs.readFileSync(GLB);execFileSync('node',[path.join(__dirname,'make-fixture.mjs'),GLB,'rigged']);
 db.models={items:[{...MODEL,url:MODEL.url.replace('two','rig'),bones:4}]};
-await goto('music');await p.reload();await p.waitForSelector('.ed-side',{timeout:60000});await goto('models');await p.waitForSelector('.ed-studio__part',{timeout:90000});
+await goto('music');await p.reload();await p.waitForSelector('.ed-side',{timeout:60000});slowModel=4000;await goto('models');
+await p.locator('.ed-studio__loading').waitFor({timeout:30000});ok(true,'admin: đang tải model thì có màn loading');await shot('models-loading');slowModel=0;
+await p.waitForSelector('.ed-studio__part',{timeout:90000});await p.locator('.ed-studio__loading').waitFor({state:'hidden'});ok(true,'tải xong thì màn loading tắt');
 await ed('[data-vm-weight-mode]').click();await ed('.vm-weight').waitFor();
 await ed('[data-vm-bones-tab]').click();await ed('[data-vm-tree] li[data-bone="Hips"] .vm-bname').click();await p.waitForTimeout(600);
 ok((await ed('[data-vm-weight-name]').textContent())==='Hips','admin: bật Weight Mode rồi chọn bone thì hiện weight');
