@@ -42,6 +42,11 @@ export async function mountHero3D() {
   const params = new URLSearchParams(location.search);
   if (!canvas || params.has('edit') || params.get('hero3d') === 'off') return;
   lockSections();
+  // touch screens snap with CSS; the Works controls no longer slide up under the menu
+  const page = document.createElement('style');
+  page.textContent = '@media (pointer:coarse){html{scroll-snap-type:y proximity}#hero,#selected-work,#services{scroll-snap-align:start}}'
+    + 'html:not([data-scene="works"]):not(.is-editing) .wc__controls{visibility:hidden}';
+  document.head.append(page);
   // the Story 3D character is a stand-in for testing: never on the live site
   const live = ['jiro.id.vn', 'www.jiro.id.vn', 'jiro-portfolio.vercel.app'].includes(location.hostname);
   let src = '';
@@ -113,7 +118,7 @@ export async function mountHero3D() {
 
     let last = performance.now(), yaw = 0, headSet = false;
     renderer.setAnimationLoop((now) => {
-      const dt = Math.min(0.05, (now - last) / 1000); last = now;
+      const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now;
       const visible = on || phase === 'exit';
       canvas.style.opacity = visible && phase !== 'off' && SCENES.includes(scene3()) ? '1' : '0';
       if (!canvas.isConnected || document.hidden || !SCENES.includes(scene3())) return;
