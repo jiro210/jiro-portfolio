@@ -69,6 +69,7 @@ function lightbox(items: WorkItem[], initial: number, trigger: HTMLElement, onCl
     img.alt = item.title;
     caption.textContent = [item.title, item.description].filter(Boolean).join(' · ');
     zoom = 1; tx = ty = 0; img.style.transition = 'none'; img.style.opacity = ''; paint();
+    if (!reduced) caption.animate([{ opacity: 0, transform: 'translateY(6px)', filter: 'blur(5px)' }, { opacity: 1, transform: 'none', filter: 'blur(0)' }], { duration: 420, delay: 80, easing: 'cubic-bezier(.22, 1, .36, 1)', fill: 'backwards' });
   };
   const go = (step: number) => { index = (index + step + items.length) % items.length; show(); };
   const thumbRect = () => { const t = trigger.isConnected ? (trigger.querySelector('img') ?? trigger) : null; const r = t?.getBoundingClientRect(); return r && r.width > 0 ? r : null; };
@@ -237,7 +238,9 @@ export function renderIllustrations(works: WorkItem[] | null, layout: Layout['ga
       stage.append(arc.el);
       arc.start();
     }
-    if (animate && !isCosmicMotionReduced()) (arc?.el ?? grid!).animate([{ opacity: 0, transform: 'scale(.96)' }, { opacity: 1, transform: 'none' }], { duration: 450, easing: 'cubic-bezier(.2, .8, .2, 1)' });
+    if (animate && !on && !isCosmicMotionReduced()) grid!.querySelectorAll<HTMLElement>('.gallery__item').forEach((tile, i) => tile.animate(
+      [{ opacity: 0, transform: 'translateY(18px) scale(.96)', filter: 'blur(8px)' }, { opacity: 1, transform: 'none', filter: 'blur(0)' }],
+      { duration: 620, delay: Math.min(i, 12) * 45, easing: 'cubic-bezier(.22, 1, .36, 1)', fill: 'backwards' }));
   }
 
   function render(focus = false) {
