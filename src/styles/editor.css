@@ -386,3 +386,19 @@ html.is-editing .ed-studio__host canvas, html.is-editing .uvv__canvas { cursor: 
 
 .ed-animrow { display: flex; gap: 4px; align-items: center; margin-bottom: 4px; }
 .ed-animrow .ed-input { flex: 1; min-width: 0; }
+
+/* Color Ramp (alpha) */
+.ed-ramp { display: grid; gap: 8px; margin: 4px 0 8px; padding: 8px; border: 1px solid #332a4a; border-radius: 10px; }
+.ed-ramp__head { display: flex; gap: 6px; align-items: center; }
+.ed-ramp__head b { flex: 1; font-size: 12px; }
+.ed-ramp__head .ed-input { width: auto; }
+.ed-ramp__bar { position: relative; height: 22px; margin: 0 7px 12px; border: 1px solid #4a3e68; border-radius: 4px; cursor: copy; touch-action: none; }
+.ed-ramp__stop { position: absolute; top: 14px; width: 14px; height: 18px; padding: 0; transform: translateX(-50%); border: 2px solid #9b8fb8; border-radius: 4px; background: hsl(0 0% var(--grey)); cursor: ew-resize; touch-action: none; }
+.ed-ramp__stop.is-on { border-color: #ffd166; z-index: 1; }
+.ed-ramp__row { display: grid; grid-template-columns: 80px minmax(0, 1fr) auto; gap: 8px; align-items: end; }
+.ed-ramp__row label { display: grid; gap: 2px; min-width: 0; font-size: 12px; }
+.ed-ramp__row input[type="range"] { width: 100%; }
+.ed-ramp__note { color: #85799c; font-size: 12px; }
+.ed-studio__rt { position: absolute; right: 12px; bottom: 34px; margin: 0; color: #7fe7ff; font-size: 12px; font-variant-numeric: tabular-nums; pointer-events: none; }
+.ed-studio__rt:empty { display: none; }
+.ed-studio__rt { bottom: auto; top: 96px; }

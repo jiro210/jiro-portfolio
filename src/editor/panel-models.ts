@@ -10,6 +10,8 @@ import type { Ctx } from './ctx';
 import { el } from './dom';
 import { locale } from '../scripts/layout-apply';
 import { dropZone, hint, section } from './fields';
+import { rampField } from './color-ramp-field';
+import type { Ramp } from '../scripts/color-ramp';
 import { expandUpload, fetchModels, publishModel, renderCover, replaceModelFiles, MAX_BYTES, saveModels, type ModelEntry } from '../lib/models-store';
 import { uploadMedia } from '../lib/media';
 import type { ChannelTarget, MatMaps, Slot } from '../scripts/model-viewer';
@@ -24,6 +26,8 @@ let items: ModelEntry[] = [];
 let selected = '';
 let fetched = false;
 const openMats = new Set<string>();
+const rampStop = new Map<string, number>();
+let dragging = false, redrawLater = false;
 const pending: Pending[] = [];
 let saving: Promise<void> = Promise.resolve();
 
@@ -92,6 +96,30 @@ export function modelsPanel(ctx: Ctx, studio: Studio): HTMLElement {
       input);
   };
 
+  /* Color Ramp: kéo là khung 3D đổi theo, thả ra mới lưu. */
+  const withRamp = (ramp: Ramp | undefined): Change => (now) => { const n = { ...now }; if (ramp) n.ramp = ramp; else delete n.ramp; return n; };
+  let liveRamp: Pending | null = null;
+  let previewTimer = 0;
+  const rampBlock = (m: ModelEntry, mat: string, value: Ramp | undefined) => {
+    const key = `${m.id}/${mat}`;
+    const stage = (ramp: Ramp | undefined) => {
+      const change = withRamp(ramp && (JSON.parse(JSON.stringify(ramp)) as Ramp));
+      if (liveRamp && liveRamp.id === m.id && liveRamp.mat === mat && pending.includes(liveRamp)) liveRamp.change = change;
+      else pending.push(liveRamp = { id: m.id, mat, change });
+    };
+    return rampField({
+      t, value,
+      selected: { get: () => rampStop.get(key) ?? 0, set: (i) => void rampStop.set(key, i) },
+      preview: (ramp) => { stage(ramp); if (!previewTimer) previewTimer = window.setTimeout(() => { previewTimer = 0; void preview(); }, 120); },
+      commit: (ramp) => {
+        stage(ramp); const item = liveRamp!; liveRamp = null;
+        void preview();
+        void setMaps(m.id, mat, item.change).then(() => { pending.splice(pending.indexOf(item), 1); void preview(); });
+      },
+      dragging: (on) => { dragging = on; if (!on && redrawLater) { redrawLater = false; draw(); } },
+    });
+  };
+
   const materialBlock = (m: ModelEntry, mat: string) => {
     const maps: MatMaps = effective(m)[mat] ?? {};
     const slot = (s: Slot) => slotRow(m, mat, SLOT_LABEL[s], maps[s], s, (url) => (now) => { const n = { ...now }; if (url) n[s] = url; else delete n[s]; return n; });
@@ -108,13 +136,13 @@ export function modelsPanel(ctx: Ctx, studio: Studio): HTMLElement {
       s.addEventListener('change', () => void setMaps(m.id, mat, (now) => ({ ...now, packed: { ...now.packed!, [ch]: s.value as ChannelTarget } })));
       return el('label', { class: 'ed-chanrow' }, el('b', { class: `ed-chan__${ch}`, text: ch.toUpperCase() }), s);
     };
-    const count = Object.entries(maps).filter(([k, v]) => (k === 'packed' ? !!(v as { url?: string }).url : !!v)).length;
+    const count = Object.entries(maps).filter(([k, v]) => k !== 'ramp' && (k === 'packed' ? !!(v as { url?: string }).url : !!v)).length;
     const sub = (title: string, ...kids: Node[]) => el('div', { class: 'ed-sub-block' }, el('h5', { class: 'ed-sub', text: title }), ...kids);
     const key = `${m.id}/${mat}`;
     const box = el('details', { class: 'ed-group ed-mat', 'data-mat': mat, open: openMats.has(key) },
       el('summary', { class: 'ed-group__head' }, el('span', { class: 'ed-mat__name', text: mat }), el('small', { text: count ? `${count} map` : t('no maps', 'chưa có map') })),
       el('div', { class: 'ed-group__body' },
-        sub(t('Colour & detail', 'Màu và chi tiết'), slot('diffuse'), slot('diffuseAlpha'), slot('normal')),
+        sub(t('Colour & detail', 'Màu và chi tiết'), slot('diffuse'), slot('diffuseAlpha'), ...(maps.diffuseAlpha ? [rampBlock(m, mat, maps.ramp)] : []), slot('normal')),
         sub(t('Surface', 'Bề mặt'),
           el('label', { class: 'ed-check' }, toggle, el('span', { text: t('Packed texture (ORM) – split into R/G/B', 'Texture gộp (ORM) – tách kênh R/G/B') })),
           packedOn
@@ -205,6 +233,7 @@ export function modelsPanel(ctx: Ctx, studio: Studio): HTMLElement {
   };
 
   function draw() {
+    if (dragging) { redrawLater = true; return; }   // never pull a stop out from under the pointer
     if (!current()) selected = items[0]?.id ?? '';
     library.replaceChildren(...(items.length ? items.map((m, i) => {
       const on = m.id === selected;

@@ -7,9 +7,9 @@ import { WebGLPathTracer } from 'three-gpu-pathtracer';
 
 export const RT_SAMPLES = 300;
 
-export function createPathTracer(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera) {
+export function createPathTracer(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, bounces = 5) {
   const tracer = new WebGLPathTracer(renderer);
-  tracer.bounces = 5;
+  tracer.bounces = bounces;
   tracer.filterGlossyFactor = 0.5;   // tames fireflies from the small softboxes
   tracer.tiles.set(2, 2);            // keeps the page responsive while it refines
   tracer.textureSize.set(2048, 2048);

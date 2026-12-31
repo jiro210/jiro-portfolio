@@ -8,6 +8,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
 import { ViewerPost, type Look } from './viewer-post';
+import { rampLut, type Ramp } from './color-ramp';
 import { studioEnvironment } from './studio-env';
 import { applySubsurface } from './sss';
 import type { PathTracer } from './path-trace';
@@ -31,7 +32,7 @@ export const SLOTS: Slot[] = ['diffuse', 'diffuseAlpha', 'specular', 'roughness'
 export type ChannelTarget = Slot | 'none';
 /** One packed texture (e.g. ORM) whose R, G and B channels are routed to slots. */
 export type Packed = { url: string; r: ChannelTarget; g: ChannelTarget; b: ChannelTarget };
-export type MatMaps = Partial<Record<Slot, string>> & { packed?: Packed };
+export type MatMaps = Partial<Record<Slot, string>> & { packed?: Packed; ramp?: Ramp };
 export type Src = string | File;
 const SLOT_PROP: Record<Slot, [Channel, string | null]> = { diffuse: ['map', null], diffuseAlpha: ['map', null], specular: ['specularIntensityMap', null], roughness: ['roughnessMap', 'roughness'], metallic: ['metalnessMap', 'metalness'], ao: ['aoMap', null], normal: ['normalMap', null], clearcoat: ['clearcoatMap', 'clearcoat'], transmission: ['transmissionMap', 'transmission'], emission: ['emissiveMap', null], subsurface: ['sssMap', null] };
 
@@ -52,6 +53,16 @@ function greyToAlpha(tex: THREE.Texture): THREE.Texture {
   const g = c.getContext('2d', { willReadFrequently: true })!; g.drawImage(img, 0, 0);
   const d = g.getImageData(0, 0, c.width, c.height);
   for (let i = 0; i < d.data.length; i += 4) { d.data[i + 3] = d.data[i]; d.data[i] = d.data[i + 1] = d.data[i + 2] = 255; }
+  g.putImageData(d, 0, 0);
+  return new THREE.CanvasTexture(c);
+}
+/** The cut-out mask of a texture pushed through a Color Ramp. */
+function rampAlpha(tex: THREE.Texture, ramp: Ramp): THREE.Texture {
+  const img = tex.image as CanvasImageSource & { width: number; height: number };
+  const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+  const g = c.getContext('2d', { willReadFrequently: true })!; g.drawImage(img, 0, 0);
+  const d = g.getImageData(0, 0, c.width, c.height), lut = rampLut(ramp);
+  for (let i = 3; i < d.data.length; i += 4) d.data[i] = lut[d.data[i]];
   g.putImageData(d, 0, 0);
   return new THREE.CanvasTexture(c);
 }
@@ -130,6 +141,8 @@ export class ModelViewer {
   private room!: THREE.Texture;
   private studio: THREE.Texture | null = null;
   private rtWanted = false;
+  private rtSamples = 300;
+  private rtBounces = 5;
   private rtStale = true;
   private rtBuilding = false;
   private tracer: PathTracer | null = null;
@@ -202,7 +215,7 @@ export class ModelViewer {
     if (this.rtStale) { void this.buildTracer(); return false; }
     const tracer = this.tracer; if (!tracer) return false;
     if (moved) tracer.updateCamera();
-    if (tracer.samples < 300) { tracer.renderSample(); this.onRayTrace?.(Math.floor(tracer.samples), 300); }
+    if (tracer.samples < this.rtSamples) { tracer.renderSample(); this.onRayTrace?.(Math.floor(tracer.samples), this.rtSamples); }
     this.dirty = false;
     return true;
   }
@@ -212,11 +225,11 @@ export class ModelViewer {
     this.rtBuilding = true;
     try {
       const { createPathTracer } = await import('./path-trace');
-      this.onRayTrace?.(0, 300);
+      this.onRayTrace?.(0, this.rtSamples);
       await new Promise((r) => setTimeout(r, 60));   // let the "preparing" line show before the BVH is built
       if (this.disposed || !this.rtWanted || !this.rtFloor?.parent) return;
       this.tracer?.dispose();
-      this.tracer = createPathTracer(this.renderer, this.scene, this.camera);
+      this.tracer = createPathTracer(this.renderer, this.scene, this.camera, this.rtBounces);
       this.rtStale = false;
     } catch (e) {
       console.warn('[ray trace]', e);
@@ -293,6 +306,7 @@ export class ModelViewer {
     this.bounce.intensity = look.lumen ? 0.2 : 0;
     this.scene.environmentIntensity = look.lumen ? 0.9 : studio ? 0.75 : 0.5;
     this.rtWanted = !!look.rt; this.rtStale = true;
+    this.rtSamples = look.samples ?? 300; this.rtBounces = look.bounces ?? 5;
     if (!look.rt && this.rtFloor?.parent) this.leaveRtScene();
     this.key.castShadow = look.lumen && this.shadowsOk;
     if (look.lumen && this.shadowsOk) this.fitShadow(mobile ? 1024 : 2048); else this.floor && (this.floor.visible = false);
@@ -536,6 +550,7 @@ export class ModelViewer {
     if (needPhysical && !(base as any).isMeshPhysicalMaterial) { m = new THREE.MeshPhysicalMaterial(); THREE.MeshStandardMaterial.prototype.copy.call(m, base); m.defines = { STANDARD: '', PHYSICAL: '' }; m.name = base.name; } else m = base.clone();
     const put = (slot: Slot, tex: THREE.Texture) => {
       const [prop, factor] = SLOT_PROP[slot];
+      if (slot === 'diffuseAlpha' && spec.ramp) tex = rampAlpha(tex, spec.ramp);
       if (slot === 'specular') tex = greyToAlpha(tex); // three reads specular intensity from the alpha channel
       const colour = slot === 'diffuse' || slot === 'diffuseAlpha', srgb = colour || slot === 'emission' || slot === 'subsurface';
       tex.flipY = flipY; tex.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; tex.channel = 0; tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.anisotropy = 8; tex.needsUpdate = true;
@@ -767,6 +782,7 @@ export class ModelViewer {
   }
 
   private apply() {
+    this.rtStale = true;   // the ray tracer holds its own copy of materials and visibility
     this.applyBackground();
     this.rtStale = true;
     for (const o of this.overlays) o.removeFromParent();

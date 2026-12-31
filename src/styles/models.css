@@ -373,3 +373,18 @@ html[data-cosmic-motion="off"] { .vm-bones, .vm-bones.is-open, .vm-weight-mode[a
 .vm-anim__list small { flex: none; color: #a9a3b1; font-size: 12px; }
 /* the weight card sits bottom centre: on narrow views the list moves above it */
 @media (max-width: 1100px) { :has(> .vm-weight:not([hidden])) > .vm-anim { bottom: 136px; } }
+
+/* ── shader balls under the Lit button (public viewer and admin) ── */
+.vm-shaders { position: absolute; z-index: 20; display: flex; gap: 4px; padding: 6px; border: 1px solid var(--line, #332a4a); border-radius: 14px; background: rgb(10 10 14 / 95%); animation: vm-fan .18s ease-out; }
+.vm-shaders[hidden] { display: none; }
+.vm-shaders button { display: grid; justify-items: center; gap: 4px; width: 68px; padding: 6px 2px; border: 1px solid transparent; border-radius: 10px; color: #e8e4ee; background: none; font: inherit; font-size: 12px; line-height: 1.2; cursor: pointer; }
+.vm-shaders button:hover { background: rgb(255 255 255 / 10%); }
+.vm-shaders button[aria-pressed="true"] { border-color: #7fe7ff; background: rgb(127 231 255 / 18%); }
+.vm-shaders .vm-orb { width: 26px; height: 26px; border-radius: 50%; }
+.vm-orb--off { background: radial-gradient(circle at 35% 30%, #fff, #c97b6a 45%, #3a1f30); }
+.vm-orb--pathtrace { background: radial-gradient(circle at 35% 28%, #fff 0 8%, #8fd6ff 22%, #2b5c9e 55%, #0a1630); }
+.vm-orb--cycles { background: radial-gradient(circle at 35% 28%, #fff 0 8%, #ffc078 24%, #b5541c 55%, #2a0f05); }
+.vm-orb--lumen { background: radial-gradient(circle at 35% 28%, #fff 0 8%, #b9a6ff 24%, #4b3a9e 55%, #ff9d62 100%); }
+@keyframes vm-fan { from { transform: translateY(-8px) scale(.9); opacity: 0; } }
+@media (max-width: 420px) { .vm-shaders button { width: 60px; } }
+html[data-cosmic-motion="off"] .vm-shaders { animation: none; }

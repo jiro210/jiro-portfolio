@@ -48,6 +48,14 @@ const box=await p.locator('.vm-shade').boundingBox(),stage=await p.locator('[dat
 ok(box.x+box.width>stage.x+stage.width-30&&box.y<stage.y+40,'nằm ở góc trên bên phải',JSON.stringify(box));
 await p.click('.vm-shade [data-mode="wire"]');ok(await p.getAttribute('[data-mode="wire"]','aria-pressed')==='true'&&/Wireframe|Lưới/.test(await p.textContent('[data-vm-modes-label]')),'bấm là chuyển ngay');
 await p.click('.vm-shade [data-mode="shaded"]');
+/* menu shading */
+await p.hover('[data-vm-modes] [data-mode="shaded"]');await p.locator('[data-vm-shaders] button').first().waitFor();
+ok(await p.locator('[data-vm-stage] [data-vm-shaders] button').count()===4,'rê vào Lit xổ 4 bóng');await shot('vm-shaders');
+await p.click('[data-vm-stage] [data-shader="lumen"]');ok(await p.inputValue('[data-vm-fx-preset]')==='lumen'&&(await p.textContent('[data-vm-modes-label]'))==='Lumen','chọn Lumen');
+await p.hover('[data-vm-modes] [data-mode="shaded"]');await p.click('[data-vm-stage] [data-shader="pathtrace"]');
+await p.locator('[data-vm-rt]').waitFor({timeout:60000}).catch(()=>{});ok(await p.inputValue('[data-vm-fx-preset]')==='pathtrace','chọn Ray Tracing');
+await p.hover('[data-vm-modes] [data-mode="shaded"]');await p.click('[data-vm-stage] [data-shader="off"]');
+ok(await p.locator('[data-vm-rt]').isHidden()&&await p.locator('[data-vm-shaders]').isHidden(),'về Lit, menu tự đóng sau khi chọn');await p.mouse.move(600,400);
 /* outliner: bấm mới mở, bấm lại mới đóng */
 ok(!(await isOpen()),'outliner đóng sẵn');
 await p.hover('[data-vm-bones-tab]');await p.waitForTimeout(400);ok(!(await isOpen()),'rê chuột không tự mở');

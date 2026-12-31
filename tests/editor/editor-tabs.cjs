@@ -8,6 +8,7 @@ const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'ed-')),GLB=path.join(tmp,'two.gl
 execFileSync('node',[path.join(__dirname,'make-fixture.mjs'),GLB]);
 const WAVE=path.join(tmp,'wave.glb');execFileSync('node',[path.join(__dirname,'make-fixture.mjs'),WAVE,'anim']);
 execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=c=red:s=64x64','-frames:v','1',RED]);
+const HALF=path.join(tmp,'half.png');execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=c=red:s=64x64,format=rgba,colorchannelmixer=aa=0.5','-frames:v','1',HALF]);
 execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=c=0x203040:s=320x180:d=1:r=24','-c:v','libvpx',CLIP]);
 const MODEL={id:'m1',title:'Nhân vật thử',note:'',url:'https://x.supabase.co/storage/v1/object/public/media/models/two.glb',thumb:'/favicon.svg',tris:4,textures:0,bones:0,materials:['skin','hair'],createdAt:'2026-12-29'};
 (async()=>{
@@ -29,7 +30,7 @@ async function supabase(r){
     if(/wave\.glb/.test(u))return file(r,WAVE,'model/gltf-binary');
     if(/\.glb/.test(u))return file(r,GLB,'model/gltf-binary');
     if(/\.webm/.test(u))return file(r,CLIP,'video/webm');
-    return file(r,RED,'image/png');
+    return file(r,/half\.png/.test(u)?HALF:RED,'image/png');
   }
   if(u.includes('/storage/v1/object/')){if(slowUpload)await new Promise(x=>setTimeout(x,slowUpload));return json(r,{Key:'ok'})}
   return json(r,[]);
@@ -99,6 +100,30 @@ await p.click('.ed-studio__side header .ed-mini');
 /* gỡ texture thì về như cũ */
 await p.locator('.ed-mat[data-mat="skin"] .ed-slot button[title="Remove"], .ed-mat[data-mat="skin"] .ed-slot button[title="Gỡ"]').first().click();
 await p.waitForFunction(()=>document.querySelector('.ed-studio__host').dataset.textures==='0',null,{timeout:20000});ok(await reds()<before+200,'gỡ texture thì model về màu gốc');
+/* Color Ramp của Diffuse + Alpha: ảnh alpha 0.5, ngưỡng cắt 0.4 */
+{const ramp=sel=>p.locator('.ed-mat[data-mat="skin"] '+sel);
+const rampSaved=()=>db.models.items[0].maps.skin?.ramp;
+const waitReds=async(test)=>{let n=0;for(let i=0;i<20;i++){n=await reds();if(test(n))break}return n};
+await ramp('input[data-slot="diffuseAlpha"]').setInputFiles(HALF);await ramp('[data-ramp]').waitFor({timeout:30000});
+let n=await waitReds(n=>n>before+2000);ok(n>before+2000,'ảnh alpha hiện ra khi chưa chỉnh ramp',String(n));
+await ramp('[data-ramp-stop]').nth(1).click();await ramp('[data-ramp-value]').fill('0.3');
+n=await waitReds(n=>n<before+200);ok(n<before+200,'hạ mốc trắng thì phần alpha bị cắt',String(n));
+await p.waitForTimeout(800);ok(rampSaved()?.stops.at(-1).value===0.3,'ramp được lưu',JSON.stringify(rampSaved()));
+await shot('models-ramp');
+const bar=await ramp('[data-ramp-bar]').boundingBox();await p.mouse.click(bar.x+bar.width*.25,bar.y+bar.height/2);await p.waitForTimeout(800);
+ok(await ramp('[data-ramp-stop]').count()===3&&rampSaved().stops.length===3,'bấm vào thanh là thêm mốc',JSON.stringify(rampSaved()));
+const h=await ramp('[data-ramp-stop]').nth(1).boundingBox();await p.mouse.move(h.x+h.width/2,h.y+h.height/2);await p.mouse.down();await p.mouse.move(bar.x+bar.width*.6,h.y+h.height/2,{steps:6});await p.mouse.up();await p.waitForTimeout(800);
+ok(Math.abs(rampSaved().stops[1].pos-.6)<.05,'kéo được mốc',JSON.stringify(rampSaved()));
+await ramp('[data-ramp-mode]').selectOption('constant');await p.waitForTimeout(800);ok(rampSaved().mode==='constant','đổi Linear / Constant');
+await ramp('[data-ramp-delete]').click();await p.waitForTimeout(800);ok(rampSaved().stops.length===2,'xoá mốc');
+await ramp('[data-ramp-reset]').click();n=await waitReds(n=>n>before+2000);ok(!rampSaved()&&n>before+2000,'đặt lại thì như ảnh gốc',String(n));
+await ramp('.ed-slot button[title="Remove"]').click();await p.waitForFunction(()=>document.querySelector('.ed-studio__host').dataset.textures==='0',null,{timeout:20000});}
+/* menu shading dưới nút Lit */
+await p.hover('.ed-studio__bar [data-mode="shaded"]');await p.locator('[data-vm-shaders] button').first().waitFor();
+ok(await p.locator('.ed-studio [data-vm-shaders] button').count()===4,'admin: rê vào Lit xổ 4 bóng');await p.waitForTimeout(400);await shot('models-shaders');
+await p.click('.ed-studio [data-shader="cycles"]');await p.waitForFunction(()=>/Ray trac/.test(document.querySelector('.ed-studio__rt').textContent),null,{timeout:60000});
+ok(/1024|not available/.test(await p.textContent('.ed-studio__rt')),'admin: Cycles chạy path tracing 1024 mẫu',await p.textContent('.ed-studio__rt'));
+await p.hover('.ed-studio__bar [data-mode="shaded"]');await p.click('.ed-studio [data-shader="off"]');ok(await p.textContent('.ed-studio__rt')==='','quay về Lit thì hết ray tracing');
 /* chế độ xem và UV toàn màn hình */
 for(const mode of['uv','wire','clay','normals','texture','shaded'])await p.click(`.ed-studio__bar [data-mode="${mode}"]`);
 ok(await p.locator('.ed-studio__channel').isHidden(),'đổi chế độ xem được');

@@ -7,6 +7,7 @@ import { isCosmicMotionReduced } from './cosmic-motion';
 import { fetchModels, partsOf, type ModelEntry as Entry } from '../lib/models-store';
 import { createViewerOutliner } from './viewer-outliner';
 import { createAnimList } from './viewer-anim';
+import { createShadingMenu, SHADERS, type Shader } from './viewer-shading';
 import { LOOKS, LOOK_OFF, type Look, type ToneName } from './viewer-post';
 import { quality } from './quality';
 import type { Channel, ModelStats, ModelViewer, PartInfo, UVMesh, ViewMode } from './model-viewer';
@@ -70,7 +71,7 @@ function init(page: HTMLElement) {
     h.append(b);
   });
   function readLook(): Look {
-    if (fxPreset.value === 'pathtrace') return { ...LOOKS.pathtrace, exposure: +fx('exposure').value, tone: fxTone.value as ToneName };
+    if (LOOKS[fxPreset.value]?.rt) return { ...LOOKS[fxPreset.value], exposure: +fx('exposure').value, tone: fxTone.value as ToneName };
     const on = fxPreset.value !== 'off' || fx('ao').checked || fx('lumen').checked || +fx('bloom').value > 0 || +fx('vignette').value > 0 || +fx('aberration').value > 0 || fxTone.value !== 'aces' || +fx('exposure').value !== 1;
     return { ...LOOK_OFF, on, tone: fxTone.value as ToneName, exposure: +fx('exposure').value, bloom: +fx('bloom').value, vignette: +fx('vignette').value, aberration: +fx('aberration').value, grain: fxPreset.value === 'off' ? 0 : .04, ao: fx('ao').checked, lumen: fx('lumen').checked };
   }
@@ -356,7 +357,13 @@ function init(page: HTMLElement) {
     if (!silent) viewer?.setMode(m);
   }
   const wide = matchMedia('(min-width: 901px)');   // PC has room to keep every shading mode on screen
-  if (!wide.matches) fxPreset.querySelector('option[value="pathtrace"]')?.remove();   // ray tracing is for PCs
+  if (!wide.matches) for (const id of ['pathtrace', 'cycles']) fxPreset.querySelector(`option[value="${id}"]`)?.remove();   // ray tracing is for PCs
+  createShadingMenu($('[data-vm-modes] [data-mode="shaded"]'), $('[data-vm-stage]'), {
+    t,
+    available: () => (wide.matches ? ['off', 'pathtrace', 'cycles', 'lumen'] : quality().model.fx ? ['off', 'lumen'] : ['off']),
+    current: () => (SHADERS.some((s) => s.id === fxPreset.value) ? (fxPreset.value as Shader) : 'off'),
+    pick: (id) => { setMode('shaded'); fxPreset.value = id; fxPreset.dispatchEvent(new Event('change')); $('[data-vm-modes-label]').textContent = SHADERS.find((s) => s.id === id)!.name; },
+  });
   modal.querySelectorAll<HTMLElement>('[data-mode]').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode as ViewMode)));
   channelSel.addEventListener('change', () => viewer?.setChannel(channelSel.value as Channel));
   if (!quality().model.fx && !wide.matches) $('[data-tool="fx"]').hidden = true;   // HD on phones: no post-processing; a PC keeps the Render panel

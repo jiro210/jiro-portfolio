@@ -8,6 +8,8 @@ import type { Channel, FittedClip, MatMaps, ModelStats, ModelViewer, PartInfo, U
 import { el } from './dom';
 import { createViewerOutliner, ICONS } from '../scripts/viewer-outliner';
 import { createAnimList } from '../scripts/viewer-anim';
+import { createShadingMenu, type Shader } from '../scripts/viewer-shading';
+import { LOOKS } from '../scripts/viewer-post';
 
 export type Studio = {
   el: HTMLElement;
@@ -37,6 +39,7 @@ export function createModelStudio(vi: boolean): Studio {
   let picked: number | null = null;
   let loadedKey = '';
   let mapsKey = '';
+  let plainKey = '';
   let animKey = '';
   let gone = false;
   let closeUV: (() => void) | null = null;
@@ -46,6 +49,7 @@ export function createModelStudio(vi: boolean): Studio {
   const host = el('div', { class: 'ed-studio__host' });
   const note = el('p', { class: 'ed-studio__note', role: 'status' });
   const info = el('p', { class: 'ed-studio__info' });
+  const rtLine = el('p', { class: 'ed-studio__rt', role: 'status' });
   const say = (text: string) => { note.textContent = text; note.hidden = !text; };
 
   /* ── thanh chế độ xem ── */
@@ -53,6 +57,13 @@ export function createModelStudio(vi: boolean): Studio {
   const channel = el('select', { class: 'ed-input ed-studio__channel', 'aria-label': t('Map to show', 'Map muốn xem'), hidden: true },
     ...CHANNEL_NAME.map(([id, name]) => el('option', { value: id, text: name })));
   const modeButtons = MODES.map(([id, label]) => el('button', { type: 'button', class: 'ed-mini', 'data-mode': id, 'aria-pressed': String(id === 'shaded'), text: label, onclick: () => setMode(id) }));
+  let shader: Shader = 'off';
+  function applyShader() {
+    if (!viewer) return;
+    viewer.onRayTrace = (n, total, error) => { rtLine.textContent = error ? t('Ray tracing is not available on this device.', 'Máy này không chạy được ray tracing.') : n === null ? '' : n >= total ? t('Ray traced ✓', 'Ray tracing xong ✓') : `Ray tracing ${Math.floor(n)}/${total}`; };
+    viewer.setLook(LOOKS[shader]);
+    if (!LOOKS[shader].rt) rtLine.textContent = '';
+  }
   function setMode(mode: ViewMode) {
     modeButtons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
     channel.hidden = mode !== 'texture';
@@ -151,7 +162,13 @@ export function createModelStudio(vi: boolean): Studio {
   });
   const anims = createAnimList(viewStage, { t, viewer: () => viewer });
   const root = el('div', { class: 'ed-studio' },
-    el('div', { class: 'ed-studio__view' }, viewStage, bar, note, info), side);
+    el('div', { class: 'ed-studio__view' }, viewStage, bar, note, rtLine, info), side);
+  createShadingMenu(modeButtons[0], root.querySelector<HTMLElement>('.ed-studio__view')!, {
+    t,
+    available: () => (matchMedia('(min-width: 901px)').matches ? ['off', 'pathtrace', 'cycles', 'lumen'] : ['off', 'lumen']),
+    current: () => shader,
+    pick: (id) => { shader = id; setMode('shaded'); applyShader(); },
+  });
 
   // bấm (không kéo) lên mô hình = chọn phần đó
   let down: { x: number; y: number } | null = null;
@@ -194,9 +211,13 @@ export function createModelStudio(vi: boolean): Studio {
         viewer.setWireOverlay(wireBtn.getAttribute('aria-pressed') === 'true');
         viewer.setGrid(gridBtn.getAttribute('aria-pressed') === 'true');
         viewer.setAutoRotate(spinBtn.getAttribute('aria-pressed') === 'true');
+        applyShader();
       }
       if (next !== mapsKey && viewer) {
-        say(t('Applying textures…', 'Đang áp texture…'));
+        // dragging a Color Ramp re-applies many times: no message flashing over the model for that
+        const plain = JSON.stringify(job.maps, (k, v) => (k === 'ramp' ? undefined : v));
+        if (reloaded || plain !== plainKey) say(t('Applying textures…', 'Đang áp texture…'));
+        plainKey = plain;
         result = await viewer.applyMaps(job.maps);
         if (gone) return;
         mapsKey = next;

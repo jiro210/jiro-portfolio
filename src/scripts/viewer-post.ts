@@ -14,6 +14,8 @@ import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 export type ToneName = 'aces' | 'agx' | 'neutral' | 'none';
 export type Look = {
   on: boolean; tone: ToneName; exposure: number; bloom: number; vignette: number; aberration: number; grain: number; ao: boolean; lumen: boolean; rt?: boolean;
+  /** Ray traced looks: how many samples to accumulate and how many times light bounces. */
+  samples?: number; bounces?: number;
 };
 export const LOOK_OFF: Look = { on: false, tone: 'aces', exposure: 1, bloom: 0, vignette: 0, aberration: 0, grain: 0, ao: false, lumen: false };
 /** Presets shown in the "Render" panel. */
@@ -22,6 +24,7 @@ export const LOOKS: Record<string, Look> = {
   cinematic: { on: true, tone: 'aces', exposure: 1, bloom: 0.35, vignette: 0.35, aberration: 0.15, grain: 0.03, ao: true, lumen: false },
   lumen: { on: true, tone: 'aces', exposure: 0.95, bloom: 0.15, vignette: 0.3, aberration: 0.1, grain: 0.02, ao: true, lumen: true },
   pathtrace: { on: false, tone: 'aces', exposure: 1, bloom: 0, vignette: 0, aberration: 0, grain: 0, ao: false, lumen: false, rt: true },
+  cycles: { on: false, tone: 'agx', exposure: 1, bloom: 0, vignette: 0, aberration: 0, grain: 0, ao: false, lumen: false, rt: true, samples: 1024, bounces: 12 },
 };
 
 const TONE: Record<ToneName, THREE.ToneMapping> = {
