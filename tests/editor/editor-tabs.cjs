@@ -26,6 +26,7 @@ async function supabase(r){
     if(key)return json(r,db[key]?[{value:db[key]}]:[]);
     return json(r,Object.entries(db).map(([key,value])=>({key,value})));
   }
+  if(u.includes('/storage/v1/object/public/')&&/big-thumb\.png/.test(u))return file(r,path.join(tmp,'big-alpha.png'),'image/png');
   if(u.includes('/storage/v1/object/public/')&&/big.*\.png/.test(u))return file(r,BIG,'image/png');
   if(u.includes('/storage/v1/object/public/')){
     if(/wave\.glb/.test(u))return file(r,WAVE,'model/gltf-binary');
@@ -232,6 +233,8 @@ for(const t of['story','models']){
 }
 /* nén ảnh: tải mới và ảnh cũ */
 const BIG=path.join(tmp,'big.png');execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','testsrc2=s=3000x3000','-vf','noise=alls=20','-frames:v','1','-pix_fmt','rgb24',BIG]);
+// ảnh bìa trong suốt một phần: vẫn phải nén được
+execFileSync('ffmpeg',['-v','error','-i',BIG,'-vf','format=rgba,colorchannelmixer=aa=0.5','-frames:v','1',path.join(tmp,'big-alpha.png')]);
 {const root='https://x.supabase.co/storage/v1/object/public/media/models/';
 db.models={items:[{...MODEL,thumb:root+'big-thumb.png',maps:{skin:{diffuse:root+'big-d.png',normal:root+'big-n.png'},hair:{packed:{url:root+'big-orm.png',r:'ao',g:'roughness',b:'metallic'}}}}]};
 const{ctx:c2,p:p2}=await context({width:1280,height:780});await p2.goto(base+'/?edit=1');await p2.waitForSelector('.ed-side',{timeout:60000});await p2.click('.ed-tab[data-tab="models"]');await p2.waitForSelector('[data-compress]:not([disabled])',{timeout:60000});

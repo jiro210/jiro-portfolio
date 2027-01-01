@@ -179,7 +179,7 @@ export function modelsPanel(ctx: Ctx, studio: Studio): HTMLElement {
           const res = await fetch(url);
           if (!res.ok) throw new Error(String(res.status));
           const source = await res.blob();
-          const small = await compressImage(source, { maxSize: key === 'thumb' ? 1024 : 2048, quality: /normal|packed/i.test(key) ? 0.95 : 0.92 });
+          const small = await compressImage(source, { maxSize: key === 'thumb' ? 1024 : 2048, keepAlpha: key === 'thumb', quality: /normal|packed/i.test(key) ? 0.95 : 0.92 });
           if (!small) { kept++; continue; }
           const name = url.split('/').pop()!.replace(/^[a-z0-9]{8}-/, '').replace(/\.\w+(\?.*)?$/, '');
           done.set(url, await uploadMedia(new File([small], `${name}.webp`, { type: 'image/webp' }), 'models'));
@@ -235,7 +235,7 @@ export function modelsPanel(ctx: Ctx, studio: Studio): HTMLElement {
     hint(t('New uploads are compressed automatically (WebP, up to 2048 px). Originals of old pictures stay in storage.', 'Ảnh tải lên mới được nén sẵn (WebP, tối đa 2048 px). Ảnh gốc của ảnh cũ vẫn nằm trong kho.')));
   const compressSlot = el('div', {});
 
-  const shrink = async (f: File, opts: { maxSize?: number; quality?: number }) => {
+  const shrink = async (f: File, opts: { maxSize?: number; quality?: number; keepAlpha?: boolean }) => {
     const small = await compressImage(f, opts);
     return small ? new File([small], f.name.replace(/\.\w+$/, '') + '.webp', { type: 'image/webp' }) : f;
   };
@@ -244,7 +244,7 @@ export function modelsPanel(ctx: Ctx, studio: Studio): HTMLElement {
     const input = el('input', { type: 'file', accept: 'image/*', hidden: true });
     input.addEventListener('change', async () => {
       const f = input.files?.[0]; input.value = ''; if (!f) return;
-      try { ctx.status(t('Uploading cover…', 'Đang tải ảnh bìa…')); const url = await uploadMedia(await shrink(f, { maxSize: 1024 }), 'models', (p) => ctx.status(`${t('Uploading cover', 'Đang tải ảnh bìa')} · ${Math.round(p * 100)}%`)); await patch(m.id, (x) => ({ ...x, thumb: url }), t('Cover updated ✓', 'Đã đổi ảnh bìa ✓')); }
+      try { ctx.status(t('Uploading cover…', 'Đang tải ảnh bìa…')); const url = await uploadMedia(await shrink(f, { maxSize: 1024, keepAlpha: true }), 'models', (p) => ctx.status(`${t('Uploading cover', 'Đang tải ảnh bìa')} · ${Math.round(p * 100)}%`)); await patch(m.id, (x) => ({ ...x, thumb: url }), t('Cover updated ✓', 'Đã đổi ảnh bìa ✓')); }
       catch (e) { ctx.status(`${t('Could not upload', 'Không tải được')}: ${(e as Error).message}`, true); }
     });
     return el('div', { class: 'ed-cover' },
