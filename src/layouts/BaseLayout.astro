@@ -11,6 +11,7 @@ import '../styles/global.css';
 import '../styles/cinematic.css';
 import '../styles/orbit-chapters.css';
 import '../styles/lucian-ui.css';
+import '../styles/sanctuary.css';
 import { localizedPath } from '../lib/localized-path';
 import { SUPABASE_KEY, SUPABASE_URL } from '../lib/supabase-public';
 const {
@@ -126,6 +127,7 @@ const dots = [{ label: locale === 'vi' ? 'Trang chủ' : 'Home', href: '/' }, ..
       })();
     </script>
     <audio data-site-soundtrack hidden></audio>
+    <div class="sanctuary" data-sanctuary aria-hidden="true"><canvas></canvas></div>
     <a class="skip-link" href="#main">Skip to content</a>
     <header class="site-header frame">
       <nav class="nav" aria-label={locale === 'vi' ? 'Điều hướng chính' : 'Main navigation'}>
@@ -195,6 +197,7 @@ const dots = [{ label: locale === 'vi' ? 'Trang chủ' : 'Home', href: '/' }, ..
       import '../scripts/intro';
       import '../scripts/quality';
       import '../scripts/perf';
+      import '../scripts/sanctuary';
       import '../scripts/site-motion.ts';
       import '../scripts/orbit-navigation';
       import '../scripts/site-settings';

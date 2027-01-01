@@ -285,9 +285,6 @@ html[data-cosmic-motion="off"] { .pv-title, .pv-title span { animation: none !im
   .character-stage[data-character-section="character"] {
     --about-edge: max(182px, calc((100vw - 1210px) / 2));
   }
-  .character-stage[data-character-section="character"] :is(.character-stage__portrait, .character-stage__model, .character-stage__set, .character-stage__video) {
-    top: 50%; right: var(--about-edge); left: auto;
-  }
 }
 
 /* ── Visual pass: one accent, no glass on content, calmer sky ───────────── */
@@ -308,12 +305,9 @@ html[data-cosmic-motion="off"] { .pv-title, .pv-title span { animation: none !im
 /* Quieter hole: less neon, same shape. */
 
 /* One butterfly only, far from text; none on phones. */
-.fly--1, .fly--2, .fly--3, .fly--5 { display: none; }
-@media (max-width: 899px) { .fly { display: none; } }
 
 /* Overlaps: keep floating buttons clear of page content. */
 .to-first { right: auto; left: 24px; bottom: 28px; }
-.character-stage__moon { opacity: .45; }
 @media (max-width: 899px) { .to-first { left: 16px; bottom: 22px; } }
 .route-chapter h1 + p, .route-chapter h2 + p { margin-top: 16px; }
 

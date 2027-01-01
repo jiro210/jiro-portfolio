@@ -95,9 +95,9 @@ const serviceCopy: Record<string, { en: string; vi: string }> = {
   )}
 
   <Fragment slot="scripts"><script>
-    import { mountAmbientScene } from '../scripts/ambient-scene';
+    import { mountCharacterLayers } from '../scripts/character-layers';
     const stage = document.querySelector<HTMLElement>('[data-character-stage]');
-    if (stage) void mountAmbientScene(stage);
+    if (stage) mountCharacterLayers(stage);
   </script></Fragment>
   <script>
     import '../scripts/doc-open';

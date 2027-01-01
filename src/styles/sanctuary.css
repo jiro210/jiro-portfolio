@@ -1,0 +1,15 @@
+/* Full-screen 3D background of Home (scripts/sanctuary). The gradient underneath is the no-WebGL fallback. */
+.sanctuary { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100lvh; z-index: -1; pointer-events: none; overflow: hidden;
+  background: radial-gradient(ellipse at 72% 52%, #1e2530 0, #0d0c16 34%, #040407 70%); }
+html[data-sanctuary-on] .sanctuary { display: block; }
+html[data-sanctuary-on] body { background: transparent; }
+.sanctuary canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .9s ease; }
+.sanctuary.is-ready canvas { opacity: 1; }
+.sanctuary canvas.is-fallback { opacity: 0; }
+/* keeps the text side calm and the edges dark */
+.sanctuary::after { content: ""; position: absolute; inset: 0;
+  background: linear-gradient(90deg, rgb(5 4 8 / 86%) 0, rgb(5 4 8 / 60%) 28%, transparent 54%),
+    radial-gradient(ellipse at 58% 46%, transparent 45%, rgb(3 3 6 / 74%) 100%); }
+@media (max-width: 760px) {
+  .sanctuary::after { background: linear-gradient(180deg, rgb(5 4 8 / 20%), rgb(5 4 8 / 48%) 30%, rgb(5 4 8 / 40%) 62%, rgb(5 4 8 / 30%)); }
+}
