@@ -8,11 +8,12 @@ export type QualityProfile = {
   dpr: number;       // pixel-ratio cap of the WebGL canvases
   particles: number; // multiplier for stars / dust / black-hole particles
   lens: boolean;     // gravity-lens distortion pass
+  gallery: number;   // width every Gallery picture is limited to
   model: { dpr: number; antialias: boolean; shadows: boolean; texture: number; fx: boolean }; // 3D model viewer
 };
 export const PROFILES: Record<QualityId, QualityProfile> = {
-  hd:   { id: 'hd',   label: 'HD',   image: 1024, keyed: 512,  dpr: 0.6,  particles: 0.25, lens: false, model: { dpr: 1,    antialias: false, shadows: false, texture: 1024, fx: false } },
-  full: { id: 'full', label: 'Full', image: 0,    keyed: 1280, dpr: 1.15, particles: 1,    lens: true,  model: { dpr: 1.75, antialias: true,  shadows: true,  texture: 0,    fx: true } },
+  hd:   { id: 'hd',   label: 'HD',   image: 1024, keyed: 512,  dpr: 0.6,  particles: 0.25, lens: false, gallery: 720, model: { dpr: 1,    antialias: false, shadows: false, texture: 1024, fx: false } },
+  full: { id: 'full', label: 'Full', image: 0,    keyed: 1280, dpr: 1.15, particles: 1,    lens: true,  gallery: 1080, model: { dpr: 1.75, antialias: true,  shadows: true,  texture: 0,    fx: true } },
 };
 const KEY = 'jiro-quality';
 

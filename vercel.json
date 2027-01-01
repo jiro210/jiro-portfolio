@@ -66,5 +66,25 @@
         }
       ]
     }
-  ]
+  ],
+  "images": {
+    "sizes": [
+      720,
+      1080
+    ],
+    "qualities": [
+      80
+    ],
+    "formats": [
+      "image/webp"
+    ],
+    "minimumCacheTTL": 2592000,
+    "remotePatterns": [
+      {
+        "protocol": "https",
+        "hostname": "oxaahlpurfexwmpzepkz.supabase.co",
+        "pathname": "/storage/v1/object/public/media/**"
+      }
+    ]
+  }
 }

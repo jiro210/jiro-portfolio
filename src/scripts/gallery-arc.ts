@@ -4,6 +4,7 @@
  * loading) is adapted to plain DOM from affectUI's Cover Flow, Text Reveal and Shimmer Loader.
  * MIT License, Copyright (c) 2026 Florian Höller (adfects) · https://github.com/flohoeller/affectui
  * Full notice: /licenses/affectui.txt */
+import { setSizedImage } from '../lib/gallery-image';
 import { normalizeCrop, paintEdgeCrop, type EdgeCrop } from '../lib/gallery-crop-math';
 
 export type ArcItem = { image: string; title: string; gallery?: { cropX?: number; cropY?: number; zoom?: number; edgeCrop?: Partial<EdgeCrop> } };
@@ -47,9 +48,9 @@ export function createArc(items: ArcItem[], o: ArcOptions) {
     const media = document.createElement('span');
     media.className = 'gallery-arc__media';
     media.append(img);
-    const loaded = () => card.classList.add('is-loaded');
-    img.addEventListener('load', loaded, { once: true });
-    img.addEventListener('error', loaded, { once: true });
+    const loaded = () => { if (img.naturalWidth || !img.onerror) card.classList.add('is-loaded'); };
+    img.addEventListener('load', loaded);
+    img.addEventListener('error', loaded);
     card.append(media);
     card.addEventListener('click', () => {
       if (dragged) return;
@@ -87,7 +88,7 @@ export function createArc(items: ArcItem[], o: ArcOptions) {
       const near = Math.abs(i - pos);
       card.style.visibility = near > 4.5 ? 'hidden' : '';
       const img = card.querySelector('img')!;
-      if (near <= 5.5 && !img.getAttribute('src')) img.src = items[i].image;
+      if (near <= 5.5 && !img.getAttribute('src')) setSizedImage(img, items[i].image);
       if (near > 4.5) return;
       const t = Math.min(a, 1);
       const x = side * (a <= 1 ? a * 82 : 82 + (a - 1) * 57);
@@ -117,9 +118,13 @@ export function createArc(items: ArcItem[], o: ArcOptions) {
       w.textContent = word;
       parts.push(w, ' ');
     });
+    const title = document.createElement('span');
+    title.className = 'gallery-arc__title';
+    title.append(...parts.splice(0));
+    caption.title = items[at]?.title ?? '';
     const count = document.createElement('small');
     count.textContent = `${words.length ? '· ' : ''}${at + 1} / ${items.length}`;
-    parts.push(count);
+    parts.push(title, count);
     caption.dataset.dir = forward ? 'next' : 'prev';
     caption.replaceChildren(...parts);
   }

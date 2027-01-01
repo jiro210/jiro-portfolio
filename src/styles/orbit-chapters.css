@@ -117,7 +117,8 @@ html.has-cursor dialog.gallery-viewer button { cursor: pointer; }
 html:has(dialog.gallery-viewer[open]) .cursor { visibility: hidden; }
 .gallery-viewer img { display: block; max-width: 100%; max-height: 78dvh; object-fit: contain; margin: auto; }
 .gallery-viewer__controls { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 12px; }
-.gallery-viewer__controls p { margin: 0; }
+.gallery-viewer__controls p { flex: 1; min-width: 0; margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: center; }
+.gallery-viewer__controls button { flex: none; }
 .gallery-viewer button { min-width: 40px; min-height: 42px; color: inherit; border: 1px solid #a898bb65; background: #261e38; cursor: pointer; }
 
 @media (max-width: 700px) {
@@ -429,17 +430,24 @@ html:not(.is-editing) .gallery-stage.is-arc .gallery-arc { display: flex; flex-d
 .gallery-arc__card.is-front { cursor: zoom-in; box-shadow: 0 30px 70px rgb(0 0 0 / 55%); }
 .gallery-arc__card:focus-visible { outline: 2px solid #d6c3f2; outline-offset: 3px; }
 .gallery-arc__nav { display: flex; flex: none; justify-content: center; align-items: center; gap: 16px; padding-block: 6px 2px; }
-.gallery-arc__nav button { width: 44px; height: 44px; padding: 0 0 4px; font-size: 26px; line-height: 1; color: #efe7fb; background: transparent; border: 1px solid #c7b8e366; border-radius: 50%; cursor: pointer; }
+.gallery-arc__nav button { flex: none; width: 44px; height: 44px; padding: 0 0 4px; font-size: 26px; line-height: 1; color: #efe7fb; background: transparent; border: 1px solid #c7b8e366; border-radius: 50%; cursor: pointer; }
 .gallery-arc__nav button { transition: transform .16s cubic-bezier(.22, 1, .36, 1), opacity .16s; }
 .gallery-arc__nav button:active:not(:disabled) { transform: scale(.92); }
 .gallery-arc__nav button:disabled { opacity: .3; cursor: default; }
 /* the title rolls in word by word from the direction of travel */
 .gallery-arc__word, .gallery-arc__nav small { display: inline-block; animation: arc-word .5s cubic-bezier(.22, 1, .36, 1) both; animation-delay: calc(var(--i, 0) * 45ms); }
-.gallery-arc__nav small { font-size: inherit; opacity: .75; animation-name: arc-fade; }
+.gallery-arc__title { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.gallery-arc__nav small { flex: none; font-size: inherit; opacity: .75; animation-name: arc-fade; }
 .gallery-arc__nav p[data-dir="prev"] .gallery-arc__word { animation-name: arc-word-prev; }
 @keyframes arc-word { from { opacity: 0; transform: translate(14px, 4px); filter: blur(5px); } }
 @keyframes arc-word-prev { from { opacity: 0; transform: translate(-14px, 4px); filter: blur(5px); } }
 @keyframes arc-fade { from { opacity: 0; } }
 html[data-cosmic-motion="off"] .gallery-arc__word, html[data-cosmic-motion="off"] .gallery-arc__nav small, html[data-cosmic-motion="off"] .gallery-arc__card { animation: none; }
 html[data-cosmic-motion="off"] .gallery-arc__card img, html[data-cosmic-motion="off"] .gallery-arc__nav button { transition: none; }
-.gallery-arc__nav p { min-width: min(240px, 46vw); text-align: center; margin: 0; font-size: 13px; color: #c9c1d8; font-variant-numeric: tabular-nums; }
+.gallery-arc__nav p { display: flex; flex: 0 1 min(320px, 100%); min-width: 0; justify-content: center; align-items: baseline; gap: .4em; white-space: nowrap; margin: 0; font-size: 13px; color: #c9c1d8; font-variant-numeric: tabular-nums; }
+/* HD (the default on phones): no reflection, blur or per-card layers, which are what stutter on mobile GPUs */
+html[data-quality="hd"] .gallery-arc__card { -webkit-box-reflect: unset; will-change: auto; }
+html[data-quality="hd"] .gallery-arc__card img { filter: none; transition-property: opacity, scale; }
+html[data-quality="hd"] .gallery-arc__card.is-front { box-shadow: none; }
+html[data-quality="hd"] .gallery-arc__card:not(.is-loaded) { animation: none; }
+html[data-quality="hd"] .gallery-arc__word { animation-name: arc-fade; }

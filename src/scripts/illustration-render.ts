@@ -1,6 +1,7 @@
 import { isCosmicMotionReduced } from './cosmic-motion';
 import { createPagination } from '../lib/pagination-bar';
 import { createArc } from './gallery-arc';
+import { setSizedImage } from '../lib/gallery-image';
 import { normalizeCrop, paintEdgeCrop } from '../lib/gallery-crop-math';
 import { GALLERY_COLLECTION_ID, type Layout, type WorkItem } from '../lib/layout';
 import { normalizeUrl } from '../lib/url';
@@ -10,6 +11,7 @@ import { cellFrame, clampSpan, defaultSpan, normalizeSpan, packGallery, type Cel
 // Keep the stored collection ID so existing published artwork stays in the Gallery.
 const isIllustration = (work: WorkItem) => (work.collections ?? []).includes(GALLERY_COLLECTION_ID);
 const vi = document.documentElement.lang === 'vi';
+const light = () => document.documentElement.dataset.quality === 'hd';   // HD: no blur animations
 let last = '';
 let previousGrid: HTMLElement | null = null;
 let page = 0;
@@ -65,11 +67,12 @@ function lightbox(items: WorkItem[], initial: number, trigger: HTMLElement, onCl
   const settle = (ms = 300) => { img.style.transition = `transform ${ms}ms cubic-bezier(.2, .8, .2, 1), opacity ${ms}ms`; };
   const show = () => {
     const item = items[index];
-    img.src = item.image;
+    setSizedImage(img, item.image);
     img.alt = item.title;
     caption.textContent = [item.title, item.description].filter(Boolean).join(' · ');
+    caption.title = caption.textContent;
     zoom = 1; tx = ty = 0; img.style.transition = 'none'; img.style.opacity = ''; paint();
-    if (!reduced) caption.animate([{ opacity: 0, transform: 'translateY(6px)', filter: 'blur(5px)' }, { opacity: 1, transform: 'none', filter: 'blur(0)' }], { duration: 420, delay: 80, easing: 'cubic-bezier(.22, 1, .36, 1)', fill: 'backwards' });
+    if (!reduced) caption.animate([{ opacity: 0, transform: 'translateY(6px)', filter: light() ? 'none' : 'blur(5px)' }, { opacity: 1, transform: 'none', filter: 'none' }], { duration: 420, delay: 80, easing: 'cubic-bezier(.22, 1, .36, 1)', fill: 'backwards' });
   };
   const go = (step: number) => { index = (index + step + items.length) % items.length; show(); };
   const thumbRect = () => { const t = trigger.isConnected ? (trigger.querySelector('img') ?? trigger) : null; const r = t?.getBoundingClientRect(); return r && r.width > 0 ? r : null; };
@@ -239,7 +242,7 @@ export function renderIllustrations(works: WorkItem[] | null, layout: Layout['ga
       arc.start();
     }
     if (animate && !on && !isCosmicMotionReduced()) grid!.querySelectorAll<HTMLElement>('.gallery__item').forEach((tile, i) => tile.animate(
-      [{ opacity: 0, transform: 'translateY(18px) scale(.96)', filter: 'blur(8px)' }, { opacity: 1, transform: 'none', filter: 'blur(0)' }],
+      [{ opacity: 0, transform: 'translateY(18px) scale(.96)', filter: light() ? 'none' : 'blur(8px)' }, { opacity: 1, transform: 'none', filter: 'none' }],
       { duration: 620, delay: Math.min(i, 12) * 45, easing: 'cubic-bezier(.22, 1, .36, 1)', fill: 'backwards' }));
   }
 
@@ -271,10 +274,10 @@ export function renderIllustrations(works: WorkItem[] | null, layout: Layout['ga
       const tile = button('', item.title || (vi ? 'Xem ảnh' : 'View artwork'), () => lightbox(items, offsetOf(index), tile));
       tile.className = 'gallery__item';
       const img = document.createElement('img');
-      img.src = item.image;
       img.alt = '';
       img.loading = index === 0 ? 'eager' : 'lazy';
       img.decoding = 'async';
+      setSizedImage(img, item.image);
       const focal = (value: number | undefined) => Number.isFinite(value) ? Math.min(100, Math.max(0, value!)) : 50;
       const zoom = Number.isFinite(item.gallery?.zoom) ? Math.min(4, Math.max(1, item.gallery!.zoom!)) : 1;
       img.style.objectPosition = `${focal(item.gallery?.cropX)}% ${focal(item.gallery?.cropY)}%`;
