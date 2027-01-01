@@ -1,7 +1,7 @@
 import { isCosmicMotionReduced } from './cosmic-motion';
 import { createPagination } from '../lib/pagination-bar';
 import { createArc } from './gallery-arc';
-import { setSizedImage } from '../lib/gallery-image';
+import { setSizedImage, sizedImage } from '../lib/gallery-image';
 import { normalizeCrop, paintEdgeCrop } from '../lib/gallery-crop-math';
 import { GALLERY_COLLECTION_ID, type Layout, type WorkItem } from '../lib/layout';
 import { normalizeUrl } from '../lib/url';
@@ -51,7 +51,8 @@ function button(text: string, label: string, action: () => void) {
 
 /* Thumbnail-to-lightbox zoom after Lucian UX/UI Prompt #061 (MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#061):
    the picture grows out of its thumbnail and shrinks back into it, double-click zooms (drag to pan), swipe sideways to change picture, drag down to close. */
-function lightbox(items: WorkItem[], initial: number, trigger: HTMLElement, onClose?: (index: number) => void) {
+/* The viewer shows the stored original (only the thumbnails outside are limited), always fitted into the same large box. */
+function lightbox(items: WorkItem[], initial: number, thumbAt: (index: number) => HTMLElement | null, onChange?: (index: number) => void) {
   let index = initial;
   const reduced = isCosmicMotionReduced();
   const dialog = document.createElement('dialog');
@@ -65,39 +66,66 @@ function lightbox(items: WorkItem[], initial: number, trigger: HTMLElement, onCl
   let zoom = 1, tx = 0, ty = 0, closing = false;
   const paint = () => { img.style.transform = zoom === 1 && !tx && !ty ? '' : `translate(${tx}px, ${ty}px) scale(${zoom})`; };
   const settle = (ms = 300) => { img.style.transition = `transform ${ms}ms cubic-bezier(.2, .8, .2, 1), opacity ${ms}ms`; };
+  const stage = document.createElement('div');
+  stage.className = 'gallery-viewer__stage';
+  stage.append(img);
+  /* the picture fills the box whatever its own size, so every artwork is shown equally large */
+  const fit = () => {
+    if (!img.naturalWidth) return;
+    const k = Math.min(stage.clientWidth / img.naturalWidth, stage.clientHeight / img.naturalHeight);
+    img.style.width = `${Math.round(img.naturalWidth * k)}px`;
+    img.style.height = `${Math.round(img.naturalHeight * k)}px`;
+  };
+  img.addEventListener('load', fit);
   const show = () => {
     const item = items[index];
-    setSizedImage(img, item.image);
+    // the thumbnail is already loaded: show it at once, swap in the original when it has arrived
+    const small = thumbAt(index)?.querySelector('img');
+    img.removeAttribute('style'); img.style.touchAction = 'none';
+    img.src = small?.complete && small.naturalWidth ? small.currentSrc || small.src : sizedImage(item.image);
+    const full = new Image();
+    full.onload = () => { if (items[index] === item && dialog.isConnected) img.src = item.image; };
+    full.src = item.image;
     img.alt = item.title;
     caption.textContent = [item.title, item.description].filter(Boolean).join(' · ');
     caption.title = caption.textContent;
-    zoom = 1; tx = ty = 0; img.style.transition = 'none'; img.style.opacity = ''; paint();
+    caption.hidden = !caption.textContent;
+    zoom = 1; tx = ty = 0; img.style.transition = 'none'; paint(); fit();
     if (!reduced) caption.animate([{ opacity: 0, transform: 'translateY(6px)', filter: light() ? 'none' : 'blur(5px)' }, { opacity: 1, transform: 'none', filter: 'none' }], { duration: 420, delay: 80, easing: 'cubic-bezier(.22, 1, .36, 1)', fill: 'backwards' });
   };
-  const go = (step: number) => { index = (index + step + items.length) % items.length; show(); };
-  const thumbRect = () => { const t = trigger.isConnected ? (trigger.querySelector('img') ?? trigger) : null; const r = t?.getBoundingClientRect(); return r && r.width > 0 ? r : null; };
+  const go = (step: number) => { index = (index + step + items.length) % items.length; onChange?.(index); show(); };
+  /* keyframe that puts the picture exactly over its thumbnail: same scale on both axes, the overflow clipped away */
+  const overThumb = () => {
+    const r = thumbAt(index)?.getBoundingClientRect(), at = img.getBoundingClientRect();
+    if (!r || !r.width || !at.width) return null;
+    const k = Math.max(r.width / at.width, r.height / at.height);
+    const dx = r.left + r.width / 2 - (at.left + at.width / 2), dy = r.top + r.height / 2 - (at.top + at.height / 2);
+    return { transform: `translate(${dx}px, ${dy}px) scale(${k})`, clipPath: `inset(${Math.max(0, (at.height - r.height / k) / 2)}px ${Math.max(0, (at.width - r.width / k) / 2)}px)` };
+  };
   function dismiss() {
     if (closing) return;
     closing = true;
-    const from = img.getBoundingClientRect(), to = thumbRect();
-    if (reduced || !to || index !== initial || !from.width) { dialog.close(); return; }
+    if (reduced) { dialog.close(); return; }
     dialog.classList.add('is-leaving');
-    const dx = to.left + to.width / 2 - (from.left + from.width / 2), dy = to.top + to.height / 2 - (from.top + from.height / 2);
+    const now = { transform: getComputedStyle(img).transform, opacity: getComputedStyle(img).opacity, clipPath: 'inset(0px 0px)' };
+    img.style.transition = 'none'; img.style.transform = ''; img.style.opacity = '';
+    const to = overThumb() ?? { transform: 'scale(.86)', opacity: '0' };
     const done = () => dialog.close();
-    img.style.transition = 'none';
-    img.animate([{ transform: `translate(${dx}px, ${dy}px) scale(${to.width / from.width}, ${to.height / from.height})` }], { duration: 340, easing: 'cubic-bezier(.3, .7, .2, 1)', fill: 'forwards' }).finished.then(done, done);
+    img.animate([now, to], { duration: 340, easing: 'cubic-bezier(.3, .7, .2, 1)', fill: 'forwards' }).finished.then(done, done);
   }
   const close = button('×', vi ? 'Đóng' : 'Close', dismiss);
+  close.className = 'gallery-viewer__close';
   const previous = button('‹', vi ? 'Ảnh trước' : 'Previous image', () => go(-1));
   const next = button('›', vi ? 'Ảnh tiếp' : 'Next image', () => go(1));
   previous.disabled = next.disabled = items.length < 2;
   const controls = document.createElement('div');
   controls.className = 'gallery-viewer__controls';
-  controls.append(previous, caption, next, close);
-  dialog.append(img, controls);
-  dialog.addEventListener('close', () => { dialog.remove(); if (trigger.isConnected) trigger.focus({ preventScroll: true }); onClose?.(index); });
+  controls.append(previous, caption, next);
+  dialog.append(close, stage, controls);
+  addEventListener('resize', fit);
+  dialog.addEventListener('close', () => { removeEventListener('resize', fit); dialog.remove(); thumbAt(index)?.focus({ preventScroll: true }); });
   dialog.addEventListener('cancel', (event) => { event.preventDefault(); dismiss(); });
-  dialog.addEventListener('click', (event) => { if (event.target === dialog) dismiss(); });
+  dialog.addEventListener('click', (event) => { if (event.target === dialog || event.target === stage) dismiss(); });
   dialog.addEventListener('keydown', (event) => {
     if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
       event.preventDefault();
@@ -151,10 +179,9 @@ function lightbox(items: WorkItem[], initial: number, trigger: HTMLElement, onCl
 
   // open: the picture grows out of its thumbnail
   const grow = () => {
-    const to = img.getBoundingClientRect(), from = thumbRect();
-    if (reduced || !from || !to.width) return;
-    const dx = from.left + from.width / 2 - (to.left + to.width / 2), dy = from.top + from.height / 2 - (to.top + to.height / 2);
-    img.animate([{ transform: `translate(${dx}px, ${dy}px) scale(${from.width / to.width}, ${from.height / to.height})` }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.2, .8, .2, 1)' });
+    fit();
+    const from = reduced ? null : overThumb();
+    if (from) img.animate([from, { transform: 'none', clipPath: 'inset(0px 0px)' }], { duration: 420, easing: 'cubic-bezier(.2, .8, .2, 1)' });
   };
   if (img.complete && img.naturalWidth) grow(); else img.addEventListener('load', grow, { once: true });
 }
@@ -226,6 +253,10 @@ export function renderIllustrations(works: WorkItem[] | null, layout: Layout['ga
     pagination.parentElement!.append(toggle);
   }
   let shownItems: typeof all = [];
+  /** Where a picture currently sits on the page (arc card or grid tile), for the zoom in and out. */
+  const thumbOf = (list: typeof all) => (i: number) => arc
+    ? arc.el.querySelectorAll<HTMLElement>('.gallery-arc__card')[i] ?? null
+    : grid!.querySelector<HTMLElement>(`[data-gallery-edit-index="${list[i]?.originalIndex}"] .gallery__item`);
   function applyView(animate = false) {
     const on = view === 'arc' && shownItems.length > 0;
     stage.classList.toggle('is-arc', on);
@@ -237,7 +268,7 @@ export function renderIllustrations(works: WorkItem[] | null, layout: Layout['ga
     if (arc) { arcAt = arc.index; arc.el.remove(); arc = null; }
     if (on) {
       const list = shownItems;
-      arc = createArc(list, { vi, start: arcAt, reduced: isCosmicMotionReduced(), open: (i, card) => lightbox(list, i, card, (at) => arc?.show(at)) });
+      arc = createArc(list, { vi, start: arcAt, reduced: isCosmicMotionReduced(), open: (i) => lightbox(list, i, thumbOf(list), (at) => arc?.show(at)) });
       stage.append(arc.el);
       arc.start();
     }
@@ -271,7 +302,7 @@ export function renderIllustrations(works: WorkItem[] | null, layout: Layout['ga
     grid!.dataset.galleryDevice = device;
     grid!.dataset.galleryFiltered = String(!!category);
     grid!.replaceChildren(...visible.map((item, index) => {
-      const tile = button('', item.title || (vi ? 'Xem ảnh' : 'View artwork'), () => lightbox(items, offsetOf(index), tile));
+      const tile = button('', item.title || (vi ? 'Xem ảnh' : 'View artwork'), () => lightbox(items, offsetOf(index), thumbOf(items)));
       tile.className = 'gallery__item';
       const img = document.createElement('img');
       img.alt = '';

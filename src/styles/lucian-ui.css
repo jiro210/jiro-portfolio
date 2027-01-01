@@ -160,7 +160,7 @@ html[data-cosmic-motion="off"] { [data-hw-heading] .hw > span { animation: none;
 dialog.gallery-viewer[open]::backdrop { animation: gv-fade .3s ease both; }
 dialog.gallery-viewer.is-leaving::backdrop { opacity: 0; transition: opacity .3s ease; }
 dialog.gallery-viewer.is-leaving { background: transparent; border-color: transparent; box-shadow: none; transition: background .3s, border-color .3s; }
-dialog.gallery-viewer.is-leaving .gallery-viewer__controls { opacity: 0; transition: opacity .2s; }
+dialog.gallery-viewer.is-leaving :is(.gallery-viewer__controls, .gallery-viewer__close) { opacity: 0; transition: opacity .2s; }
 dialog.gallery-viewer { overflow: hidden; }
 .gallery-viewer img { cursor: zoom-in; will-change: transform; user-select: none; -webkit-user-drag: none; }
 @keyframes gv-fade { from { opacity: 0; } }

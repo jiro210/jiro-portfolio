@@ -110,16 +110,20 @@ html[data-orbit="gallery"] body { display: flex; flex-direction: column; }
 .footer-project span { font: 400 13px/1 "Inter Variable", sans-serif; color: #c1a7e8; }
 .footer-project:hover { color: #cdb2f5; }
 
-dialog.gallery-viewer { inset: 0; position: fixed; max-height: 95dvh; max-width: min(94vw, 1240px); padding: 0; margin: auto; border: 1px solid #ad99d166; background: #100d18; color: #f3ebf9; }
-dialog.gallery-viewer::backdrop { background: #06050bef; cursor: default; }
+dialog.gallery-viewer { position: fixed; inset: 0; width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0 0 env(safe-area-inset-bottom, 0px); border: 0; background: transparent; color: #f3ebf9; }
+dialog.gallery-viewer[open] { display: flex; flex-direction: column; }
+dialog.gallery-viewer::backdrop { background: rgb(6 5 11 / 92%); cursor: default; }
 html.has-cursor dialog.gallery-viewer { cursor: default; }
 html.has-cursor dialog.gallery-viewer button { cursor: pointer; }
 html:has(dialog.gallery-viewer[open]) .cursor { visibility: hidden; }
-.gallery-viewer img { display: block; max-width: 100%; max-height: 78dvh; object-fit: contain; margin: auto; }
-.gallery-viewer__controls { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 12px; }
-.gallery-viewer__controls p { flex: 1; min-width: 0; margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: center; }
-.gallery-viewer__controls button { flex: none; }
-.gallery-viewer button { min-width: 40px; min-height: 42px; color: inherit; border: 1px solid #a898bb65; background: #261e38; cursor: pointer; }
+.gallery-viewer__stage { flex: 1; min-height: 0; display: grid; place-items: center; margin: 60px max(12px, 3vw) 0; }
+.gallery-viewer img { display: block; max-width: none; }
+.gallery-viewer__controls { display: flex; flex: none; justify-content: center; align-items: center; gap: 14px; padding: 12px 16px 16px; }
+.gallery-viewer__controls p { flex: 0 1 560px; min-width: 0; margin: 0; padding: 11px 18px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: center; font-size: 14px; background: rgb(255 255 255 / 9%); border: 1px solid rgb(255 255 255 / 18%); border-radius: 999px; backdrop-filter: blur(12px); }
+html[data-quality="hd"] dialog.gallery-viewer .gallery-viewer__controls p { backdrop-filter: blur(8px) !important; }
+.gallery-viewer button { flex: none; width: 44px; height: 44px; padding: 0 0 4px; font-size: 26px; line-height: 1; color: #efe7fb; background: rgb(255 255 255 / 6%); border: 1px solid #c7b8e366; border-radius: 50%; cursor: pointer; }
+.gallery-viewer button:disabled { opacity: .3; cursor: default; }
+.gallery-viewer .gallery-viewer__close { position: absolute; top: max(10px, env(safe-area-inset-top, 0px)); right: 12px; z-index: 2; }
 
 @media (max-width: 700px) {
   .route-chapter { padding-block: 35px; }

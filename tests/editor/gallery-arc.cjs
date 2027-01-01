@@ -24,7 +24,12 @@ for(let i=0;i<4;i++)await next.click();await p.waitForTimeout(1400);ok(/Tranh 5 
 if(shots){fs.mkdirSync(shots,{recursive:true});await p.screenshot({path:`${shots}/arc-${name}.png`})}
 ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),name+': không tràn ngang');
 const front=p.locator('.gallery-arc__card.is-front');await front.click();ok(await p.waitForSelector('dialog.gallery-viewer[open]',{timeout:5000}).then(()=>true,()=>false),name+': bấm ảnh giữa thì zoom');
-await p.keyboard.press('ArrowRight');await p.keyboard.press('Escape');await p.waitForSelector('dialog.gallery-viewer',{state:'detached',timeout:5000});await p.waitForTimeout(900);ok(/6 \/ 9/.test(await cap()),name+': đóng zoom thì vòng quay tới ảnh đang xem',await cap());
+const anim=()=>p.evaluate(()=>document.querySelector('dialog.gallery-viewer img')?.getAnimations().length||0);
+await p.waitForTimeout(700);
+const view=()=>p.evaluate(()=>{const d=document.querySelector('dialog.gallery-viewer'),i=d.querySelector('img'),r=i.getBoundingClientRect(),s=d.querySelector('.gallery-viewer__stage'),c=d.querySelector('.gallery-viewer__controls p').getBoundingClientRect();return{src:i.src,fill:Math.max(r.width/s.clientWidth,r.height/s.clientHeight),b:[...d.querySelectorAll('button')].map(b=>{const q=b.getBoundingClientRect();return q.width+'x'+q.height}),mid:Math.abs(c.left+c.width/2-innerWidth/2)}});
+const v=await view();ok(/supabase\.co/.test(v.src)&&!/_vercel/.test(v.src),name+': zoom dùng ảnh gốc',v.src);ok(v.fill>0.98,name+': ảnh chiếm hết khung xem',v.fill);ok(v.b.every(x=>x==='44x44')&&v.mid<3,name+': nút tròn 2 bên, tên ở giữa',JSON.stringify(v));
+if(shots)await p.screenshot({path:`${shots}/view-${name}.png`});
+await p.keyboard.press('ArrowRight');await p.waitForTimeout(900);await p.keyboard.press('Escape');ok(await anim()>0,name+': đóng có hiệu ứng thu nhỏ (cả sau khi chuyển ảnh)');await p.waitForSelector('dialog.gallery-viewer',{state:'detached',timeout:5000});await p.waitForTimeout(900);ok(/6 \/ 9/.test(await cap()),name+': đóng zoom thì vòng quay tới ảnh đang xem',await cap());
 const s=await p.locator('.gallery-arc__stage').boundingBox();await p.mouse.move(s.x+s.width*.6,s.y+s.height*.4);await p.mouse.down();await p.mouse.move(s.x+s.width*.2,s.y+s.height*.4,{steps:8});await p.mouse.up();await p.waitForTimeout(1200);
 ok(!/6 \/ 9/.test(await cap())&&!(await p.locator('dialog.gallery-viewer').count()),name+': kéo để xoay, không bị mở zoom',await cap());
 await p.locator('.gallery-arc__stage').focus();for(let i=0;i<9;i++)await p.keyboard.press('ArrowLeft');for(let i=0;i<6;i++)await p.keyboard.press('ArrowRight');await p.waitForTimeout(1400);
@@ -33,7 +38,10 @@ ok(nav.cut&&nav.count&&nav.h<30&&nav.b.every(([w,h,v])=>w===44&&h===44&&v),name+
 if(shots)await p.screenshot({path:`${shots}/arc-long-${name}.png`});
 const want=name==='phone'?'720':'1080';ok(widths.size===1&&widths.has(want),name+': ảnh giới hạn '+want+'px',[...widths].join());
 const url=p.url(),was=await cap();await p.locator('.gallery-arc__stage').focus();await p.keyboard.press('ArrowLeft');await p.waitForTimeout(500);ok(p.url()===url&&await cap()!==was,name+': phím ← xoay ảnh, không nhảy trang');
-await p.reload();await p.waitForSelector('[data-gallery-arc]',{timeout:30000});ok(true,name+': nhớ chế độ đã chọn');
+await p.reload();await p.waitForSelector('[data-gallery-arc]',{timeout:30000});ok(true,name+': nhớ chế độ đã chọn');await p.waitForSelector('.intro',{state:'detached',timeout:20000}).catch(()=>{});
+await p.locator('[data-gallery-view]').click();await p.waitForTimeout(1500);await p.locator('.gallery__item').first().click();await p.waitForSelector('dialog.gallery-viewer[open]');await p.waitForTimeout(60);ok(await anim()>0,name+': lưới mở có hiệu ứng phóng to');await p.waitForTimeout(700);await p.keyboard.press('Escape');ok(await anim()>0,name+': lưới đóng có hiệu ứng thu nhỏ');await p.waitForSelector('dialog.gallery-viewer',{state:'detached'});
+await p.locator('button[data-cosmic-motion]').evaluate(b=>b.click());await p.locator('.gallery__item').first().click();await p.waitForTimeout(60);ok(await anim()===0,name+': tắt Effect thì không có hiệu ứng');await p.keyboard.press('Escape');await p.waitForSelector('dialog.gallery-viewer',{state:'detached'});await p.locator('button[data-cosmic-motion]').evaluate(b=>b.click());
+await p.locator('[data-gallery-view]').click();await p.waitForSelector('[data-gallery-arc]');await p.waitForTimeout(800);
 await p.locator('[data-gallery-view]').click();ok(await p.locator('.gallery[data-gallery]').isVisible()&&!(await p.locator('[data-gallery-arc]').count()),name+': quay lại lưới được');
 await c.close();}
 ok(!errs.length,'không lỗi trang',errs.join('|'));console.log(fails?fails+' FAIL':'ALL PASS');await b.close()})();
