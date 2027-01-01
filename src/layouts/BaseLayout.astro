@@ -125,6 +125,8 @@ const dots = [{ label: locale === 'vi' ? 'Trang chủ' : 'Home', href: '/' }, ..
         } catch (e) {}
       })();
     </script>
+    <canvas class="cosmos" data-cosmos aria-hidden="true"></canvas>
+    <canvas class="blackhole" data-blackhole aria-hidden="true"></canvas>
     <audio data-site-soundtrack hidden></audio>
     <a class="skip-link" href="#main">Skip to content</a>
     <header class="site-header frame">
@@ -181,10 +183,12 @@ const dots = [{ label: locale === 'vi' ? 'Trang chủ' : 'Home', href: '/' }, ..
           <a href="https://instagram.com/_jiro.miro/" target="_blank" rel="noreferrer">Instagram ↗</a>
           <a href="https://space.bilibili.com/598663551" target="_blank" rel="noreferrer">Bilibili ↗</a>
           <a href="https://www.linkedin.com/in/nguy%E1%BB%85n-c%E1%BA%A3nh-qu%E1%BA%BF-33aa103a3" target="_blank" rel="noreferrer">LinkedIn ↗</a>
+          <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noreferrer">Planet maps: Solar System Scope (CC BY 4.0) ↗</a>
         </div>
       </div>
       <div class="footer-wm" aria-hidden="true">JIRO</div>
       <div class="footer-bottom"><span>{locale === 'vi' ? 'Nghệ sĩ 3D độc lập · Nhận yêu cầu liên quan đến 3D' : 'Independent 3D artist · Accepting 3D-related requests'}</span><span>© {new Date().getFullYear()} @jiro · <a href="mailto:akatsukijiro04@gmail.com">akatsukijiro04@gmail.com</a></span></div>
+      <p class="space-credits" style="grid-column:1/-1;font-size:11px;opacity:.55">Planet maps: <a href="https://www.solarsystemscope.com/textures/">Solar System Scope</a> (CC BY 4.0) · Pluto: threex.planets (MIT)</p>
     </footer>
     <ChatBubbles locale={locale} />
     <div class="cursor" data-cursor aria-hidden="true">
@@ -195,6 +199,7 @@ const dots = [{ label: locale === 'vi' ? 'Trang chủ' : 'Home', href: '/' }, ..
       import '../scripts/intro';
       import '../scripts/quality';
       import '../scripts/perf';
+      import '../scripts/affect-motion';
       import '../scripts/site-motion.ts';
       import '../scripts/orbit-navigation';
       import '../scripts/site-settings';
@@ -210,6 +215,14 @@ const dots = [{ label: locale === 'vi' ? 'Trang chủ' : 'Home', href: '/' }, ..
       import '../scripts/lucian-totop';
       import '../scripts/lucian-brief';
       import '../scripts/cursor.ts';
+      import { mountBlackHole } from '../scripts/blackhole';
+      import { mountCosmos } from '../scripts/cosmos';
+      const horizon = document.querySelector<HTMLCanvasElement>('[data-blackhole]');
+      const cosmos = document.querySelector<HTMLCanvasElement>('[data-cosmos]');
+      // black hole stays off in this phase
+      horizon?.remove();
+      void mountBlackHole;
+      if (cosmos) requestAnimationFrame(() => setTimeout(() => void mountCosmos(cosmos), 0));
     </script>
   </body>
 </html>
