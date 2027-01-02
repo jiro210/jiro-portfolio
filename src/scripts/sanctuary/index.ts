@@ -10,75 +10,119 @@ import { quality } from '../quality';
 const root = document.documentElement;
 const isHome = () => /^\/(vi\/?)?$/.test(location.pathname);
 
-const SHOTS = {
-  wide:     { position: [0, 2.2, 11.5], target: [1.4, 3, -4], fov: 42, shaftShift: 0 },
-  portrait: { position: [0.6, 2.4, 13.5], target: [1.0, 3.4, -4], fov: 54, shaftShift: -3.2 },
-} as const;
-
 let started = false;
 
 async function build(host: HTMLElement, canvas: HTMLCanvasElement) {
-  const [THREE, world] = await Promise.all([import('three'), import('./build')]);
+  const [THREE, post, { REF }, rocks, mat, { AtmosphereEffect }] = await Promise.all([
+    import('three'), import('postprocessing'), import('./layout'), import('./rocks'), import('./materials'), import('./atmosphere'),
+  ]);
   const full = quality().id === 'full';
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: full, powerPreference: 'low-power' });
-  const baseDpr = full ? Math.min(devicePixelRatio || 1, 1.75) : 1;
-  const uniforms = { uTime: { value: 0 }, uDpr: { value: baseDpr }, uScale: { value: 1000 } };
-  renderer.setPixelRatio(baseDpr);
-  watchContext(canvas);
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, stencil: false, depth: false, powerPreference: 'high-performance' });
+  // colours are authored in display space
+  renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+  const baseDpr = full ? Math.min(devicePixelRatio || 1, 1.5) : 1;
+  let dpr = baseDpr;
+  watchContext(canvas, true);
+
+  const shared = {
+    uRock: { value: null as import('three').Texture | null },
+    uNoise: { value: null as import('three').Texture | null },
+    uReflect: { value: null as import('three').Texture | null },
+    uRes: { value: new THREE.Vector2(1, 1) },
+    uMirror: { value: 0 },
+    uTime: { value: 0 },
+  };
+  shared.uRock.value = mat.rockTexture(THREE, renderer, full ? 1024 : 512).texture;
+  shared.uNoise.value = mat.noiseTexture(THREE, renderer).texture;
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 90);
-  const slabs = world.slabGeometry(THREE);
-  const reflection = new THREE.Mesh(slabs, world.slabMaterial(THREE, true));
-  reflection.scale.y = -1;
-  const shafts = world.shaftGroup(THREE, uniforms);
-  const fog = world.fogGroup(THREE, uniforms);
-  scene.add(
-    world.skyMesh(THREE),
-    reflection,
-    world.floorMesh(THREE, uniforms),
-    new THREE.Mesh(slabs, world.slabMaterial(THREE, false)),
-    fog,
-    shafts,
-    world.dustPoints(THREE, uniforms, full ? 320 : 160),
-  );
+  const camera = new THREE.PerspectiveCamera(45, 1, 0.5, 240);
+  const stone = mat.stoneMaterial(THREE, shared);
+  const set = rocks.rockMesh(THREE, stone, full ? 7 : 12);
+  // the reflection is soft and half size: a much lighter copy of the set, upside down, is enough
+  const reflected = rocks.rockMesh(THREE, stone, 16);
+  reflected.scale.y = -1;
+  reflected.visible = false;
+  const floor = mat.floorMesh(THREE, shared);
+  scene.add(set, reflected, floor);
 
-  let shot: (typeof SHOTS)[keyof typeof SHOTS] = SHOTS.wide;
-  let time = 4;
-  let pointerX = 0, pointerY = 0, yaw = 0, pitch = 0;
+  const mirror = new THREE.WebGLRenderTarget(2, 2, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+  shared.uReflect.value = mirror.texture;
+
+  const composer = new post.EffectComposer(renderer, { frameBufferType: THREE.HalfFloatType, multisampling: full ? 4 : 0 });
+  const air = new AtmosphereEffect(shared.uNoise.value);
+  const effects: import('postprocessing').Effect[] = [air];
+  if (full) effects.push(new post.BloomEffect({ mipmapBlur: true, luminanceThreshold: 0.42, luminanceSmoothing: 0.2, intensity: 0.55, radius: 0.72 }));
+  composer.addPass(new post.RenderPass(scene, camera));
+  const grade = new post.EffectPass(camera, ...effects);
+  grade.dithering = true;
+  composer.addPass(grade);
+
+  const dustScale = { value: 1000 };
+  const dust = new THREE.Scene();
+  dust.add(mat.dustPoints(THREE, shared, full ? 320 : 160, dustScale));
+
+  let time = 6;
+  let pointerX = 0, pointerY = 0, easeX = 0, easeY = 0;
   let drawn = false;
-  const target = new THREE.Vector3(), offset = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), side = new THREE.Vector3();
+  const size = new THREE.Vector2();
+
+  /** Frames the reference picture like `background-size: cover`; tall screens step back and centre on the tower. */
+  const frame = (width: number, height: number) => {
+    const portrait = width / height < 0.95;
+    const scale = Math.min(Math.max(width / REF.w, height / REF.h), width / 660);
+    const vw = width / scale, vh = height / scale;
+    const cx = portrait ? 622 : REF.cx;
+    const top = portrait ? REF.horizon - vh * 0.64 : (REF.h - vh) / 2;
+    const k = camera.near / REF.f;
+    camera.projectionMatrix.makePerspective((cx - vw / 2 - REF.cx) * k, (cx + vw / 2 - REF.cx) * k, (REF.horizon - top) * k, (REF.horizon - top - vh) * k, camera.near, camera.far);
+    camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+    dustScale.value = REF.f * scale * dpr;
+  };
 
   const render = (since = 16.7) => {
     const still = isCosmicMotionReduced();
-    const k = Math.min(1, 1 - Math.pow(0.95, since / 16.7));
-    yaw += ((still ? 0 : pointerX) - yaw) * (still ? 1 : k);
-    pitch += ((still ? 0 : pointerY) - pitch) * (still ? 1 : k);
-    uniforms.uTime.value = time;
-    const driftX = still ? 0 : Math.sin(time * (Math.PI * 2 / 16)) * 0.18;
-    const driftY = still ? 0 : Math.sin(time * (Math.PI * 2 / 14) + 1) * 0.08;
-    target.fromArray(shot.target);
-    offset.fromArray(shot.position).sub(target);
-    const angle = THREE.MathUtils.degToRad(2.5);
-    offset.applyAxisAngle(up, -yaw * angle);
-    offset.applyAxisAngle(side.crossVectors(up, offset).normalize(), -pitch * angle * 0.5);
-    camera.position.copy(target).add(offset);
-    camera.position.x += driftX;
-    camera.position.y += driftY;
-    camera.lookAt(target);
+    const k = Math.min(1, 1 - Math.pow(0.96, since / 16.7));
+    easeX += ((still ? 0 : pointerX) - easeX) * (still ? 1 : k);
+    easeY += ((still ? 0 : pointerY) - easeY) * (still ? 1 : k);
+    // a slow dolly: sideways, in and out, and a breath up and down
+    const drift = (period: number, phase = 0) => (still ? 0 : Math.sin(time * (Math.PI * 2 / period) + phase));
+    camera.position.set(drift(34) * 0.55 + easeX * 0.34, REF.eye + drift(23, 1) * 0.12 - easeY * 0.14, drift(44, -0.9) * 1.05);
+    camera.updateMatrixWorld();
+    shared.uTime.value = time;
+    air.sync(camera, time);
+
+    // the floor's reflection: the same set, upside down
+    floor.visible = set.visible = false;
+    reflected.visible = true;
+    shared.uMirror.value = 1;
+    renderer.setRenderTarget(mirror);
+    renderer.setClearColor(0x000000, 0);
+    renderer.clear();
     renderer.render(scene, camera);
+    renderer.setRenderTarget(null);
+    renderer.setClearColor(0x000000, 1);
+    shared.uMirror.value = 0;
+    reflected.visible = false;
+    floor.visible = set.visible = true;
+
+    composer.render();
+    renderer.autoClear = false;
+    renderer.render(dust, camera);
+    renderer.autoClear = true;
     drawn = true;
   };
 
   const resize = () => {
-    const width = Math.max(1, host.clientWidth), height = Math.max(1, host.clientHeight);
-    shot = width / height < 0.9 ? SHOTS.portrait : SHOTS.wide;
-    camera.aspect = width / height;
-    camera.fov = shot.fov;
-    camera.updateProjectionMatrix();
-    shafts.position.x = shot.shaftShift;
-    uniforms.uScale.value = height / (2 * Math.tan(THREE.MathUtils.degToRad(shot.fov) / 2));
-    renderer.setSize(width, height, false);
+    const width = host.clientWidth, height = host.clientHeight;
+    if (!width || !height) return;   // hidden on other pages
+    renderer.setPixelRatio(dpr);
+    composer.setSize(width, height, false);
+    renderer.getDrawingBufferSize(size);
+    shared.uRes.value.copy(size);
+    const share = full ? 0.5 : 0.35;
+    mirror.setSize(Math.max(2, Math.round(size.x * share)), Math.max(2, Math.round(size.y * share)));
+    frame(width, height);
     render();
   };
 
@@ -90,11 +134,8 @@ async function build(host: HTMLElement, canvas: HTMLCanvasElement) {
   }, () => pace);
 
   onPerfChange((level) => {
-    const dpr = Math.min(baseDpr, level >= 2 ? 0.75 : 1);
-    uniforms.uDpr.value = dpr;
-    renderer.setPixelRatio(dpr);
+    dpr = Math.min(baseDpr, level >= 2 ? 0.7 : 1);
     pace = level >= 2 ? 50 : 33;
-    fog.visible = level < 2;
     resize();
     poke();
   });
@@ -106,7 +147,6 @@ async function build(host: HTMLElement, canvas: HTMLCanvasElement) {
     }, { passive: true });
   }
   new ResizeObserver(resize).observe(host);
-  canvas.addEventListener('webglcontextrestored', () => poke());
   addEventListener('portfolio:chapter', () => { if (isHome()) clock.wake(); else clock.sleep(); });
   resize();
   host.classList.add('is-ready');
